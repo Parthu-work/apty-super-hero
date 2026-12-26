@@ -75,6 +75,8 @@ export interface Finding {
   candidate?: boolean;
   /** This ✗ is the inferred part of a partly inferred condition (agent-core `apty/coverage/inferred.ts`). */
   inferred?: boolean;
+  /** Undecided only because the installed Client's version was not read. */
+  needsClientVersion?: boolean;
   source?: RowSource;
   evidence?: string[];
   reason?: string;
@@ -108,6 +110,7 @@ export function collect(
       // The row prints its reason under its label: the same sentence twice reads as two rows.
       ...(f.reason && f.reason !== f.label ? { reason: f.reason } : {}),
       ...(f.cardPageId ? { cardPageId: f.cardPageId } : {}),
+      ...(f.needsClientVersion ? { needsClientVersion: true } : {}),
     });
     const kind =
       f.status === "fail"

@@ -9,10 +9,14 @@
  */
 import {
   type AptyVersion,
+  apiReads4x,
   type CheckGroup,
   constantScriptResult,
+  NO_API_5X_FIX,
   parseScript,
+  type ScriptFacts,
   type SymptomId,
+  staticFacts,
   WRAPPERS,
 } from "@apty/agent-core";
 import {
@@ -192,6 +196,9 @@ function validatorVerdicts(
     const constant = parsed.ok
       ? constantScriptResult(script, "validator-5x")
       : undefined;
+    const missing4x = parsed.ok
+      ? reads4xOnly(staticFacts(parsed.body, V), subject)
+      : undefined;
     if (!parsed.ok || constant === false) {
       out.push({
         finding: {
@@ -205,6 +212,8 @@ function validatorVerdicts(
         },
         neverPasses: true,
       });
+    } else if (parsed.ok && missing4x) {
+      out.push({ finding: missing4x.finding, neverPasses: missing4x.throws });
     } else {
       out.push({
         finding:
@@ -227,6 +236,41 @@ function validatorVerdicts(
     }
   }
   return out;
+}
+
+/**
+ * SCR-25, V5-07: what only a 4.x validator gets. The 5.x executor passes
+ * `field` alone, and a throw counts as not valid
+ * (`tool-items-components/src/validation/use-validators-executor.controller.ts:110-118`,
+ * the same file in rc-5.2.5); 4.x also passes `context`
+ * (`element-helpers.ts:273-276@bbb4cbc`).
+ */
+function reads4xOnly(
+  facts: ScriptFacts,
+  subject: string,
+): { finding: Finding; throws: boolean } | undefined {
+  const api = apiReads4x(facts);
+  const context = facts.globalReads.includes("context");
+  if (api.names.length === 0 && !context) return undefined;
+  const throws =
+    api.throws || (context && !facts.guardedReads.includes("context"));
+  const name = context ? "context" : api.names[0];
+  const base = context
+    ? row("VD5-V5-07", "V5-07", "Element", subject)
+    : row("SCR-25", "SCR-25/5x", "Element", subject);
+  return {
+    throws,
+    finding: {
+      ...base,
+      label: `The custom validator uses ${name}, which 5.x does not have`,
+      status: throws ? "fail" : "unknown",
+      reason: `The custom validator reads ${name}${context ? " (context.formFields and the like)" : ""}, which the 5.x player does not pass: a 5.x validator gets only field. ${throws ? "The read throws, and the player counts a throw as not valid, so the validation is never valid." : "The part that needs it does not work."}`,
+      fix: context
+        ? "In Studio, rewrite the custom validator to use field and, for other fields, to read their values from the page; then publish."
+        : NO_API_5X_FIX,
+      ...(throws ? {} : { candidate: true }),
+    },
+  };
 }
 
 /** V5-12: the group's elements come from their own file, else the validation's inline copy (`cdn.service.ts:757-776`). */

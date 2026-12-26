@@ -359,7 +359,7 @@ describe("SE flow WP15, 5.x: Block B in the browser", () => {
     const rows = run.rowsSeen.join("\n");
     assert.match(
       rows,
-      /console\.debug, which the browser's default console level hides, so a clean console proves nothing/,
+      /debug level, which the Console hides by default and the player itself leaves out from 5\.2\.5, so a clean console proves nothing/,
     );
     assert.match(
       rows,

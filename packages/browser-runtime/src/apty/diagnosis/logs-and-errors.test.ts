@@ -74,9 +74,24 @@ describe("logs-and-errors", () => {
       ),
     );
     expect(injected.verdict.causes[0]).toMatchObject({
-      ruleId: "LOG-03",
+      ruleId: "LOG-03a",
       cardPageId: "1496678479",
     });
+
+    const unread = diagnoseLogsAndErrors(
+      evidence(
+        pageLines([
+          {
+            level: "error",
+            message:
+              "[Apty] Failed to load widget snippet: TypeError: Failed to fetch",
+          },
+        ]),
+      ),
+    );
+    expect(unread.verdict.causes.map((c) => c.ruleId)).toEqual(["LOG-03b"]);
+    expect(unread.verdict.causes[0]?.summary).toContain("app-urls.json");
+    expect(unread.verdict.causes[0]?.fix).not.toContain("URL patterns");
   });
 
   it("finds a failed content request of the Client, and lists its other failed calls apart", () => {

@@ -27,6 +27,9 @@ export interface FramePlace4x {
 export interface FrameReach4x {
   reach: "reachable" | "unreachable" | "unknown";
   why?: string;
+  /** Decided from the published lists, which leave out part of what the Client is built from (ADM4-01): a candidate, not a certainty. */
+  inferred?: true;
+  fix?: string;
 }
 
 export type ElementWhere4x =
@@ -77,11 +80,17 @@ const placeOf = (frame: FrameRead4x): FramePlace4x => ({
   sameOriginAsTop: frame.sameOriginAsTop,
 });
 
+const NOT_BUILT =
+  "The installed Client runs only in the addresses its Admin build lists (application URLs and Cross Origin IFrame URLs; downloads.service.ts:98-119, 280-281), and no published one covers this cross-origin frame. The files leave out root and pre-production URLs and other applications' iframe lists";
+
+const BUILD_UNREAD =
+  "The installed Client runs only in the addresses its Admin build lists, and the files do not say whether this cross-origin frame's is one";
+
 const INJECTED_FRAMES =
   "The injected 4.x player loads itself into a child frame through the frame's document, which a cross-origin frame does not give it (injected.helpers.ts:51-63, 128-168, 244-258)";
 
 const SCRIPTLESS =
-  "The Extension's content script runs in all frames but does not ask for about:blank, srcdoc, data: or blob: documents (manifests/manifest.json:23-31, no match_about_blank), so no Extension player runs in this frame";
+  "The Extension's content script does not ask for about:blank, srcdoc, data: or blob: documents (manifests/manifest.json:23-31, no match_about_blank), so no Extension player runs in this frame";
 
 const IGNORED_ID =
   "The frame's id is one the player ignores (pm_view_content, apty-ignore-element; constants.ts:94-95), so the player in it never starts (services.bootstrap.ts:27-36, isolation.helpers.ts:215-223)";
@@ -108,7 +117,15 @@ function extensionReach(frame: FrameRead4x): FrameReach4x {
   if (frame.owner?.ignoredId && frame.sameOriginAsParent) {
     return { reach: "unreachable", why: IGNORED_ID };
   }
-  return reachable;
+  if (frame.sameOriginAsTop || frame.built?.covered) return reachable;
+  return frame.built
+    ? {
+        reach: "unreachable",
+        why: NOT_BUILT,
+        inferred: true,
+        fix: frame.built.fix,
+      }
+    : { reach: "unknown", why: BUILD_UNREAD };
 }
 
 function injectedReach(frame: FrameRead4x): FrameReach4x {
@@ -152,7 +169,7 @@ export function frameReach4x(
     inj.why ?? "the injected player reaches this frame",
   ].join("; ");
   return ext.reach === "unreachable" && inj.reach === "unreachable"
-    ? { reach: "unreachable", why }
+    ? { reach: "unreachable", why, ...(ext.inferred ? { inferred: true } : {}) }
     : { reach: "unknown", why: `${why}. The player's mode was not read` };
 }
 

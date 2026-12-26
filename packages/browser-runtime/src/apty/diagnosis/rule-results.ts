@@ -5,7 +5,12 @@
  * player decides it. The checks read the results; nothing here is a model
  * call.
  */
-import { rules as engine, type RegexOutcome } from "@apty/agent-core";
+import {
+  rules as engine,
+  type RegexOutcome,
+  RULES_ISOLATED_FROM,
+  releaseAtLeast,
+} from "@apty/agent-core";
 import { tabElementProbeOf } from "../element-probe.js";
 import {
   type PageInputFacts,
@@ -115,11 +120,15 @@ export async function withRuleResults(
     const key = `${pattern}\u0000${input}`;
     if (!outcomes.has(key)) outcomes.set(key, await regex.test(pattern, input));
   }
+  const isolateInvalid = evidence.playerRelease
+    ? releaseAtLeast(evidence.playerRelease, RULES_ISOLATED_FROM)
+    : undefined;
   const pass = engine.evaluatePass(
     toEvaluate,
     inputs,
     (pattern, input) =>
       outcomes.get(`${pattern}\u0000${input}`) ?? "unavailable",
+    { isolateInvalid: isolateInvalid === true },
   );
   return {
     ...evidence,
@@ -128,7 +137,15 @@ export async function withRuleResults(
       results: pass.results,
       traces: pass.traces,
       names: Object.fromEntries(toEvaluate.map((r) => [r.id, r.name ?? r.id])),
-      ...(pass.invalid ? { invalid: pass.invalid } : {}),
+      ...(pass.invalid
+        ? {
+            invalid: {
+              ...pass.invalid,
+              ...(isolateInvalid === undefined ? { releaseUnknown: true } : {}),
+            },
+          }
+        : {}),
+      ...(pass.invalidRules ? { invalidRules: pass.invalidRules } : {}),
     },
   };
 }

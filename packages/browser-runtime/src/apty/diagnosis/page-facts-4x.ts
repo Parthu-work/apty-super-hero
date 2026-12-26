@@ -5,7 +5,7 @@
  * apty-assist `player3.0/src/` at `bbb4cbc`.
  */
 
-import type { rules } from "@apty/agent-core";
+import { clientRelease4x, type rules } from "@apty/agent-core";
 import type {
   FrameRead4x,
   IgnoreChain4x,
@@ -16,6 +16,7 @@ import type { ScriptLookups } from "../probes/script-lookups.js";
 import type { ShadowRead4x } from "../probes/shadow-4x.js";
 import type { WorldReads } from "../probes/world-reads.js";
 import { isRec, type Rec, records, text } from "./pack-kit.js";
+import type { ClientEvidence } from "./types.js";
 
 /** The page's answer for one step's element, decided by the selector probe. */
 export type ElementOnPage = "present" | "not_visible" | "absent" | "unknown";
@@ -84,6 +85,24 @@ export interface PageFacts4x {
   /** F4-92: the named or start step's element, missing at the first look, looked for again. */
   stepWatch?: StepWatch4x;
 }
+
+/**
+ * The 4.x Client version running here: the injected script's
+ * `data-client-version`, else the release the case read (the installed
+ * Client's own version, or the one the SE gave).
+ */
+export const clientVersionOf4x = (
+  evidence: Pick<ClientEvidence, "playerRelease">,
+  page: Pick<PageFacts4x, "snippet">,
+): string | undefined =>
+  clientRelease4x(page.snippet?.clientVersion) ??
+  clientRelease4x(evidence.playerRelease);
+
+/** Follows "depends on the Client version" when `changedIn4x` could not say: not read, or a release no branch shows yet. */
+export const unknownRelease4x = (release: string | undefined): string =>
+  release
+    ? `, and this page runs ${release}, which was not checked for this`
+    : ", which is not known";
 
 export interface StepWatch4x {
   stepId: string;

@@ -1664,6 +1664,37 @@ describe("the WP2 review fixes", () => {
     userValue: async () => undefined,
   };
 
+  it("reads an installed 4.x Client's version through management, and leaves it unknown without the permission", async () => {
+    const id = "d".repeat(32);
+    const page = {
+      probe: async () => ({
+        ok: true as const,
+        config: four({ clientExtensionId: id }),
+      }),
+      userValue: async () => undefined,
+    };
+    const read = (granted: boolean) =>
+      resolved(
+        source(
+          {},
+          {
+            page,
+            policyOrigins: async () => [CDN4],
+            clientRelease: async (asked: string) =>
+              granted && asked === id
+                ? { release: "4.29.17", source: "management" as const }
+                : undefined,
+          },
+        ).replay,
+        { version: "4.x", applicationId: "7", environmentId: "1" },
+      );
+    expect((await read(true)).playerRelease).toEqual({
+      release: "4.29.17",
+      from: "management",
+    });
+    expect((await read(false)).playerRelease).toBeUndefined();
+  });
+
   it("tries each player against the page when nothing tells them apart, naming both tenants when neither matches, else picks by version or ID shape", async () => {
     const neither = await source({}, { page: both }).replay.resolveContext();
     expect(neither).toMatchObject({ ok: false });

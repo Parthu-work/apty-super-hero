@@ -494,10 +494,17 @@ describe("F4-88: a 4.x flow played away from its start page", () => {
       page: { frames: [crossOrigin], mode: "injected" },
     });
     expect(row(injected, "FL4-F4-88")).toBeUndefined();
-    const extension = run(steps, elements, {
-      page: { frames: [crossOrigin], mode: "extension" },
-    });
-    expect(row(extension, "FL4-F4-88")?.status).toBe("pass");
+    const extension = (built?: FrameRead4x["built"]) =>
+      run(steps, elements, {
+        page: {
+          frames: [{ ...crossOrigin, ...(built ? { built } : {}) }],
+          mode: "extension",
+        },
+      });
+    expect(row(extension({ covered: true }), "FL4-F4-88")?.status).toBe("pass");
+    // downloads.service.ts:98-119@bbb4cbc: the Client runs only in the URLs it was built with.
+    for (const built of [undefined, { covered: false as const, fix: "Add it" }])
+      expect(row(extension(built), "FL4-F4-88")?.status).not.toBe("pass");
   });
 
   it("names the start step only when no step or step 1 is named: a run at a later step goes on at that step", () => {

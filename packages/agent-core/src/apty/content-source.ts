@@ -45,7 +45,12 @@ export interface AptyContentContext {
   /** The player's release, and where it was read (WP17 C-1); rules that changed between releases depend on it. */
   playerRelease?: {
     release: string;
-    from: "injected-config" | "widget-script" | "management" | "given";
+    from:
+      | "injected-config"
+      | "widget-script"
+      | "client-attribute"
+      | "management"
+      | "given";
   };
 }
 
@@ -78,6 +83,8 @@ export type AptyFetchFailure =
   | "case_too_large"
   | "unparsable"
   | "unknown_file"
+  /** Settings → Apty Integration: the Agent does not read Apty's published files. */
+  | "reads_off"
   /** The case or conversation closed while the request was under way. */
   | "aborted";
 

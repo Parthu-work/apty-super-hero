@@ -383,6 +383,21 @@ describe("probeFromFacts", () => {
         appUrls: [{ id: 7, environments: {} }],
       },
     });
+    // The script tag's data-client-version, without a fourth part.
+    expect(
+      probeFromFacts(
+        {
+          ...four,
+          four: { ...four.four, clientVersion: "4.29.17.2" },
+        } as never,
+        undefined,
+        PAGE,
+      ),
+    ).toMatchObject({
+      config: {
+        playerRelease: { release: "4.29.17", source: "client-attribute" },
+      },
+    });
 
     const ext4: IsolatedWorldFacts = {
       five: [],
@@ -764,6 +779,7 @@ describe("the 5.x player release (C-1)", () => {
     const getAll = vi.fn(async () => [
       { id: "x".repeat(32), version: "9.9.9" },
       { id: ID5, version: "5.2.4.1" },
+      { id: ID4, version: "4.29.17.3" },
     ]);
     vi.stubGlobal("chrome", {
       permissions: { contains },
@@ -772,6 +788,10 @@ describe("the 5.x player release (C-1)", () => {
     try {
       expect(await clientReleaseByManagement(ID5)).toEqual({
         release: "5.2.4",
+        source: "management",
+      });
+      expect(await clientReleaseByManagement(ID4)).toEqual({
+        release: "4.29.17",
         source: "management",
       });
       expect(await clientReleaseByManagement("z".repeat(32))).toBeUndefined();

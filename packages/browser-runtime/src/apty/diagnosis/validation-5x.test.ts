@@ -127,6 +127,28 @@ describe("5.x validation rows (VD5)", () => {
     expect(cause(open, "VD5-V5-07")).toBeUndefined();
   });
 
+  // use-validators-executor.controller.ts:110-118@3f3adba: only `field` is passed; a throw is "not valid".
+  it("V5-07, SCR-25: a custom validator that needs what only 4.x passes is never valid", () => {
+    const custom = (code: string) =>
+      run({}, (v) =>
+        Object.assign(v, {
+          isCustomScriptValidatorEnabled: true,
+          customScriptValidator: code,
+        }),
+      );
+    const context = custom("return context.formFields.length > 0");
+    expect(cause(context, "VD5-V5-07")).toMatchObject({ kind: "issue" });
+    expect(row(context, "VD5-V5-07")?.reason).toContain("only field");
+    const api = custom("return letzNavApi.flow.current() !== null");
+    expect(cause(api, "SCR-25")).toMatchObject({ kind: "issue" });
+    const guarded = custom(
+      "return typeof letzNavApi === 'undefined' || letzNavApi.flow.step > 1",
+    );
+    expect(cause(guarded, "SCR-25")).toMatchObject({ kind: "candidate" });
+    const own = custom("const context = field.value; return context !== ''");
+    expect(row(own, "VD5-V5-07")?.status).toBe("unknown");
+  });
+
   it("V5-10: an element that is not a field is a candidate", () => {
     const out = run({}, (v) => {
       ((v.element as Rec).elementDefinition as Rec).tagName = "DIV";

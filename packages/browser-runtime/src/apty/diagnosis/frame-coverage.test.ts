@@ -9,6 +9,7 @@ import {
   matchPatternCovers,
   rejectedPatternFinding5x,
   rejectedPatterns5x,
+  withFrameCoverage4x,
 } from "./frame-coverage";
 import type { ClientEvidence } from "./types";
 
@@ -53,6 +54,35 @@ describe("the URLs each Client is built for", () => {
     expect(extensionPatterns4x(evidenceFrom(files))).toEqual({
       kind: "manifest-list",
     });
+  });
+
+  it("4.x: marks each cross-origin frame the page read found as built for or not, with where to add it", () => {
+    const files = capture("content-4x");
+    (files["app-data.json"] as Rec).prodIFrameUrls = [
+      "https://pay.example.com",
+    ];
+    const frame = (url: string, sameOriginAsTop = false) =>
+      ({ depth: 1, sameOriginAsTop, url }) as never;
+    const page = {
+      frames: [
+        frame("https://pay.example.com/form"),
+        frame("https://other.example.com/form"),
+        frame("https://crm.example.com/side", true),
+      ],
+    };
+    const built = withFrameCoverage4x(page, evidenceFrom(files)).frames?.map(
+      (f) => f.built,
+    );
+    expect(built?.[0]).toEqual({ covered: true });
+    expect(built?.[1]).toMatchObject({
+      covered: false,
+      fix: expect.stringContaining("https://other.example.com/*"),
+    });
+    expect(built?.[2]).toBeUndefined();
+    files["feature-flag.json"] = {
+      regExpUrl: { key: "RegExpURL", status: true },
+    };
+    expect(withFrameCoverage4x(page, evidenceFrom(files))).toBe(page);
   });
 
   it("5.x: each environment URL's scheme and host, the port dropped; none at all is every site", () => {

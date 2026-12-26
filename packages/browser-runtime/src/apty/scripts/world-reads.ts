@@ -52,7 +52,7 @@ const named = (s: string) =>
 
 function factsOf(script: ScriptEntry): ScriptFacts | undefined {
   const parsed = parseScript(script.source, WRAPPERS[script.wrapper]);
-  return parsed.ok ? staticFacts(parsed.body) : undefined;
+  return parsed.ok ? staticFacts(parsed.body, script.version) : undefined;
 }
 
 const STORAGE_AREA: Record<string, "localStorage" | "sessionStorage"> = {

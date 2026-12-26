@@ -15,6 +15,7 @@ import {
 } from "@apty/agent-core";
 import { announcement5x } from "../diagnosis/announcement-5x.js";
 import { checklist5x } from "../diagnosis/checklist-5x.js";
+import { withFrameCoverage4x } from "../diagnosis/frame-coverage.js";
 import { withIgnoreDomRegex } from "../diagnosis/ignore-dom.js";
 import { kc5x } from "../diagnosis/kc-5x.js";
 import { launcher5x } from "../diagnosis/launcher-5x.js";
@@ -148,7 +149,10 @@ export async function runCase4x(
         toolElements4x(evidence, wanted, query),
       );
       const read = async (r: Page4xRequest) =>
-        pageFacts4x(await sources.readPage(r), sources.mode);
+        withFrameCoverage4x(
+          pageFacts4x(await sources.readPage(r), sources.mode),
+          evidence,
+        );
       const first = await read(request);
       const facts = wanted.includes("S-STEP")
         ? await withStepWatch4x(

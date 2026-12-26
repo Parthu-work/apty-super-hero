@@ -1220,7 +1220,40 @@ describe("scriptVerdicts", () => {
     expect(JSON.stringify(goesNowhere)).not.toContain("goto(4)");
     expect(
       ids({ ...step, version: "5.x", source: "letzNavApi.flow.goto(0)" }),
-    ).toEqual(["SCR-OK"]);
+    ).toEqual(["SCR-25"]);
+  });
+
+  // sval-interpreter.ts:13-38@719b998, script-runner.ts:5-21@3f3adba: the 5.x player defines no 4.x API.
+  it.each([
+    ["application", "application script", "async-5x"],
+    ["segment", "segment script", "sync-5x"],
+    ["element", "element script", "sync-5x"],
+  ] as const)("SCR-25: a 5.x %s script that calls the 4.x API throws; a tested or window read is a lead", (kind, field, wrapper) => {
+    const verdict = (source: string, version: "4.x" | "5.x" = "5.x") =>
+      scriptVerdicts(
+        entry({
+          version,
+          kind: kind as never,
+          field,
+          wrapper,
+          sync: true,
+          result: undefined,
+          aptyAbsent: false,
+          isolated: false,
+          source,
+        }),
+      ).find((v) => v.ruleId === "SCR-25");
+    const bare = verdict("LetsNav.start(1); return document.body;");
+    expect(bare).toMatchObject({ status: "fail" });
+    expect(bare?.inferred).toBeUndefined();
+    expect(
+      verdict("if (typeof letzNavApi !== 'undefined') letzNavApi.flow.goto(2)"),
+    ).toMatchObject({ inferred: true });
+    expect(verdict("return window.LetzNav && document.body")).toMatchObject({
+      inferred: true,
+    });
+    expect(verdict("const letzNavApi = 1; return letzNavApi")).toBeUndefined();
+    expect(verdict("LetsNav.start(1)", "4.x")).toBeUndefined();
   });
 
   it("D-09: records pauseFlow and fail calls, which are no SCR-20 issue", () => {

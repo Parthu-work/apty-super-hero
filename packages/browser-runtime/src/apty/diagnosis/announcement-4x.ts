@@ -7,7 +7,14 @@
  * (SCH-01, A4-15). Paths are under apty-assist `player3.0/src/` at
  * `bbb4cbc`.
  */
-import type { AptyVersion, CheckGroup, SymptomId } from "@apty/agent-core";
+import {
+  ANNOUNCE_NO_SEGMENT_HIDDEN_FROM,
+  type AptyVersion,
+  AT_RISK_DROPPED_FROM,
+  type CheckGroup,
+  changedIn4x,
+  type SymptomId,
+} from "@apty/agent-core";
 import {
   type CheckGroupPack,
   collect,
@@ -15,6 +22,7 @@ import {
   type GroupOutput,
 } from "./check-group.js";
 import {
+  activeSegments4x,
   audienceRow,
   frameRow,
   type Item4x,
@@ -25,6 +33,11 @@ import {
   type Tool4xInput,
 } from "./item-gates-4x.js";
 import { fileOf, isRec, type Rec, records, text } from "./pack-kit.js";
+import {
+  clientVersionOf4x,
+  type PageFacts4x,
+  unknownRelease4x,
+} from "./page-facts-4x.js";
 import { droppedItemCause, keptRows } from "./schema-causes.js";
 import type { LoadedFile, RuleId } from "./types.js";
 import { flagOn } from "./widget-not-visible-4x.js";
@@ -175,8 +188,23 @@ function acceptedFinding(
   };
 }
 
-/** A4-02 / A4-07: progress loads first; goal alerts target users at risk. */
-function progressFindings(item: Rec, subject: string): Finding[] {
+/** An injected page carries its own version; only an installed Client's can still be read, with the permission. */
+const asksClient = (
+  change: ReturnType<typeof changedIn4x>,
+  release: string | undefined,
+  mode: PageFacts4x["mode"],
+) =>
+  change === "unknown" && !release && mode !== "injected"
+    ? { needsClientVersion: true }
+    : {};
+
+/** A4-02 / A4-07: progress loads first; before 4.29.10, goal alerts target users at risk. */
+function progressFindings(
+  item: Rec,
+  subject: string,
+  release: string | undefined,
+  mode: PageFacts4x["mode"],
+): Finding[] {
   const out: Finding[] = [
     {
       // A4-02: `announcements.effects.ts:185-190`.
@@ -186,16 +214,29 @@ function progressFindings(item: Rec, subject: string): Finding[] {
     },
   ];
   const kr = isRec(item.krDetails) ? item.krDetails : undefined;
-  if (item.isAlert && kr?.targetAudience === "AtRisk") {
-    out.push({
-      // A4-07: `announcement.helpers.ts:126-157`.
-      ...row("AN4-A4-07", "A4-07", "Audience", subject),
-      label: `A goal alert: only for users whose correctness in its activity is below ${String(kr.correctness)}%`,
-      status: "unknown",
-      candidate: true,
-      reason:
-        "The alert goes only to users at risk: those whose completions in its activity, between its dates, are below its correctness target. A user with no attempts gets it.",
-    });
+  // `AlertAudienceType.AtRisk = 'at_risk'` (`common-models.types.ts:1116`).
+  if (item.isAlert && kr?.targetAudience === "at_risk") {
+    const base = row("AN4-A4-07", "A4-07", "Audience", subject);
+    const dropped = changedIn4x(release, AT_RISK_DROPPED_FROM);
+    // A4-07: `announcement.helpers.ts:126-157`, gone from rc-4.29.10.
+    out.push(
+      dropped === "after"
+        ? {
+            ...base,
+            label:
+              "A goal alert set for users at risk: this Client shows it to everyone",
+            status: "pass",
+            reason: `From ${AT_RISK_DROPPED_FROM} the 4.x player does not check which users are at risk; this page runs ${release}.`,
+          }
+        : {
+            ...base,
+            label: `A goal alert: only for users whose correctness in its activity is below ${String(kr.correctness)}%`,
+            status: "unknown",
+            candidate: true,
+            reason: `${dropped === "unknown" ? `This depends on the Client version${unknownRelease4x(release)}: from ${AT_RISK_DROPPED_FROM} everyone gets the alert. Before it, the` : "The"} alert goes only to users at risk: those whose completions in its activity, between its dates, are below its correctness target. A user with no attempts gets it.`,
+            ...asksClient(dropped, release, mode),
+          },
+    );
   }
   return out;
 }
@@ -229,6 +270,67 @@ function sessionFinding(
     reason:
       "If the user dismissed it in this session, the player hides it until the browser session ends.",
   };
+}
+
+/**
+ * A4-11: from 4.29.17 an announcement that some segment lists is hidden until one
+ * of those segments is active, also for a user who matches none
+ * (rc-4.29.18 `announcements.selectors.ts:61-68`,
+ * `announcements.effects.ts:134-144`).
+ */
+function noActiveSegmentFinding(
+  input: Announcement4xInput,
+  g: Item4x,
+): Finding | undefined {
+  const file = fileOf(input.evidence, "segments.json");
+  if (file.status !== "ok") return undefined;
+  const segments = records(file.json);
+  const lists = listedIn("announcements", g.item.id);
+  const listing = segments
+    .filter((s) => lists([s]))
+    .map((s) => text(s.name) ?? String(s.id));
+  if (listing.length === 0) return undefined;
+  const active = activeSegments4x(input.page, segments);
+  if (lists(segments.filter((s) => active.ids.has(String(s.id))))) {
+    return undefined;
+  }
+  const release = clientVersionOf4x(input.evidence, input.page);
+  const hidden = changedIn4x(release, ANNOUNCE_NO_SEGMENT_HIDDEN_FROM);
+  if (hidden === "before") return undefined;
+  const base = {
+    ...row("AN4-A4-11", "A4-11", "Audience", g.subject),
+    source: "page" as const,
+    fix: "In 4.x Studio, add the announcement to a segment this user matches, or remove it from every segment to show it to everyone; publish and reload.",
+    evidence: [`segments.json: listed by ${listing.join(", ")}`],
+  };
+  if (!active.known) {
+    return {
+      ...base,
+      label: `Segments decide in the browser: ${active.open.join(", ")}`,
+      status: "unknown",
+      candidate: true,
+      reason: `"${g.name}" is in ${listing.join(", ")}, and whether this user matches ${active.open.join(", ")} is decided by the tenant's segment script. A user who matches none of its segments does not get it${hidden === "after" ? "" : `; when they match no segment at all, that depends on the Client version (${ANNOUNCE_NO_SEGMENT_HIDDEN_FROM} and later hide it, older ones show it)`}.`,
+      ...asksClient(hidden, release, input.page.mode),
+    };
+  }
+  // With some other segment active, every release hides it: the shared row says which.
+  if (active.ids.size > 0) return undefined;
+  return hidden === "after"
+    ? {
+        ...base,
+        label: `This user matches no segment, and "${g.name}" is only for ${listing.join(", ")}`,
+        status: "fail",
+        reason: `"${g.name}" is in ${listing.join(", ")} and this user matches no segment, so the player hides it: from ${ANNOUNCE_NO_SEGMENT_HIDDEN_FROM} an announcement in a segment waits for that segment (this page runs ${release}).`,
+      }
+    : {
+        ...base,
+        label:
+          "This user matches no segment: whether it shows depends on the Client version",
+        status: "unknown",
+        candidate: true,
+        reason: `"${g.name}" is in ${listing.join(", ")} and this user matches no segment. Whether it shows depends on the Client version${unknownRelease4x(release)}: ${ANNOUNCE_NO_SEGMENT_HIDDEN_FROM} and later hide it, older ones show it.`,
+        ...asksClient(hidden, release, input.page.mode),
+      };
 }
 
 /**
@@ -268,6 +370,8 @@ function segmentFinding(input: Announcement4xInput, g: Item4x): Finding {
           "the alert's segments",
         );
   }
+  const waits = noActiveSegmentFinding(input, g);
+  if (waits) return waits;
   return audienceRow(
     g,
     "A4-11",
@@ -460,7 +564,12 @@ export function runAnnouncement4x(input: Announcement4xInput): GroupOutput {
     out.push(
       ...scheduleFinding(item, input.now, subject),
       acceptedFinding(input, item, subject),
-      ...progressFindings(item, subject),
+      ...progressFindings(
+        item,
+        subject,
+        clientVersionOf4x(input.evidence, input.page),
+        input.page.mode,
+      ),
       sessionFinding(input.page, String(item.id), subject),
       frameRow(g, "A4-10", input.evidence, item.formId),
       segmentFinding(input, g),

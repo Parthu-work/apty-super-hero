@@ -10,6 +10,7 @@ import type {
   LocalOnlyValue,
 } from "@apty/agent-core";
 import { policyOf } from "@apty/agent-core";
+import { loadSettings } from "../../runtime/effective-settings.js";
 import { loadOrgPolicy } from "../../runtime/org-policy.js";
 import type { ResourceSource } from "../diagnosis/loader.js";
 import { loadBodyDenyList } from "../extension-network-inspector.js";
@@ -58,6 +59,12 @@ const cases = new Map<string, CaseReplay>();
 export async function policyContentOrigins(): Promise<readonly string[]> {
   const policy = policyOf(await loadOrgPolicy());
   return policy?.aptyContentOrigins ?? [];
+}
+
+/** Settings → Apty Integration: the Agent reads Apty's published files itself, unless turned off. */
+export async function aptyFileReadsOn(): Promise<boolean> {
+  const settings = await loadSettings().catch(() => null);
+  return settings?.aptyCdnFallback !== false;
 }
 
 /** The tab the case is bound to now, read on every probe. */
@@ -137,6 +144,7 @@ export function caseReplay(
         page: casePage(created),
         policyOrigins: policyContentOrigins,
         denyList: loadBodyDenyList,
+        readsOn: aptyFileReadsOn,
         clientRelease: clientReleaseByManagement,
       }),
       created.listeners,

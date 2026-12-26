@@ -345,9 +345,12 @@ describe("createDiagnosisResponder", () => {
       name: "Create a lead",
       language: "fr",
     });
-    expect((answer?.result as DiagnosisResult).verdict.causes[0]?.ruleId).toBe(
-      "CNV-13",
-    );
+    // locale-fallback.ts:18-33@3f3adba: with an English name, the player shows English.
+    const result = answer?.result as DiagnosisResult;
+    expect(result.gates.find((g) => g.ruleId === "CNV-13")).toMatchObject({
+      status: "info",
+      reason: "localeEnglish",
+    });
     expect(answer?.transcript).toContain(
       'Visibility check of workflow "Create a lead" for French users',
     );
@@ -3081,7 +3084,11 @@ describe("a feature this version names differently, or lacks (owner C15 step 4)"
     );
   });
 
-  it("4.x: the widget's Ask Dapty chat is not in the version: the conversation and files are never read, and no close feature is claimed", async () => {
+  it.each([
+    "Dapty is not answering my user",
+    "The AI assistant is off",
+    'The chat only says "Sorry, I was unable to generate a response"',
+  ])("4.x: the widget's Ask Dapty chat is not in the version (%s): the conversation and files are never read, and no close feature is claimed", async (question) => {
     const filesOf = vi.fn(async () => evidenceFrom(capture("content-4x")));
     const daptyOf = vi.fn();
     const daptyFilesOf = vi.fn();
@@ -3093,7 +3100,7 @@ describe("a feature this version names differently, or lacks (owner C15 step 4)"
       pageUrlOf: async () => PAGE,
       intakeOf,
     });
-    const answer = await respond("Dapty is not answering my user", {
+    const answer = await respond(question, {
       runContext: { conversationId: "parity-dapty-4x", tabId: 3 },
     });
     expect(answer?.toolName).toBe(RUN_DIAGNOSIS);

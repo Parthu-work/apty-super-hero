@@ -103,12 +103,20 @@ export {
 export { hasRedactionPlaceholder } from "./apty/redaction-placeholder.js";
 export type { RegexOutcome, RegexOutcomes } from "./apty/regex.js";
 export {
+  RULES_ISOLATED_FROM,
   releaseAtLeast,
   SPLIT_WAIT_FROM,
   STEP_WAIT_TIME_FROM,
   splitAttempts,
   WIDGET_DISPLAY_PER_ENVIRONMENT_FROM,
 } from "./apty/releases.js";
+export {
+  ANNOUNCE_NO_SEGMENT_HIDDEN_FROM,
+  AT_RISK_DROPPED_FROM,
+  changedIn4x,
+  clientRelease4x,
+  PROD_LOGS_FROM,
+} from "./apty/releases-4x.js";
 export * as rules from "./apty/rules/index.js";
 export {
   type Fault as MirrorFault,
@@ -138,6 +146,8 @@ export {
   staticFacts,
 } from "./apty/scripts/static-refs.js";
 export {
+  apiReads4x,
+  NO_API_5X_FIX,
   type ScriptRuleId,
   type ScriptVerdict,
   scriptVerdicts,

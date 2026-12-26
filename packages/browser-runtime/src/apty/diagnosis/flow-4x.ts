@@ -702,7 +702,7 @@ function autoTriggerFindings(ctx: Ctx, steps: Rec[] | undefined): Finding[] {
         reason: repeating
           ? `"${ctx.name}" already auto-triggered on ${date} in this browser; its frequency is "${frequency}", but the 4.x player compares the dates the wrong way round, so it will not auto-start again for this user here.`
           : `"${ctx.name}" already auto-triggered on ${date} in this browser and its frequency is "${frequency ?? "Once"}", so it will not auto-start again here.`,
-        fix: "This is per browser and site: clearing the site's local storage lets it fire once more. For a real repeat in 4.x, launch the flow another way.",
+        fix: "The history is per browser and site: test in a new private window or a fresh browser profile, where the workflow has not started yet. For a real repeat in 4.x, launch the flow another way.",
         evidence: [
           `localStorage: autoTriggerData.flows[${flowId}][${stepId}] = ${date}`,
         ],
@@ -1225,7 +1225,7 @@ function reachRow(
   where: string,
   located: Extract<ElementWhere4x, { kind: "frame" }>,
 ): Finding | undefined {
-  const { reach, why } = located.reach;
+  const { reach, why, inferred, fix } = located.reach;
   if (reach === "reachable" && located.place.sameOriginAsTop) return undefined;
   const base = {
     ruleId: "FL4-F4-87" as RuleId,
@@ -1240,7 +1240,7 @@ function reachRow(
       label: `${where}'s cross-origin frame is reached by the Extension player`,
       status: "pass",
       reason:
-        "The Extension player's content script runs in every frame of the page, cross-origin ones included (manifests/manifest.json:23-31, all_frames).",
+        "The Client is built with an application or Cross Origin IFrame URL that covers this frame, and its content script runs in every frame it covers (downloads.service.ts:98-119, 280-281; manifests/manifest.json:23-31, all_frames).",
     };
   }
   if (reach === "unreachable") {
@@ -1249,7 +1249,10 @@ function reachRow(
       label: `${where}'s frame is out of the player's reach`,
       status: "fail",
       reason: `${where}'s element is in ${placeText(located.place)}. ${why}, so the player never finds the element and ${stepEnd(ctx, step, false)}.`,
-      fix: "Attach the step to an element in a frame the player runs in, or change how Apty is deployed here (Extension or snippet in the framed application) so a player runs in that frame.",
+      fix:
+        fix ??
+        "Attach the step to an element in a frame the player runs in, or change how Apty is deployed here (Extension or snippet in the framed application) so a player runs in that frame.",
+      ...(inferred ? { inferred } : {}),
     };
   }
   return {

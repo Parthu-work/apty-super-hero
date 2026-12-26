@@ -8,7 +8,6 @@
  */
 
 import type { AptyContentContext, AptyFileResult } from "@apty/agent-core";
-import { loadSettings } from "../../runtime/effective-settings.js";
 import {
   type CdnResourceSource,
   createCdnResourceSource,
@@ -29,6 +28,7 @@ import {
   tabAptyPage,
 } from "../probes/tab-page.js";
 import {
+  aptyFileReadsOn,
   caseReplay,
   pinnedContext,
   pinnedFromIds,
@@ -73,7 +73,8 @@ export interface AptyFilesReaders {
   /**
    * Whether Apty's content CDN may be read when the Client does not answer
    * (Settings → Apty Integration). Off: no page probe for the Client's
-   * config and no CDN request; the Client is still found and pinged.
+   * config and no CDN request, for a pinned case either; the Client is still
+   * found and pinged.
    * Missing means on.
    */
   cdnFallback?: () => Promise<boolean>;
@@ -245,6 +246,10 @@ export function createAptyFiles(readers: AptyFilesReaders) {
       : "optional";
   }
 
+  async function readsOn(): Promise<boolean> {
+    return readers.cdnFallback ? readers.cdnFallback().catch(() => true) : true;
+  }
+
   async function cdnFor(
     tab: number | undefined,
     names: readonly string[],
@@ -253,10 +258,7 @@ export function createAptyFiles(readers: AptyFilesReaders) {
     fresh?: boolean,
   ): Promise<CdnResourceSource | undefined> {
     if (tab === undefined || !readers.cdn) return undefined;
-    const allowed = readers.cdnFallback
-      ? await readers.cdnFallback().catch(() => true)
-      : true;
-    if (!allowed) return undefined;
+    if (!(await readsOn())) return undefined;
     const key = `${tab}|${conversationId ?? ""}|${storedChats}|${[...names].sort().join(",")}`;
     const cached = cdnRuns.get(key);
     // Re-check reads again; the readers after it in the pass share its read.
@@ -379,7 +381,7 @@ export function createAptyFiles(readers: AptyFilesReaders) {
         return done({ ...fromCapture, fromCapture: true });
       }
     }
-    const pinned = readers.replay?.(runContext);
+    const pinned = (await readsOn()) ? readers.replay?.(runContext) : undefined;
     if (pinned) {
       // All three IDs given: the player's address match is not asked (WP15).
       const asked = pinned.idsGiven
@@ -517,12 +519,6 @@ async function releaseOnTab(tabId: number) {
   return read;
 }
 
-/** Settings → Apty Integration's content CDN fallback: on unless turned off. */
-async function loadAptyCdnFallback(): Promise<boolean> {
-  const settings = await loadSettings().catch(() => null);
-  return settings?.aptyCdnFallback !== false;
-}
-
 export const DEFAULT_APTY_FILES_READERS: AptyFilesReaders = {
   capture: aptyContentCalls,
   replay: (runContext) => {
@@ -536,7 +532,7 @@ export const DEFAULT_APTY_FILES_READERS: AptyFilesReaders = {
         }
       : undefined;
   },
-  cdnFallback: loadAptyCdnFallback,
+  cdnFallback: aptyFileReadsOn,
   playerRelease: async (runContext) => {
     const conversationId = conversationOf(runContext);
     const given = pinnedPlayerRelease(conversationId);

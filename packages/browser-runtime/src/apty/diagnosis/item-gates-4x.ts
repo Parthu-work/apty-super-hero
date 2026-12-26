@@ -294,14 +294,17 @@ export function elementRow(
     };
   }
   if (located.kind === "frame") {
-    const { reach, why } = located.reach;
+    const { reach, why, inferred, fix } = located.reach;
     if (reach === "unreachable") {
       return {
         ...base,
         label,
         status: "fail",
         reason: `The ${g.noun}'s element is in ${placeText(located.place)}. ${why}, so the player does not show the ${g.noun}.`,
-        fix: `Attach the ${g.noun} to an element in a frame the player runs in, or change how Apty is deployed here (Extension or snippet in the framed application) so a player runs in that frame.`,
+        fix:
+          fix ??
+          `Attach the ${g.noun} to an element in a frame the player runs in, or change how Apty is deployed here (Extension or snippet in the framed application) so a player runs in that frame.`,
+        ...(inferred ? { inferred } : {}),
       };
     }
     if (reach === "unknown") {
@@ -522,11 +525,19 @@ export function namedItem4x(
 }
 
 /**
- * `resolver.effects.ts:185-203` (bbb4cbc): with publishing off, a locale
- * change loads the knowledge content and onboarding tasks from the Assist
- * server, so their CDN file alone does not show what is published.
+ * With publishing off, a locale change loads the knowledge content and
+ * onboarding tasks from the Assist server (`resolver.effects.ts:185-203`),
+ * and so are the launchers, tooltips and validations of the page's frames
+ * (`badges.effects.ts:46-84`, both bbb4cbc): their CDN file alone does not
+ * show what is published.
  */
-const SERVER_TOO: ReadonlySet<Item4x["family"]> = new Set(["KC4", "ON4"]);
+const SERVER_TOO: ReadonlySet<Item4x["family"]> = new Set([
+  "KC4",
+  "ON4",
+  "TP4",
+  "LN4",
+  "VD4",
+]);
 
 /**
  * Owner 3b-Q1: the item the SE named is in no row of its file, by the 4.x

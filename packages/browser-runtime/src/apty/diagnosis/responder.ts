@@ -443,6 +443,8 @@ export interface PageSources {
   dapty?: (trace?: DaptyTrace) => Promise<DaptyEvidence>;
   /** The Ask Dapty check's content files; by default the Apty Client's. */
   daptyFiles?: (trace?: DaptyTrace) => Promise<ClientEvidence>;
+  /** Whether the page's 5.x player is self-hosted, for the Ask Dapty check. */
+  selfHosted?: () => Promise<boolean | undefined>;
   /** Every other check's content files; by default the Apty Client's. */
   files?: (names: readonly string[]) => Promise<ClientEvidence>;
   /** rule.json decided on the page, for the checks that read rules. */
@@ -646,6 +648,7 @@ export async function runPack(
     domHealth,
     dapty,
     daptyFiles,
+    selfHosted,
     files,
     ruleResults,
     userFile,
@@ -657,13 +660,16 @@ export async function runPack(
   const load =
     files ?? ((names) => loadClientEvidence(clientExtensionId, names));
   if (route.packId === "dapty-conversation") {
-    const [chat, evidence, page] = await Promise.all([
+    const [chat, evidence, page, hosted] = await Promise.all([
       dapty ? dapty(trace) : loadDaptyFromClient(clientExtensionId, trace),
       daptyFiles ? daptyFiles(trace) : load(DAPTY_FILES),
       pageUrl(),
+      selfHosted?.().catch(() => undefined),
     ]);
     const result = fromCdn(
-      diagnoseDaptyConversation(chat, evidence, page),
+      diagnoseDaptyConversation(chat, evidence, page, {
+        ...(hosted ? { selfHosted: true } : {}),
+      }),
       evidence,
     );
     return trace
@@ -2289,6 +2295,12 @@ async function runRoute(
         ? {
             daptyFiles: (t?: DaptyTrace) =>
               daptyFilesOf(runContext, clientExtensionId, t),
+          }
+        : {}),
+      ...(sources.page5xOf
+        ? {
+            selfHosted: async () =>
+              (await sources.page5xOf?.(runContext))?.selfHosted,
           }
         : {}),
       ...(filesOf

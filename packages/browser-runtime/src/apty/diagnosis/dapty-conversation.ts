@@ -4,7 +4,9 @@
  * code decides (apty-dap `origin/development`):
  *
  * - the chat is turned on: `config.widgetConfig.features.aiAssistant` in
- *   app-data.json (`player/…/widget/OpenedWidget.tsx:49`);
+ *   app-data.json (`player/…/widget/OpenedWidget.tsx:49`), which a
+ *   self-hosted player always reads as off
+ *   (`player/…/cdn/cdn.service.ts:192-205`);
  * - the chat call answered: in injected mode ai-service only lets in an
  *   Origin among the origins of the application's environment URLs
  *   (`ai-service/…/widget-cors.service.ts:86-107`);
@@ -21,7 +23,7 @@
  * Every rule is from code, not runtime-verified, so nothing here is more
  * certain than "likely". The conversation's text is already redacted.
  */
-import { wildcardMatchesWhole } from "@apty/agent-core";
+import { ASK_DAPTY_ERROR_REPLY, wildcardMatchesWhole } from "@apty/agent-core";
 import type { DaptyEvidence, DaptySuggestion } from "./dapty-types.js";
 import {
   connectionProblem,
@@ -152,10 +154,33 @@ function finish(
 }
 
 /** The chat panel can be turned off per application, and a self-hosted config always turns it off. */
-function availableGate(files: ClientEvidence): {
+function availableGate(
+  files: ClientEvidence,
+  selfHosted: boolean | undefined,
+): {
   gate: GateResult;
   cause?: Cause;
 } {
+  if (selfHosted) {
+    const summary =
+      "This page's Apty Client is self-hosted, and a self-hosted 5.x player always turns the AI assistant off, whatever the application's settings say.";
+    return {
+      gate: gate(
+        "chat-available",
+        "fail",
+        "DAP-01",
+        "aiAssistantSelfHosted",
+        summary,
+      ),
+      cause: cause(
+        "DAP-01",
+        { variant: "selfHosted" },
+        summary,
+        "Nothing in Admin turns it on for a self-hosted Client: tell the user the widget has no chat there, and ask Apty support if it is expected.",
+        ["the player's config on the page: isSelfHosted = true"],
+      ),
+    };
+  }
   const appData = fileOf(files, "app-data.json");
   if (appData.status !== "ok") {
     return {
@@ -181,7 +206,7 @@ function availableGate(files: ClientEvidence): {
         "DAP-01",
         {},
         summary,
-        "Turn the AI assistant on in the application's widget settings in Admin, then publish.",
+        "In Admin, turn the AI assistant on in the application's widget settings and save: saving republishes the settings. Then reload the page.",
         ["app-data.json: config.widgetConfig.features.aiAssistant = false"],
       ),
     };
@@ -290,7 +315,7 @@ function originGate(
   const withoutScheme = urls.length - patterns.length;
   const summary =
     withoutScheme > 0
-      ? `The page's origin is not among the origins the application's environment URLs allow, and ${withoutScheme} of its ${urls.length} URL(s) have no https:// scheme, which allows no origin. In Injected mode ai-service's CORS check rejects the chat call.`
+      ? `The page's origin is not among the origins the application's environment URLs allow, and ${withoutScheme} of its ${urls.length} URL(s) have no scheme (http:// or https://), which allows no origin. In Injected mode ai-service's CORS check rejects the chat call.`
       : `The page's origin is not among the origins the application's ${urls.length} environment URL(s) allow, so in Injected mode ai-service's CORS check rejects the chat call.`;
   const params: Params = {
     urls: urls.length,
@@ -310,7 +335,7 @@ function originGate(
       "DAP-04",
       params,
       summary,
-      "Add this page's address, with its https:// scheme, to an environment's URLs in Admin, then publish. ai-service reads them from app-urls.json, cached for up to 5 minutes.",
+      "Add this page's address, with the same scheme (http:// or https://), host and port as the page, to an environment's URLs in Admin, then publish. ai-service reads them from app-urls.json, cached for up to 5 minutes.",
       [
         `app-urls.json: ${urls.length} URL(s) for this application, ${withoutScheme} without a scheme`,
       ],
@@ -398,6 +423,20 @@ function answerGate(dapty: DaptyEvidence): { gate: GateResult; cause?: Cause } {
         summary,
         "Open the Network tab, ask again and read the widget chat call's status.",
         ["chat panel: error message"],
+      ),
+    };
+  }
+  if (last.text.trim() === ASK_DAPTY_ERROR_REPLY) {
+    const summary =
+      "Dapty sent ai-service's fixed error reply, not an answer: the call was accepted, but producing the answer failed inside ai-service.";
+    return {
+      gate: gate("chat-answer", "fail", "DAP-05", "daptyGenericError", summary),
+      cause: cause(
+        "DAP-03",
+        { variant: "genericError" },
+        summary,
+        "Ask once more. If it repeats, send Apty support the time of the question and the tenant: the reason is only in ai-service's own log.",
+        ["last answer: ai-service's fixed error reply"],
       ),
     };
   }
@@ -557,8 +596,26 @@ export function diagnoseDaptyConversation(
   dapty: DaptyEvidence,
   files: ClientEvidence,
   pageUrl?: string,
+  { selfHosted }: { selfHosted?: boolean } = {},
 ): DiagnosisResult {
   const notChecked: NotChecked[] = ["kb-contents", "runtime-rules"];
+  const available = availableGate(files, selfHosted);
+  // A chat that is off is the answer whether or not a chat was seen.
+  const noChat = (gates: GateResult[], verdict: Verdict): DiagnosisResult =>
+    finish(
+      dapty,
+      files,
+      available.cause ? [...gates, available.gate] : gates,
+      available.cause
+        ? {
+            status: "cause_found",
+            headline: available.cause.summary,
+            causes: [available.cause],
+          }
+        : verdict,
+      [],
+      notChecked,
+    );
   if (!dapty.connection.ok) {
     const { message, failure } = dapty.connection;
     const data = gate(
@@ -571,28 +628,19 @@ export function diagnoseDaptyConversation(
         : `Could not read the chat: ${message}`,
       { message, failure },
     );
-    return finish(
-      dapty,
-      files,
-      [data],
-      {
-        status: "no_data",
-        headline: data.detail,
-        causes: [],
-        nextCheck: connectionProblem({ failure, message }).next,
-      },
-      [],
-      notChecked,
-    );
+    return noChat([data], {
+      status: "no_data",
+      headline: data.detail,
+      causes: [],
+      nextCheck: connectionProblem({ failure, message }).next,
+    });
   }
   if (dapty.turns.length === 0 && dapty.calls === 0) {
     const detail =
       dapty.source === "har"
         ? "This HAR holds no Ask Dapty chat call or stored chat."
         : "No Ask Dapty chat was observed for this page.";
-    return finish(
-      dapty,
-      files,
+    return noChat(
       [
         gate("data", "fail", "DAP-00", "daptyNotObserved", detail, {
           source: dapty.source,
@@ -604,8 +652,6 @@ export function diagnoseDaptyConversation(
         causes: [],
         nextCheck: "askDapty",
       },
-      [],
-      notChecked,
     );
   }
 
@@ -622,7 +668,6 @@ export function diagnoseDaptyConversation(
       source: dapty.source,
     },
   );
-  const available = availableGate(files);
   const call = callGate(dapty);
   const origin = originGate(dapty, files, pageUrl);
   const answer = answerGate(dapty);

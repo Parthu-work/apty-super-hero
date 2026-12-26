@@ -83,6 +83,8 @@ export interface FrameRead4x {
   chains?: Record<string, IgnoreChain4x>;
   /** Per item with a frame path: this frame is the one it leads to; null when a document above did not answer. */
   onPath?: Record<string, boolean | null>;
+  /** ADM4-01, set from the files for a cross-origin frame: whether the Client's build covers its address. Absent when the files do not say. */
+  built?: { covered: true } | { covered: false; fix: string };
 }
 
 const FRAME_TIMEOUT_MS = 3000;
