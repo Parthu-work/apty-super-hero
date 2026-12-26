@@ -120,7 +120,7 @@ describe("CheckResultCard", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        "From 5.x code at 4c406d5, not runtime-verified. Confidence: likely.",
+        "From 5.x code, commit 3f3adba, compared with rc-5.2.5 (7136bd4); from code, not runtime-verified. Confidence: likely.",
       ),
     ).toBeInTheDocument();
   });
@@ -361,6 +361,45 @@ describe("CheckResultCard", () => {
         />,
       );
       expect(screen.getByRole("region", { name })).toBeInTheDocument();
+    });
+
+    it("offers to read the Client's version when a row depends on it", async () => {
+      vi.stubGlobal("chrome", {
+        ...globalThis.chrome,
+        permissions: { contains: vi.fn(async () => false) },
+      });
+      const row = {
+        id: "AN4-A4-11",
+        group: "Audience" as const,
+        label: "Segments",
+        status: "unknown" as const,
+        source: "file" as const,
+        version: "4.x" as const,
+      };
+      const card = (needsClientVersion?: boolean) => (
+        <CheckResultCard
+          tool={tool({
+            ...fourX,
+            caseRun: {
+              ...caseRun,
+              rows: [
+                {
+                  ...row,
+                  ...(needsClientVersion ? { needsClientVersion } : {}),
+                },
+              ],
+            },
+          })}
+        />
+      );
+      const button = {
+        name: "Let the Agent read the Apty Client's version",
+      };
+      const { unmount } = render(card(true));
+      expect(await screen.findByRole("button", button)).toBeInTheDocument();
+      unmount();
+      render(card());
+      expect(screen.queryByRole("button", button)).toBeNull();
     });
 
     it.each([

@@ -9,7 +9,11 @@
 import {
   type AptyVersion,
   type CheckGroup,
+  changedIn4x,
   groupsForVersion,
+  IGNORE_DOM_FROM,
+  mayHaveWidgetSso,
+  PROD_LOGS_FROM,
   type SymptomId,
   wildcardMatches,
 } from "@apty/agent-core";
@@ -31,7 +35,13 @@ import {
   records,
   text,
 } from "./pack-kit.js";
-import { type PageFacts4x, pickLocale4x } from "./page-facts-4x.js";
+import {
+  asksClient,
+  clientVersionOf4x,
+  type PageFacts4x,
+  pickLocale4x,
+  unknownRelease4x,
+} from "./page-facts-4x.js";
 import { flagsRead4x } from "./publishing-4x.js";
 import { regexOutcomeOf } from "./regex-outcomes.js";
 import { segmentJsFreezeFinding } from "./segment-js-freeze-4x.js";
@@ -258,6 +268,24 @@ export function ssoGated(evidence: GroupInputBase["evidence"]): boolean {
 
 function ssoFinding(input: Load4xInput): Finding | undefined {
   if (!ssoGated(input.evidence)) return undefined;
+  const release = clientVersionOf4x(input.evidence, input.page);
+  if (!mayHaveWidgetSso(release)) {
+    return {
+      ruleId: "LD4-P4-11",
+      condition: "P4-11",
+      group: "Load",
+      label: `Widget SSO is set up, but Client ${release} has no widget SSO`,
+      status: "unknown",
+      candidate: true,
+      reason: `The tenant's settings turn widget SSO on, but this page runs Client ${release}, which has no such login: the player asks for its files without a token. If the content host asks for one, the player gets no content.`,
+      fix: "If the content host asks for a login, serve the content without one, or ask Apty which Client version supports widget SSO.",
+      evidence: [
+        "feature-flag.json: widgetSSO on",
+        "tenant-config.json: widgetSSOConfig.enabled = true",
+      ],
+      subject: "sso",
+    };
+  }
   return {
     ruleId: "LD4-P4-11",
     condition: "P4-11",
@@ -373,8 +401,8 @@ function embeddedUrlsFinding(input: Load4xInput): Finding | undefined {
   }
   const fix =
     input.page.mode === "injected"
-      ? "In 4.x Admin, Downloads → Rebuild (it rewrites the injected hook's app-urls), or replace the page's injected hook with the current one from Admin; do not edit the hook by hand."
-      : "In 4.x Admin, Downloads → Rebuild, then redeploy the Apty Client: the installed package still carries the old environment URLs.";
+      ? "In 4.x Admin, choose “Rebuild & Push” (offered after an application's URLs change; it rewrites the injected hook's app-urls), or replace the page's injected hook with the current one from Admin; do not edit the hook by hand."
+      : "In 4.x Admin, choose “Rebuild & Push” (offered after an application's URLs change), then make sure users get the new Apty Client: the installed package still carries the old environment URLs.";
   if (own === "none" || own === "invalid") {
     return {
       ...base,
@@ -433,14 +461,26 @@ function zIndexFinding(input: Load4xInput): Finding | undefined {
     subject: "zindex",
     evidence: [`app-data.json: config.customConfig.zindex = ${zindex}`],
   };
+  const release = clientVersionOf4x(input.evidence, input.page);
+  const applied = changedIn4x(release, IGNORE_DOM_FROM);
+  const missed = `before Client ${IGNORE_DOM_FROM} the player in the top page starts listening for this setting after it was sent, so it likely keeps using the page's own highest z-index`;
+  const applies =
+    applied === "after"
+      ? ""
+      : applied === "before"
+        ? ` But ${missed} (this page runs ${release}).`
+        : ` This depends on the Client version${unknownRelease4x(release)}: ${missed}.`;
   const fix =
     "In 4.x Admin, Manage Application → General Settings → Customize → Advanced Options → Max Z-Index, set a value just above the application's highest overlay (and below 2147483640), publish and reload.";
   if (zindex < 0) {
     return {
       ...base,
+      ...asksClient(applied, release, input.page.mode),
       label: "Max Z-Index is negative",
-      status: "fail",
-      reason: `Max Z-Index is ${zindex}, so the 4.x player places its widget, balloons and messages below the page: they can be hidden behind it.`,
+      ...(applied === "after"
+        ? { status: "fail" as const }
+        : { status: "unknown" as const, candidate: true }),
+      reason: `Max Z-Index is ${zindex}, so the 4.x player places its widget, balloons and messages below the page: they can be hidden behind it.${applies}`,
       fix,
     };
   }
@@ -450,16 +490,21 @@ function zIndexFinding(input: Load4xInput): Finding | undefined {
       label: "Max Z-Index is too close to the browser's limit",
       status: "unknown",
       candidate: true,
-      reason: `Max Z-Index is ${zindex}; the 4.x player stacks its layers up to ${TOP_LAYER} above it, and the browser caps z-index at ${MAX_Z}, so its balloons, messages and widget share one level and can cover each other.`,
+      reason: `Max Z-Index is ${zindex}; the 4.x player stacks its layers up to ${TOP_LAYER} above it, and the browser caps z-index at ${MAX_Z}, so its balloons, messages and widget share one level and can cover each other.${applies}`,
       fix,
     };
   }
   return {
     ...base,
     label: `Max Z-Index set to ${zindex}`,
-    status: "pass",
-    reason:
-      "The 4.x player stacks its layers on this value instead of the page's highest z-index.",
+    ...(applied === "before"
+      ? {
+          status: "unknown" as const,
+          candidate: true,
+          fix: `Move to Client ${IGNORE_DOM_FROM} or later if the application covers Apty.`,
+        }
+      : { status: "pass" as const }),
+    reason: `The 4.x player stacks its layers on this value instead of the page's highest z-index.${applies}`,
   };
 }
 
@@ -903,17 +948,7 @@ function infoFindings(input: Load4xInput): Finding[] {
         "The player's start waits on its background's reply and, in a popup, on the opener window; neither can be read from outside.",
       subject: "resolver",
     },
-    {
-      // letzconsole.ts:1-5 and main.bootstrap.ts:247-249@bbb4cbc.
-      ruleId: "LD4-D-15",
-      condition: "D-15",
-      group: "Platform",
-      label: "A clean console proves nothing for the 4.x player",
-      status: "unknown",
-      reason:
-        "The 4.x player logs only in development builds, so start-up, file, segment, link and validation errors never reach the console in production.",
-      subject: "console",
-    },
+    consoleFinding(input),
   ];
   if (input.symptoms.includes("S-STEP")) {
     out.push({
@@ -956,6 +991,42 @@ function freezeFinding(
       ? { cspBlocksEval: page.cspBlocksEval }
       : {}),
   });
+}
+
+const SILENT_CONSOLE =
+  "start-up, file, segment, link and validation errors never reach the console in production";
+const LOG_SWITCH = `run localStorage.setItem("apty_player_logs", "true") and localStorage.setItem("apty_player_logs_console", "all") in the page's Console, reload, and look for lines that start with [Apty Player Logs]. While they are on the player also sends these logs to Apty's analytics, so remove both keys afterwards`;
+
+/**
+ * D-15: `letzConsole` prints only in development builds
+ * (letzconsole.ts:1-5, main.bootstrap.ts:247-249@bbb4cbc). From 4.29.12 the
+ * player also has production logs, off until two storage keys are set
+ * (rc-4.29.12 `logger.constants.ts:4-5,16`; `diagnostic-logger/src/activation.ts:21-54`),
+ * in Extension mode only (`logger.ts:41`).
+ */
+function consoleFinding(input: Load4xInput): Finding {
+  const release = clientVersionOf4x(input.evidence, input.page);
+  const injected = input.page.mode === "injected";
+  const logs = injected ? "before" : changedIn4x(release, PROD_LOGS_FROM);
+  return {
+    ruleId: "LD4-D-15",
+    condition: "D-15",
+    group: "Platform",
+    label: "A clean console proves nothing for the 4.x player",
+    status: "unknown",
+    reason:
+      logs === "before"
+        ? `The 4.x player logs only in development builds, so ${SILENT_CONSOLE} (${injected ? "Injected mode has no production logs in any version" : `this page runs ${release}`}).`
+        : logs === "after"
+          ? `This page runs ${release}, whose production logs are off until they are switched on.`
+          : `This depends on the Client version${unknownRelease4x(release)}: before ${PROD_LOGS_FROM}, ${SILENT_CONSOLE}; from ${PROD_LOGS_FROM} the player has production logs that are off until they are switched on.`,
+    ...(logs === "before"
+      ? {}
+      : {
+          fix: `${logs === "after" ? "To" : `On ${PROD_LOGS_FROM} or later, to`} see them, ${LOG_SWITCH}.`,
+        }),
+    subject: "console",
+  };
 }
 
 /** @internal */

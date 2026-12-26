@@ -10,6 +10,11 @@
  * (extension-core `isCurrentCalc`, bundled in
  * react-components/workflows/static-4.24.3/workflows.js).
  */
+import {
+  changedIn4x,
+  clientRelease4x,
+  HIDDEN_FRAMES_FROM,
+} from "@apty/agent-core";
 import type {
   FrameRead4x,
   IgnoreChain4x,
@@ -27,6 +32,9 @@ export interface FramePlace4x {
 export interface FrameReach4x {
   reach: "reachable" | "unreachable" | "unknown";
   why?: string;
+  /** Decided from the published lists, which leave out part of what the Client is built from (ADM4-01): a candidate, not a certainty. */
+  inferred?: true;
+  fix?: string;
 }
 
 export type ElementWhere4x =
@@ -77,17 +85,30 @@ const placeOf = (frame: FrameRead4x): FramePlace4x => ({
   sameOriginAsTop: frame.sameOriginAsTop,
 });
 
+const NOT_BUILT =
+  "The installed Client runs only in the addresses its Admin build lists (application URLs and Cross Origin IFrame URLs; downloads.service.ts:98-119, 280-281), and no published one covers this cross-origin frame. The files leave out root and pre-production URLs and other applications' iframe lists";
+
+const BUILD_UNREAD =
+  "The installed Client runs only in the addresses its Admin build lists, and the files do not say whether this cross-origin frame's is one";
+
 const INJECTED_FRAMES =
   "The injected 4.x player loads itself into a child frame through the frame's document, which a cross-origin frame does not give it (injected.helpers.ts:51-63, 128-168, 244-258)";
 
 const SCRIPTLESS =
-  "The Extension's content script runs in all frames but does not ask for about:blank, srcdoc, data: or blob: documents (manifests/manifest.json:23-31, no match_about_blank), so no Extension player runs in this frame";
+  "The Extension's content script does not ask for about:blank, srcdoc, data: or blob: documents (manifests/manifest.json:23-31, no match_about_blank), so no Extension player runs in this frame";
 
 const IGNORED_ID =
   "The frame's id is one the player ignores (pm_view_content, apty-ignore-element; constants.ts:94-95), so the player in it never starts (services.bootstrap.ts:27-36, isolation.helpers.ts:215-223)";
 
+const INJECTED_IGNORED =
+  "The injected player skips a frame that carries an id it ignores, and every frame inside one (injected.helpers.ts:220-258)";
+
 const INJECTED_HIDDEN =
-  "The injected player skips a frame that is display:none or visibility:hidden or carries an id it ignores, and every frame inside one (injected.helpers.ts:220-258)";
+  "The injected player skips a frame that is display:none or visibility:hidden, and every frame inside one (injected.helpers.ts:220-258)";
+
+const INJECTED_NO_BOX = `From Client ${HIDDEN_FRAMES_FROM} the injected player skips a frame that takes no space on the page, and every frame inside one`;
+
+const INJECTED_HIDDEN_UNKNOWN = `Which hidden frames the injected player skips depends on the Client version: before ${HIDDEN_FRAMES_FROM} those that are display:none or visibility:hidden, from ${HIDDEN_FRAMES_FROM} those that take no space. This frame is one of the two, and the version is not known or was not checked for this`;
 
 const INJECTED_RTE =
   "The injected player does not load into rich-text editor frames: class cke_wysiwyg_frame or a src with hcmUI/afr/blank.html (injected.helpers.ts:66-101)";
@@ -108,19 +129,54 @@ function extensionReach(frame: FrameRead4x): FrameReach4x {
   if (frame.owner?.ignoredId && frame.sameOriginAsParent) {
     return { reach: "unreachable", why: IGNORED_ID };
   }
-  return reachable;
+  if (frame.sameOriginAsTop || frame.built?.covered) return reachable;
+  return frame.built
+    ? {
+        reach: "unreachable",
+        why: NOT_BUILT,
+        inferred: true,
+        fix: frame.built.fix,
+      }
+    : { reach: "unknown", why: BUILD_UNREAD };
 }
 
-function injectedReach(frame: FrameRead4x): FrameReach4x {
+/** The hidden-frame rule of the player running here; undefined when it skips nothing. */
+function hiddenSkip(
+  frame: FrameRead4x,
+  release: string | undefined,
+): FrameReach4x | undefined {
+  const hidden = frame.owner?.hidden === true || frame.hiddenAbove === true;
+  const noBox = frame.owner?.noBox === true || frame.noBoxAbove === true;
+  const change = changedIn4x(release, HIDDEN_FRAMES_FROM);
+  const skipped = (why: string): FrameReach4x => ({
+    reach: "unreachable",
+    why,
+  });
+  if (change === "before" || (hidden && noBox && change === "unknown")) {
+    return hidden ? skipped(INJECTED_HIDDEN) : undefined;
+  }
+  if (change === "after") return noBox ? skipped(INJECTED_NO_BOX) : undefined;
+  return hidden || noBox
+    ? { reach: "unknown", why: INJECTED_HIDDEN_UNKNOWN }
+    : undefined;
+}
+
+function injectedReach(
+  frame: FrameRead4x,
+  release: string | undefined,
+): FrameReach4x {
   const own = frame.snippet === true;
   const skipped = (why: string): FrameReach4x =>
     own ? { reach: "unknown", why: SNIPPET } : { reach: "unreachable", why };
   if (!frame.sameOriginAsTop || frame.crossOriginAbove) {
     return skipped(INJECTED_FRAMES);
   }
-  if (frame.skippedAbove === "hidden") return skipped(INJECTED_HIDDEN);
   const owner = frame.owner;
-  if (owner?.hidden || owner?.ignoredId) return skipped(INJECTED_HIDDEN);
+  if (frame.skippedAbove === "ignored" || owner?.ignoredId) {
+    return skipped(INJECTED_IGNORED);
+  }
+  const hidden = hiddenSkip(frame, release);
+  if (hidden) return own ? { reach: "unknown", why: SNIPPET } : hidden;
   if (owner?.rte) return skipped(INJECTED_RTE);
   if (own) return reachable;
   if (!owner || frame.skippedAbove === null) {
@@ -141,18 +197,19 @@ function injectedReach(frame: FrameRead4x): FrameReach4x {
 export function frameReach4x(
   frame: FrameRead4x,
   mode: PageFacts4x["mode"],
+  release?: string,
 ): FrameReach4x {
   if (mode === "extension") return extensionReach(frame);
-  if (mode === "injected") return injectedReach(frame);
+  if (mode === "injected") return injectedReach(frame, release);
   const ext = extensionReach(frame);
-  const inj = injectedReach(frame);
+  const inj = injectedReach(frame, release);
   if (ext.reach === "reachable" && inj.reach === "reachable") return ext;
   const why = [
     ext.why ?? "The Extension player runs in this frame",
     inj.why ?? "the injected player reaches this frame",
   ].join("; ");
   return ext.reach === "unreachable" && inj.reach === "unreachable"
-    ? { reach: "unreachable", why }
+    ? { reach: "unreachable", why, ...(ext.inferred ? { inferred: true } : {}) }
     : { reach: "unknown", why: `${why}. The player's mode was not read` };
 }
 
@@ -202,7 +259,11 @@ export function elementWhere4x(
       const state: ElementOnPage = f.answered
         ? (f.elements?.[id] ?? "unknown")
         : "unknown";
-      const reach = frameReach4x(f, page.mode);
+      const reach = frameReach4x(
+        f,
+        page.mode,
+        clientRelease4x(page.snippet?.clientVersion),
+      );
       const zeroSize = f.zeroSize === true;
       const score = zeroSize
         ? STATE_RANK[state]

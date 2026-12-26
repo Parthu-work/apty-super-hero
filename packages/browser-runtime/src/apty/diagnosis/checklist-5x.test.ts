@@ -29,6 +29,7 @@ interface Run {
   user?: Rec;
   page?: ChecklistPage5x;
   workflows?: Rec[];
+  release?: string;
 }
 
 function run({
@@ -36,16 +37,20 @@ function run({
   user,
   page = {},
   workflows = [{ sourceId: FLOW, name: "Create an order" }],
+  release,
 }: Run = {}): GroupOutput {
   return runChecklist5x({
-    evidence: evidenceFrom({
-      "checklist.json": [list],
-      "workflow.json": workflows,
-      "knowledge-content.json": [
-        { sourceId: KC, locales: [{ locale: "en", name: "Pricing guide" }] },
-      ],
-      ...(user ? { "users/{userId}.json": user } : {}),
-    }),
+    evidence: {
+      ...evidenceFrom({
+        "checklist.json": [list],
+        "workflow.json": workflows,
+        "knowledge-content.json": [
+          { sourceId: KC, locales: [{ locale: "en", name: "Pricing guide" }] },
+        ],
+        ...(user ? { "users/{userId}.json": user } : {}),
+      }),
+      ...(release ? { playerRelease: release } : {}),
+    },
     symptoms: ["S-CHECKLIST"],
     query: LIST,
     page,
@@ -155,5 +160,18 @@ describe("5.x checklist rows (CL5)", () => {
       locales: [{ locale: "en", name: "", successMessage: "" }],
     });
     expect(status(run({ list: nameless }), "CL5-C-13")).toBe("fail");
+  });
+
+  it.each([
+    ["5.2.4", /shows no checklist tab$/],
+    ["5.2.5", /Checklists page is there but says there is nothing to complete/],
+    [undefined, /no checklist tab, or from player 5\.2\.5 an empty/],
+  ])("C-13: on %s with nothing to list the widget says so its own way", (release, reason) => {
+    const nameless = checklist({
+      locales: [{ locale: "en", name: "", successMessage: "" }],
+    });
+    const row = rows(run({ list: nameless, release }), "CL5-C-13")[0];
+    expect(row?.status).toBe("fail");
+    expect(row?.reason?.replace(/\.$/, "")).toMatch(reason);
   });
 });

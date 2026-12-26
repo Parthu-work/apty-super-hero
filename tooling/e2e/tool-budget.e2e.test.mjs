@@ -115,7 +115,8 @@ describe("the tool budget on Anthropic (KB-RAG K27, F1)", () => {
       },
     );
     for (const question of [
-      "what does flow.json mean",
+      // "what does flow.json mean" is now a lookup answered with no model call.
+      "read the flow.json evidence and count its entries",
       // K28, F1: "from flows.json check if workflow Alpha is in segment Beta" is now a lookup answered with no model call.
       "from flows.json check whether workflow Alpha has any steps",
       "investigate why flow.json is empty on this page",

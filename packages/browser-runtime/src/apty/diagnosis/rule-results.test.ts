@@ -55,7 +55,7 @@ function facts(
 async function checked(
   name: string,
   page: PageInputFacts | undefined,
-  options: { rules?: unknown[]; slow?: string[] } = {},
+  options: { rules?: unknown[]; slow?: string[]; release?: string } = {},
 ) {
   const files = capture();
   if (options.rules)
@@ -64,7 +64,11 @@ async function checked(
       ...options.rules,
     ];
   const requests: unknown[] = [];
-  const evidence = await withRuleResults(evidenceFrom(files), 7, PAGE, {
+  const read = {
+    ...evidenceFrom(files),
+    ...(options.release ? { playerRelease: options.release } : {}),
+  };
+  const evidence = await withRuleResults(read, 7, PAGE, {
     readPage: async (_tab, request) => {
       requests.push(request);
       return page;
@@ -176,9 +180,22 @@ describe("segment and visibility rows decided on the page (SE flow WP5)", () => 
     expect(gate(invalid.result, "segments")).toMatchObject({
       status: "unknown",
       detail: expect.stringContaining(
-        'the pattern in rule "Regex 0a0a0a0a-0000-7000-8000-000000000002" is invalid, so the player fails every rule in this pass',
+        'the pattern in rule "Regex 0a0a0a0a-0000-7000-8000-000000000002" is invalid, so a player before 5.2.5 fails every rule in this pass (5.2.5 and later fail only that rule)',
       ),
     });
+    const before = await checked("Create a lead", facts({ role: "sales" }), {
+      rules: [regexRule("0a0a0a0a-0000-7000-8000-000000000002", "(")],
+      release: "5.2.4",
+    });
+    expect(gate(before.result, "segments")).toMatchObject({
+      status: "unknown",
+      detail: expect.stringContaining("so the player fails every rule"),
+    });
+    const from = await checked("Create a lead", facts({ role: "sales" }), {
+      rules: [regexRule("0a0a0a0a-0000-7000-8000-000000000002", "(")],
+      release: "5.2.5",
+    });
+    expect(gate(from.result, "segments")?.status).toBe("pass");
   });
 
   it("leaves the rows to the browser when the page cannot be read at all", async () => {

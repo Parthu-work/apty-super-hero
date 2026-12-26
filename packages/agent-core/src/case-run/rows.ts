@@ -31,6 +31,8 @@ export interface ChecklistRow {
   cardPageId?: string;
   reason?: string;
   version: AptyVersion | "unknown";
+  /** The answer turns on the installed Client's version, which was not read: the card offers to read it. */
+  needsClientVersion?: boolean;
 }
 
 /**

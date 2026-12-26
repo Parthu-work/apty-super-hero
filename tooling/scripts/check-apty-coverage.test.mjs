@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -12,12 +12,15 @@ import {
   missingForPhase,
   parseSymptomTable,
   rehash,
+  releaseFindings,
+  releaseGates,
   ruleNamerFor,
   shapeProblems,
   unmappedFiles,
   unreachedForPhase,
   watchFindings,
 } from "./check-apty-coverage.mjs";
+import { scratchGitEnv } from "./scratch-git-env.mjs";
 
 const SCRIPT = fileURLToPath(
   new URL("./check-apty-coverage.mjs", import.meta.url),
@@ -27,7 +30,7 @@ const git = (dir, ...args) =>
   execFileSync("git", ["-C", dir, ...args], {
     encoding: "utf8",
     env: {
-      ...process.env,
+      ...scratchGitEnv(),
       GIT_AUTHOR_NAME: "t",
       GIT_AUTHOR_EMAIL: "t@example.com",
       GIT_COMMITTER_NAME: "t",
@@ -592,4 +595,110 @@ test("a watch needs a known condition, a repo, a full commit, a branch prefix an
   assert.equal(problems.length, 5, problems.join("\n"));
   assert.ok(problems.some((p) => /watch\[0\].*NOPE/.test(p)));
   assert.ok(problems.some((p) => /watch\[1\].*commit/.test(p)));
+});
+
+test("a range that reads otherwise at the release pin needs a release split or a reason", () => {
+  const { dir, first, second } = fakeDap();
+  const path = "packages/player/segments.service.ts";
+  const text = (commit) => git(dir, "show", `${commit}:${path}`);
+  const cited = {
+    repo: "apty-dap",
+    commit: first,
+    path,
+    from: 2,
+    to: 2,
+    sha256: hashLines(text(first), 2, 2),
+  };
+  const kinds = (range, commit = second) =>
+    releaseFindings(
+      {
+        repos: { "apty-dap": { release: { branch: "rc-5.2.5", commit } } },
+        conditions: [entry([range])],
+      },
+      { "apty-dap": dir },
+      new Set(["NEW_PANEL_FROM"]),
+    ).map((f) => f.kind);
+  const release = {
+    from: 2,
+    to: 2,
+    sha256: hashLines(text(second), 2, 2),
+    gate: "NEW_PANEL_FROM",
+    note: "upper case from the release on",
+  };
+
+  assert.deepEqual(kinds(cited), ["unsplit"]);
+  assert.deepEqual(kinds({ ...cited, from: 3, to: 3 }), []);
+  assert.deepEqual(kinds({ ...cited, track: false }), []);
+  assert.deepEqual(kinds({ ...cited, release }), []);
+  assert.deepEqual(
+    kinds({ ...cited, release: { ...release, gate: "NO_SUCH_FROM" } }),
+    ["ungated"],
+  );
+  assert.deepEqual(
+    kinds({ ...cited, release: { ...release, sha256: cited.sha256 } }),
+    ["drifted"],
+  );
+  assert.deepEqual(kinds({ ...cited, release }, first), ["needless"]);
+  assert.deepEqual(kinds({ ...cited, release: { gone: true, note: "x" } }), [
+    "drifted",
+  ]);
+  assert.deepEqual(kinds(cited, "0".repeat(40)), ["no-pin"]);
+});
+
+test("a release note without its reason, lines or full pin is malformed", () => {
+  const range = {
+    repo: "apty-dap",
+    commit: "abc",
+    path: "a.ts",
+    from: 1,
+    to: 1,
+  };
+  const problems = (release, repos) =>
+    shapeProblems({ repos, conditions: [entry([{ ...range, release }])] });
+  assert.match(problems({ gone: true }).join(), /release: note/);
+  assert.match(problems({ note: "x", from: 1, to: 1 }).join(), /sha256/);
+  assert.deepEqual(problems({ gone: true, note: "x" }), []);
+  assert.match(
+    problems(undefined, {
+      "apty-dap": { release: { branch: "rc-5.2.5", commit: "abc" } },
+    }).join(),
+    /full 40-character commit/,
+  );
+});
+
+test("release gates are the constants and functions agent-core exports", () => {
+  assert.deepEqual(
+    [
+      ...releaseGates([
+        "export const A_FROM = 1;\nconst b = 2;\nexport function mayHave() {}",
+      ]),
+    ],
+    ["A_FROM", "mayHave"],
+  );
+});
+
+test("reads the checkout it is given, not the repository a git hook names", () => {
+  const hooked = mkdtempSync(join(tmpdir(), "apty-coverage-hooked-"));
+  git(hooked, "init", "-q");
+  git(hooked, "commit", "-q", "--allow-empty", "-m", "base");
+  git(hooked, "worktree", "add", "-q", join(hooked, "linked"));
+  const gitDir = join(hooked, ".git/worktrees/linked");
+  const state = () => [
+    readFileSync(join(hooked, ".git/config"), "utf8"),
+    git(hooked, "log", "--all", "--format=%H"),
+  ];
+  const untouched = state();
+  const before = process.env.GIT_DIR;
+  process.env.GIT_DIR = gitDir;
+  try {
+    const { dir, first } = fakeDap();
+    assert.equal(
+      GIT_IO.show(dir, first, "packages/player/segments.service.ts"),
+      "a\nb\nc\nd\n",
+    );
+  } finally {
+    if (before === undefined) delete process.env.GIT_DIR;
+    else process.env.GIT_DIR = before;
+  }
+  assert.deepEqual(state(), untouched);
 });

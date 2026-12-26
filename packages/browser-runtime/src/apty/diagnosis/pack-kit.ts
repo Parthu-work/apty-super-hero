@@ -5,6 +5,7 @@
  */
 import { withLocalOnly } from "@apty/agent-core";
 import { redactText } from "../../runtime/redaction-mode.js";
+import { nameScore } from "./closest-names.js";
 import type {
   ClientEvidence,
   DiagnosisResult,
@@ -87,7 +88,10 @@ export function resolveItems(items: Rec[], query: string): Rec[] {
   );
 }
 
-/** Says so when the item checked was found only by a name that contains `typed`. */
+/** How near a mistyped name is to the one checked, for the card to say so. */
+const NEAREST = 0.6;
+
+/** Says so when the item checked was found by a name that only contains `typed`, or is the nearest to it. */
 export function withNamedAs(
   result: DiagnosisResult,
   typed: string | undefined,
@@ -97,8 +101,13 @@ export function withNamedAs(
   if (!wanted || !name || result.namedAs) return result;
   const lower = wanted.toLowerCase();
   const own = name.trim().toLowerCase();
-  if (own === lower || !own.includes(lower)) return result;
-  return { ...result, namedAs: { typed: wanted, name } };
+  if (own === lower) return result;
+  if (own.includes(lower)) {
+    return { ...result, namedAs: { typed: wanted, name } };
+  }
+  return nameScore(wanted, name) >= NEAREST
+    ? { ...result, namedAs: { typed: wanted, name, nearest: true } }
+    : result;
 }
 
 /** A file the Client read: an empty list is read too, and has no rows. */
@@ -234,6 +243,15 @@ const isFiveX = (name: string) => FIVE_X_MARKERS.has(name);
 const isFourX = (name: string) =>
   FOUR_X_MARKERS.has(name) || FOUR_X_FLOW_FILE.test(name);
 
+/** Which player asks for files with these names; unknown for files of both, or of neither. */
+export function playerVersionOfFiles(
+  names: readonly string[],
+): "5.x" | "4.x" | "unknown" {
+  const five = names.some(isFiveX);
+  if (five === names.some(isFourX)) return "unknown";
+  return five ? "5.x" : "4.x";
+}
+
 /**
  * Which player the files are from, when they tell: `unknown` when only
  * shared files, or files of both players, were observed. It decides whether
@@ -250,10 +268,8 @@ export function playerVersionOf(
   evidence: ClientEvidence,
 ): "5.x" | "4.x" | "unknown" {
   if (evidence.fromCdn) return evidence.replayVersion ?? "5.x";
-  const five = evidence.observedNames.some(isFiveX);
-  const four = evidence.observedNames.some(isFourX);
-  if (five === four) return evidence.pageVersion ?? "unknown";
-  return five ? "5.x" : "4.x";
+  const byFiles = playerVersionOfFiles(evidence.observedNames);
+  return byFiles === "unknown" ? (evidence.pageVersion ?? "unknown") : byFiles;
 }
 
 export function looks4x(evidence: ClientEvidence): boolean {

@@ -9,7 +9,9 @@
  */
 import {
   type AptyVersion,
+  changedIn4x,
   constantScriptResult,
+  DISABLE_SETS_OFFSCREEN_FROM,
   parseScript,
   type SymptomId,
   WRAPPERS,
@@ -34,6 +36,11 @@ import {
 } from "./item-gates-4x.js";
 import { locale4x } from "./load-4x.js";
 import { fileOf, isRec, jsonOf, type Rec, records, text } from "./pack-kit.js";
+import {
+  asksClient,
+  clientVersionOf4x,
+  unknownRelease4x,
+} from "./page-facts-4x.js";
 import { openUnlessFlagsRead, publishing4x } from "./publishing-4x.js";
 import { keptRows } from "./schema-causes.js";
 import type { RuleId } from "./types.js";
@@ -287,6 +294,17 @@ function disableRows(
       fix: "In 4.x Studio, publish the page that holds the disable set, or pick the set again, then reload.",
     });
   }
+  const release = clientVersionOf4x(input.evidence, input.page);
+  const offscreen = changedIn4x(release, DISABLE_SETS_OFFSCREEN_FROM);
+  const lets =
+    "the set is also released while the field is scrolled out of view or covered";
+  const seen =
+    offscreen === "after"
+      ? ""
+      : offscreen === "before"
+        ? ` On Client ${release} ${lets} (fixed in ${DISABLE_SETS_OFFSCREEN_FROM}).`
+        : ` Before Client ${DISABLE_SETS_OFFSCREEN_FROM} ${lets}${unknownRelease4x(release)}.`;
+  const asks = asksClient(offscreen, release, input.page.mode);
   const label = `Disable set ${String(setId)} is released once the field is valid`;
   out.push(
     verdicts.some((v) => v.neverPasses)
@@ -294,17 +312,18 @@ function disableRows(
           ...base,
           label,
           status: "fail",
-          reason: `A validator on "${g.name}" can never pass${verdicts.some((v) => v.aborts) ? " (or stops the check)" : ""}, so its disable set stays blocked for good.`,
+          reason: `A validator on "${g.name}" can never pass${verdicts.some((v) => v.aborts) ? " (or stops the check)" : ""}, so its disable set stays blocked for good.${seen}`,
           fix: "Fix the validator named above; the set is released once every validation on it passes.",
         }
       : {
           ...base,
+          ...asks,
           label,
           status: "info",
           reason:
             verdicts.length === 0
               ? "The validation has no validator, so it passes once the field is left, and then never blocks the set."
-              : "Each validator starts unchecked, so the set starts blocked and is released once every validation on it passes. Released, the player removes `disabled` from the set's elements even if the page set it.",
+              : `Each validator starts unchecked, so the set starts blocked and is released once every validation on it passes. Released, the player removes \`disabled\` from the set's elements even if the page set it.${seen}`,
         },
   );
   return out;

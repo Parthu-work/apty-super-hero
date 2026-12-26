@@ -4,7 +4,13 @@
  * (GET, once per case) and never written: C-3 and C-4 are named from what
  * it shows. Paths are under apty-dap `packages/` at `3f3adba`.
  */
-import type { AptyVersion, CheckGroup, SymptomId } from "@apty/agent-core";
+import {
+  type AptyVersion,
+  type CheckGroup,
+  changedIn5x,
+  NEW_PANEL_FROM,
+  type SymptomId,
+} from "@apty/agent-core";
 import {
   type CheckGroupPack,
   collect,
@@ -22,7 +28,11 @@ import {
 } from "./pack-kit.js";
 import { namedItem } from "./tooltip-5x.js";
 import type { LoadedFile, RuleId } from "./types.js";
-import { userFileFindings, type Workflow5xInput } from "./workflow-5x.js";
+import {
+  silentSave5x,
+  userFileFindings,
+  type Workflow5xInput,
+} from "./workflow-5x.js";
 
 const V: AptyVersion = "5.x";
 /** setTimeout's largest delay, 2^31 - 1 ms (about 24.8 days). */
@@ -50,7 +60,10 @@ const readable = (user: LoadedFile | undefined): Rec | undefined =>
  * C-3 for a favourite (S-SAVE): the star saves the whole file and a failed
  * save is silent (`user-help-preference.controller.ts:14-40`;
  * `axios-client.ts:143-157`), so a star missing from the file is a
- * candidate.
+ * candidate. rc-5.2.5 sends the save up to three times and is then as
+ * silent: only a thrown error restores the list, and `post` never throws
+ * (`user-help-preference.controller.ts:14-40`, `use-help-content.ts:92-95`,
+ * `libs/shared/axios-client/src/axios-client.ts:146-160`).
  */
 function favouriteSave(input: Workflow5xInput, json: Rec): Finding[] {
   for (const [file, key] of [
@@ -76,8 +89,7 @@ function favouriteSave(input: Workflow5xInput, json: Rec): Finding[] {
             label: `"${labelOf(item)}" is not a favourite in the user's file`,
             status: "unknown",
             candidate: true,
-            reason:
-              "If the user starred it, the save failed silently: the player's save never reports an error, and the star stays on screen until the page reloads.",
+            reason: `If the user starred it, the save failed silently: ${silentSave5x(input.evidence.playerRelease)}, and the star stays on screen until the page reloads.`,
             fix: "Ask the user to star it again, reload, and check the file again; if the star is still missing, send the support bundle.",
             evidence: [`users/{userId}.json: favorites.${key}`],
           },
@@ -90,11 +102,24 @@ function favouriteSave(input: Workflow5xInput, json: Rec): Finding[] {
  * C-11: reminders run only with `features.reminders`; done ones and past
  * ones never fire, and the rest fire from one timer per tab, not on a
  * restricted URL (`tool-items/reminder/reminder-scheduler.service.ts:35-76`).
+ * From NEW_PANEL_FROM the player has no reminders at all.
  */
 function reminderFindings(
   input: Workflow5xInput,
   json: Rec | undefined,
 ): Finding[] {
+  const change = changedIn5x(input.evidence.playerRelease, NEW_PANEL_FROM);
+  if (change === "after") {
+    return [
+      {
+        ...row("UH5-C-11", "C-11", "User history", "reminders"),
+        label: "This player release has reminders",
+        status: "fail",
+        reason: `The player has no reminders from ${NEW_PANEL_FROM} on: the widget has no reminders page, and no reminder fires, not even one saved earlier. The reminders setting in Admin changes nothing for it.`,
+        fix: "Nothing brings reminders back in this release. Use an announcement for what the users must not miss.",
+      },
+    ];
+  }
   const config = (jsonOf(input.evidence, "app-data.json") as Rec | undefined)
     ?.config as Rec | undefined;
   const widget = isRec(config?.widgetConfig) ? config.widgetConfig : undefined;
@@ -107,7 +132,10 @@ function reminderFindings(
         status: "fail",
         reason:
           "Reminders are off in the widget's settings, so the player schedules none and the widget has no reminders tab.",
-        fix: "In Admin, turn on reminders in the widget's settings and publish.",
+        fix:
+          change === "before"
+            ? "In Admin, turn on reminders in the widget's settings and save: saving republishes the settings the player reads."
+            : `Check the player version first: from ${NEW_PANEL_FROM} the player has no reminders and turning them on does nothing. On an older player, turn on reminders in the widget's settings in Admin and save.`,
         evidence: ["app-data.json: widgetConfig.features.reminders off"],
       },
     ];
@@ -117,7 +145,13 @@ function reminderFindings(
     out.push({
       ...row("UH5-C-11", "C-11", "User history", "reminders"),
       label: "Reminders are on for this application",
-      status: "pass",
+      ...(change === "before"
+        ? { status: "pass" as const }
+        : {
+            status: "unknown" as const,
+            candidate: true,
+            reason: `The player version was not read. From ${NEW_PANEL_FROM} the player has no reminders at all, whatever this setting says.`,
+          }),
     });
   }
   if (!json) return out;
@@ -131,8 +165,7 @@ function reminderFindings(
       ...(reminders.length === 0
         ? {
             candidate: true,
-            reason:
-              "If the user set a reminder, its save failed silently: the player's save never reports an error.",
+            reason: `If the user set a reminder, its save failed silently: ${silentSave5x(input.evidence.playerRelease)}.`,
             fix: "Ask the user to set the reminder again, reload, and check the file again.",
           }
         : {}),
@@ -178,7 +211,7 @@ function reminderFindings(
       out.push({
         ...base,
         label: `${label} at ${text(reminder.dateTime)}`,
-        status: "pass",
+        status: change === "before" ? "pass" : "unknown",
         reason:
           "It fires only while a page that runs Apty is open in a tab at that time, and not on a URL where the widget is restricted.",
       });

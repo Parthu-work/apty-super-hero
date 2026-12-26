@@ -262,9 +262,11 @@ export function LookupCard({ tool }: ToolDisplaySlotProps) {
   const title = t(
     result.message.key === "clientNotConnected"
       ? "lookup.titleNotConnected"
-      : result.aptyVersion === "unknown"
-        ? "lookup.titleVersionUnknown"
-        : "lookup.title",
+      : result.question === "fileMeaning" || result.question === "whatToCopy"
+        ? "lookup.titleReference"
+        : result.aptyVersion === "unknown"
+          ? "lookup.titleVersionUnknown"
+          : "lookup.title",
   );
   return (
     <section

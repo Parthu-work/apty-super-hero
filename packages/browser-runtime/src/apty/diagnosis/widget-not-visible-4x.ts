@@ -4,7 +4,11 @@
  * the commit in `FOUR_X_VERIFIED_ON` (K21 F4). Each rule names the player
  * code it mirrors; the paths are under `player3.0/src/`. Not runtime-verified.
  */
-import { type RegexOutcome, wildcardMatches } from "@apty/agent-core";
+import {
+  type RegexOutcome,
+  VERIFIED_ON,
+  wildcardMatches,
+} from "@apty/agent-core";
 import { CARD_4X, card4x } from "./cards-4x.js";
 import {
   FILE_PROBLEMS,
@@ -33,11 +37,7 @@ import type {
   Verdict,
 } from "./types.js";
 
-/** The apty-assist commit and player version the 4.x rules were checked against. */
-const FOUR_X_COMMIT = "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17";
-const FOUR_X_PLAYER_VERSION = "4.30.0";
-
-export const FOUR_X_VERIFIED_ON = `4.x code, apty-assist ${FOUR_X_COMMIT.slice(0, 7)} (player ${FOUR_X_PLAYER_VERSION}); from code, not runtime-verified`;
+export const FOUR_X_VERIFIED_ON = VERIFIED_ON.fourX;
 
 /** A 4.x finding's confidence: the same as the 5.x rules, read from code. */
 export const FOUR_X_CONFIDENCE = "likely";
@@ -540,7 +540,7 @@ export function diagnoseWidgetNotVisible4x(
       params: { envs },
       summary:
         "No environment's URL pattern matches this page, so the 4.x player loads nothing here.",
-      fix: "In 4.x Admin, give the right environment a URL that covers this page (a * covers any run of characters), publish and reload.",
+      fix: "In 4.x Admin, give the right environment a URL that covers this page (a * covers any run of characters), then choose “Rebuild & Push”: publishing content does not carry a new URL to the Client. Reload once users have the new build.",
       evidence: [
         `environments checked: ${envs}`,
         "matching patterns: 0",

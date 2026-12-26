@@ -18,9 +18,9 @@
  *   its segments and visibility rule (`workflow-engine.service.ts:519-535`).
  */
 
+import { card5x } from "./cards-5x.js";
 import { fileOf, makeGate, type Rec, records, text } from "./pack-kit.js";
 import type { Group5x } from "./steps-5x.js";
-import { STEPS_CARD_PAGE_ID } from "./steps-5x.js";
 import type { Cause, ClientEvidence, GateResult } from "./types.js";
 
 export interface Permalink {
@@ -80,7 +80,7 @@ const gate = (
   reason: GateResult["reason"],
   detail: string,
   params: GateResult["params"] = {},
-) => makeGate(STEPS_CARD_PAGE_ID, id, status, ruleId, reason, detail, params);
+) => makeGate(card5x(ruleId), id, status, ruleId, reason, detail, params);
 
 /** The Launch rows for a 5.x workflow: a pasted link and the launchers. */
 export function launchGroup5x(
@@ -104,7 +104,7 @@ export function launchGroup5x(
       );
       causes.push({
         ruleId: "LC5-02",
-        cardPageId: STEPS_CARD_PAGE_ID,
+        cardPageId: card5x("LC5-02"),
         params: { type: permalink.type, name, variant: "notWorkflow" },
         summary,
         fix: "Copy the workflow's own link from Studio (it starts aptyref=WF:).",
@@ -119,7 +119,7 @@ export function launchGroup5x(
       );
       causes.push({
         ruleId: "LC5-02",
-        cardPageId: STEPS_CARD_PAGE_ID,
+        cardPageId: card5x("LC5-02"),
         params: { name },
         summary,
         fix: "Copy the workflow's own link from Studio and try again.",

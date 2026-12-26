@@ -1,7 +1,12 @@
 import type { SymptomId } from "@apty/agent-core";
 import { describe, expect, it } from "vitest";
 import type { GroupOutput } from "./check-group";
-import { capture, evidenceFrom, withTestRegex } from "./diagnosis-test-utils";
+import {
+  capture,
+  evidenceFrom,
+  snippet4x,
+  withTestRegex,
+} from "./diagnosis-test-utils";
 import { load4x, runLoad4x } from "./load-4x";
 import type { Rec } from "./pack-kit";
 import type { PageFacts4x } from "./page-facts-4x";
@@ -60,6 +65,26 @@ describe("4.x Load and Widget groups (WP9)", () => {
         "A clean console proves nothing for the 4.x player",
       );
     }
+  });
+
+  it("D-15: production logs exist from 4.29.12, in Extension mode only", () => {
+    const said = (page: PageFacts4x) =>
+      row(
+        run(undefined, { url: PAGE, baseTagPresent: true, ...page }),
+        "LD4-D-15",
+      );
+    const at = (
+      clientVersion: string,
+      mode: PageFacts4x["mode"] = "extension",
+    ) => said({ mode, snippet: snippet4x(clientVersion) })?.reason;
+    expect(at("4.29.11")).toContain("logs only in development builds");
+    expect(at("4.29.12")).toContain("switched on");
+    expect(at("4.29.12", "injected")).toContain(
+      "Injected mode has no production logs",
+    );
+    expect(said({ mode: "extension" })?.reason).toContain(
+      "depends on the Client version",
+    );
   });
 
   it("D-41: a flag given without a status replaces its default and reads as off", () => {
@@ -194,6 +219,16 @@ describe("4.x Load and Widget groups (WP9)", () => {
     expect(r?.reason).toContain("the Agent sends no cookies");
     expect(out.causes.find((c) => c.ruleId === "LD4-P4-11")?.kind).toBe(
       "candidate",
+    );
+    const old = run(
+      (f) => {
+        flag(f, "widgetSSO", true);
+        f["tenant-config.json"] = { widgetSSOConfig: { enabled: true } };
+      },
+      { url: PAGE, snippet: snippet4x("4.29.17") },
+    );
+    expect(row(old, "LD4-P4-11")?.label).toContain(
+      "Client 4.29.17 has no widget SSO",
     );
     const off = run((f) => {
       f["tenant-config.json"] = { widgetSSOConfig: { enabled: true } };
@@ -391,18 +426,22 @@ describe("4.x Load and Widget groups (WP9)", () => {
   });
 
   it("ADM4-05: judges Admin's Max Z-Index against the browser's limit and the page", () => {
-    const runZ = (zindex: unknown) =>
-      run((f) => {
-        const config = (appData(f).config ?? {}) as Rec;
-        appData(f).config = {
-          ...config,
-          customConfig: {
-            ...((config.customConfig ?? {}) as Rec),
-            zindex,
-          },
-        };
-      });
-    const withZ = (zindex: unknown) => row(runZ(zindex), "LD4-ADM4-05");
+    const runZ = (zindex: unknown, clientVersion = "4.29.17") =>
+      run(
+        (f) => {
+          const config = (appData(f).config ?? {}) as Rec;
+          appData(f).config = {
+            ...config,
+            customConfig: {
+              ...((config.customConfig ?? {}) as Rec),
+              zindex,
+            },
+          };
+        },
+        { url: PAGE, snippet: snippet4x(clientVersion) },
+      );
+    const withZ = (zindex: unknown, clientVersion?: string) =>
+      row(runZ(zindex, clientVersion), "LD4-ADM4-05");
 
     expect(withZ(undefined)).toBeUndefined();
     expect(withZ(0)).toBeUndefined();
@@ -415,6 +454,12 @@ describe("4.x Load and Widget groups (WP9)", () => {
       status: "pass",
       evidence: ["app-data.json: config.customConfig.zindex = 100000"],
     });
+    // Before 4.29.11 the top page's player likely never gets the setting.
+    for (const old of ["4.29.4", "4.29.6"]) {
+      expect(withZ(-1, old)?.status).toBe("unknown");
+      expect(withZ(100000, old)?.status).toBe("unknown");
+    }
+    expect(withZ(-1, "4.30.0")?.reason).toContain("which was not checked");
   });
 
   it("G4-01 / F4-07: publishing off drops every flow from the list (S-LIST only)", () => {

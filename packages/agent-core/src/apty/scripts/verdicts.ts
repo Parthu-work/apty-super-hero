@@ -8,15 +8,18 @@
  * segment-js) or merged (5.x DOM_CHANGE), SCR-15 a 5.x `domConfig` function
  * that does not parse, SCR-20 a 4.x `letzNavApi` call that throws or goes
  * nowhere, SCR-23 a 5.x script the player stops waiting for, SCR-24 an
- * element script whose result is never one element. No row prints the script.
+ * element script whose result is never one element, SCR-25 a 4.x API name
+ * in a 5.x script. No row prints the script.
  */
 import { LOCAL_ONLY_KEYS } from "../local-only.js";
 import { hasRedactionPlaceholder } from "../redaction-placeholder.js";
+import { SVAL_FROM, WINDOW_VARIABLES_FROM } from "../releases-4x.js";
 import type { ScriptEntry } from "./inventory.js";
 import { parseScript, WRAPPERS } from "./parse.js";
 import {
   type ApiCall,
   type NotElementReturn,
+  type ScriptFacts,
   staticFacts,
 } from "./static-refs.js";
 
@@ -32,7 +35,8 @@ export type ScriptRuleId =
   | "SCR-15"
   | "SCR-20"
   | "SCR-23"
-  | "SCR-24";
+  | "SCR-24"
+  | "SCR-25";
 
 export interface ScriptVerdict {
   ruleId: ScriptRuleId | "SCR-OK";
@@ -137,6 +141,26 @@ const SEGMENT_KEYS_EMPTY =
 const SEGMENT_FALLBACK = (what: string): string =>
   `${what}, so the player runs the inline copy of it instead; where the page blocks inline scripts, the segments see an empty object and ${SEGMENT_KEYS_EMPTY}.`;
 
+/** The 4.x scripting API's names. The player hands scripts only `letzNavApi`; the others are what migrated scripts also try. */
+const API_NAMES_4X = ["letzNavApi", "LetsNav", "LetzNav"];
+
+/** SCR-25: the 4.x API names a script reads, bare or through `window`, and whether each bare one is tested with typeof first. */
+export function apiReads4x(facts: ScriptFacts): {
+  names: string[];
+  throws: boolean;
+} {
+  const bare = API_NAMES_4X.filter((n) => facts.globalReads.includes(n));
+  const viaWindow = API_NAMES_4X.filter((n) => facts.windowReads.includes(n));
+  return {
+    names: [...new Set([...bare, ...viaWindow])],
+    throws: bare.some((n) => !facts.guardedReads.includes(n)),
+  };
+}
+
+/** SCR-25's fix, shared with the 5.x validators, which are read with their item. */
+export const NO_API_5X_FIX =
+  "Remove the 4.x API call: 5.x has no script API that starts or moves a workflow. Start content with a launcher, an auto-trigger or a link set up in Studio, and publish.";
+
 /** The checks for one script, worst first; one ✓ row when nothing is wrong. */
 export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
   const subject = `${entry.owner} → ${entry.field}`;
@@ -227,8 +251,21 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
     ];
   }
 
-  const facts = staticFacts(parsed.body);
+  const facts = staticFacts(parsed.body, entry.version);
   const out: ScriptVerdict[] = [];
+  if (entry.engineUnknown) {
+    const inSval = parseScript(entry.source, WRAPPERS["sval-4x"]);
+    if (!inSval.ok) {
+      out.push({
+        ruleId: "SCR-02",
+        status: "unknown",
+        subject,
+        summary: `${subject}: it parses in the page, but from Client ${SVAL_FROM} the injected 4.x player reads ES2018 and it would never run (line ${inSval.line}, column ${inSval.column}: ${inSval.message}). The Client version is not known, or was not checked for this.`,
+        fix: "Write the script without ?. and ??, which every 4.x Client reads.",
+        evidence: [`line ${inSval.line}, column ${inSval.column}`],
+      });
+    }
+  }
   if (entry.sync && (facts.awaits || facts.returnKinds.includes("promise"))) {
     const promise = fail(
       "SCR-03",
@@ -311,10 +348,36 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
   // In the Apty frame and in the page, Sval copies top and parent as the
   // live windows (sval 0.4.8): only the isolated world misses them.
   const liveTop = entry.aptyFrame || entry.worldUnknown;
+  const api = entry.version === "5.x" ? apiReads4x(facts) : undefined;
+  const notApi = (name: string) => !api?.names.includes(name);
+  if (api && api.names.length > 0) {
+    const verdict = fail(
+      "SCR-25",
+      api.throws
+        ? `the script uses ${api.names[0]}, which 5.x does not have, so that call throws.`
+        : `the script reads ${api.names[0]}, which 5.x does not have, so the part that needs it does not work.`,
+      NO_API_5X_FIX,
+      [`4.x API names: ${api.names.join(", ")}`],
+    );
+    out.push(api.throws ? verdict : { ...verdict, inferred: true });
+  }
+  if (entry.windowGiven) {
+    const bare = facts.globalReads;
+    const allGuarded = bare.every((read) => facts.guardedReads.includes(read));
+    if (bare.length > 0) {
+      const verdict = fail(
+        "SCR-06",
+        `the script reads ${bare[0]}${bare.length > 1 ? " and more" : ""} by its bare name. From Client ${entry.kind === "segment" ? WINDOW_VARIABLES_FROM : SVAL_FROM} the injected player runs it in its own frame and passes it the page's window and document, so a bare page name is undefined.`,
+        `Read it through window: window.${bare[0]}.`,
+        [`page globals: ${bare.slice(0, 5).join(", ")}`],
+      );
+      out.push(allGuarded ? { ...verdict, inferred: true } : verdict);
+    }
+  }
   const pageReads = [
-    ...facts.windowReads.map((name) => `window.${name}`),
+    ...facts.windowReads.filter(notApi).map((name) => `window.${name}`),
     ...(liveTop ? [] : facts.topReads),
-    ...facts.globalReads,
+    ...facts.globalReads.filter(notApi),
   ];
   if (entry.worldUnknown && pageReads.length > 0) {
     out.push({
@@ -330,6 +393,14 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
     // Sval puts only `$` in scope, never the page's own jQuery (sval-interpreter.ts:16-24, deserialize.helpers.ts:10-15).
     const jquery = facts.globalReads.includes("jQuery")
       ? " Use $, the jQuery the player gives scripts, in place of jQuery."
+      : "";
+    // letznav-api.helpers.ts:71-76@bbb4cbc: the API is the parameter `letzNavApi`, never a page global.
+    const api4x = pageReads.some((read) =>
+      /^(?:window\.)?Let[sz]Nav$/.test(read),
+    )
+      ? entry.kind === "step"
+        ? " LetsNav is not a name the player gives scripts: a step script calls letzNavApi."
+        : " LetsNav is not a name the player gives scripts, and this kind of script gets no letzNavApi either: move the call to a step script."
       : "";
     const world = entry.aptyFrame
       ? "the injected player's own frame"
@@ -348,7 +419,8 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
         : entry.version === "4.x"
           ? "Read the value from the DOM, or use the rule's window-variable input, which the player reads in the page."
           : "In a DOM_CHANGE or click script, read the data with apty.getWindowVar('path.to.value'): it returns a copy without functions, so a page method taking arguments (g_form.getValue('x')) cannot be called through it. Or read the value from the DOM.") +
-        jquery,
+        jquery +
+        api4x,
       [`page globals: ${pageReads.slice(0, 5).join(", ")}`],
     );
     out.push(allGuarded ? { ...verdict, inferred: true } : verdict);

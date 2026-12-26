@@ -4,6 +4,34 @@ Meaningful changes to this repo, newest first. Not every commit is listed
 individually where several form one logical change — see `git log` for the
 full commit-level history.
 
+## Unreleased
+
+- **A problem in any wording gets an answer, with or without an AI key**:
+  - More wordings go straight to their check: seen by the wrong people, on some pages only, late, repeating, no balloon, skipped steps, stopping on a page change, an old Client, two widgets, one environment showing another's content, scripts and validators that are always true or false.
+  - An item is found by its name anywhere in the message, in any case and with a typo. When the nearest name was used, the result says so.
+  - Topics the Agent cannot check from a web page (mobile, Desktop Widget, Desktop Studio, SSO, PDF export, analytics data and others) get a fixed answer: why, what to collect and the KB page ids. No check runs and nothing is requested.
+  - A message nothing recognises gets a two-click picker (what it is about, what is wrong) in place of the "add a key" card. "Ask in my own words with AI" there still leads to the model.
+  - With a key, one small request may choose the route first; the answer says what it was read as and offers to change it. Admins can keep item names out of it with `classifierSendsNames`.
+  - "What does flow.json mean" and "what should I copy" are answered per version with no model.
+  - "It does not start on this page" for a 5.x workflow now also looks for the page it starts on.
+
+- **Wrong verdicts, corrected against the players' code (audit of 2026-12-25)**:
+  - A 5.x item with no name in the user's language but with an English one is no longer a failure: the player shows English, and the check says so. It fails only when both are missing.
+  - The Injected loader's two console messages are two findings: no environment matches the address (LOG-03a), and app-urls.json could not be read (LOG-03b, look at the network, a proxy or the page's CSP).
+  - 4.x announcements follow the Client's version: from 4.29.17 one that a segment lists is hidden until one of its segments is active, and from 4.29.10 a goal alert is no longer kept to users at risk. The version comes from the page in Injected mode and from the installed Client in Extension mode, which needs the optional permission the card now offers. When it is not known, the row says what each version does.
+  - A 5.x script that calls the 4.x API (`letzNavApi`, `LetsNav`) is reported (SCR-25), as is a custom validator that reads `context`: 5.x has neither.
+  - A step in a cross-origin frame that the 4.x Client was not built for is no longer called reachable; the row says where in Admin to add the frame's address.
+  - Ask Dapty: ai-service's fixed apology no longer counts as an answer, a self-hosted tenant is told its AI assistant is always off, and the origin check accepts http as well as https.
+  - One rule with an invalid pattern no longer makes every other rule fail, from player 5.2.5; before it, the player does lose them all, and the check says which applies.
+  - With 4.x publishing off, a tooltip, launcher or validation missing from the published files is a lead, not a failure.
+  - The support bundle asks for the files each version really publishes.
+  - Next steps corrected: a new 4.x application address needs "Rebuild & Push", not a publish; a workflow that already auto-started is tested in a private window; the players' own logs are switched on first (5.x log level, 4.x from 4.29.12).
+- **Checks follow the Client's release**: a row whose answer changed between releases says what the Client on the page does, or what each release does when its version is not known.
+  - 4.x, up to rc-4.29.20: the page's CSP nonce (4.29.5), hidden frames (4.29.5), Sval for injected scripts (4.29.6), host access (4.29.7, optional from 4.29.17), Ignore DOM events (4.29.5 and 4.29.11), window variables and the injected segment script's window (4.29.11), route changes (4.29.14), a run in a new tab and disable sets off screen (4.29.17). A 4.x Client's blocked load now cites the 4.x card.
+  - 5.x, up to rc-5.2.5: the new panel has no reminders, always has Checklists, shows Resources only with the AI assistant off, and its closed button is always the Need Help pill; the user's file is retried and never saved over while it cannot be read; a weekly announcement shows on the days chosen in Studio, where before 5.2.5 it shows a day late.
+- **Each rule cites its own KB card where one is known**; the rest cite their version's workflow card. `docs/development/kb-cards.json` lists them (ids and dates only), `npm run audit:kb-cards` checks it in preflight and CI, and `tooling/scripts/kb-refresh.mjs` is run by hand to find changed cards.
+- **The coverage audit compares every cited range with the release customers run**, and fails when the lines differ and the rule neither splits by release nor says why it stays the same.
+
 ## 0.2.3 — 2026-12-18
 
 - **A publish made during a case is no longer missed (live 4.x check, 2026-12-18)**: a case kept every content file it read, and the host's "not published" answers, until the case closed or Re-check, so after publishing a change in Studio the same chat answered from the old copy (for a flow hidden from the widget after an earlier question: "not published") until the extension was reloaded. A copy, or a not-published answer, is now reused for one minute (one check run's reads); after that the next question asks the host again, conditionally, so an unchanged file costs a 304.

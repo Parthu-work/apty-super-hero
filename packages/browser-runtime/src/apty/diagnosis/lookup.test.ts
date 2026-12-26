@@ -230,7 +230,20 @@ describe("routeLookup: how SEs ask (KB-RAG K28, F1)", () => {
   });
 
   it.each([
-    "what does flow.json mean",
+    ["what does flow.json mean", { kind: "fileMeaning", file: "flow.json" }],
+    [
+      "what does the workflow.json response mean",
+      { kind: "fileMeaning", file: "workflow.json" },
+    ],
+    [
+      "what to copy for a segmentation problem",
+      { kind: "whatToCopy", topic: "segments" },
+    ],
+  ])("%s", (message, expected) => {
+    expect(routeLookup(message)).toEqual(expected);
+  });
+
+  it.each([
     "get flow.json",
     "workflow not working",
     "how do I add a workflow to a segment",

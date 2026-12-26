@@ -3,7 +3,13 @@
  * visibility rule are the content check's (CNV); the schema drop is SCH-01.
  * Paths are under apty-dap `packages/` at `3f3adba`.
  */
-import type { AptyVersion, CheckGroup, SymptomId } from "@apty/agent-core";
+import {
+  type AptyVersion,
+  type CheckGroup,
+  changedIn5x,
+  NEW_PANEL_FROM,
+  type SymptomId,
+} from "@apty/agent-core";
 import {
   type CheckGroupPack,
   collect,
@@ -184,27 +190,53 @@ function tickFinding(
   };
 }
 
-/** C-13: the checklist tab shows only with a visible checklist item (`WidgetTabBar.tsx:47-54`). */
+/**
+ * C-13: before NEW_PANEL_FROM the checklist tab shows only with a visible
+ * checklist item (`WidgetTabBar.tsx:47-54`); from it the tab is always
+ * there and its page opens on an empty state (`ChecklistsPage.tsx:61-72`
+ * and `use-checklist-content.ts:37-38` in rc-5.2.5).
+ */
 function tabFinding(
   input: GroupInputBase,
   listed: Map<string, Rec>,
   page: ChecklistPage5x,
 ): Finding {
   const base = row("CL5-C-13", "C-13", "Item", "tab");
-  const label = "The widget's checklist tab shows: a checklist has an item";
+  const change = changedIn5x(input.evidence.playerRelease, NEW_PANEL_FROM);
+  const label =
+    change === "after"
+      ? "The widget's Checklists page has a checklist to list"
+      : "The widget's checklist tab shows: a checklist has an item";
   const lists = keptRows(fileOf(input.evidence, "checklist.json"));
   const usable = lists.filter(
     (c) =>
       nameOf(c, page.language ?? DEFAULT_LOCALE) &&
       targetIds(c).some((id) => listed.has(id)),
   );
-  if (usable.length > 0) return { ...base, label, status: "pass" };
+  if (usable.length > 0) {
+    return {
+      ...base,
+      label,
+      status: "pass",
+      ...(change === "after"
+        ? {
+            reason:
+              "A checklist whose items are all done is under the page's Completed tab.",
+          }
+        : {}),
+    };
+  }
+  const effect = {
+    before: "so the widget shows no checklist tab",
+    after:
+      "so the Checklists page is there but says there is nothing to complete",
+    unknown: `so the widget shows no checklist tab, or from player ${NEW_PANEL_FROM} an empty Checklists page`,
+  }[change];
   return {
     ...base,
     label,
     status: "fail",
-    reason:
-      "No published checklist has a name and an item that opens something published, so the widget shows no checklist tab.",
+    reason: `No published checklist has a name and an item that opens something published, ${effect}.`,
     fix: "Publish a checklist with at least one published workflow or knowledge content.",
   };
 }

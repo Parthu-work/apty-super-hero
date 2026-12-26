@@ -1081,3 +1081,86 @@ export function recordWalk(symptom, version, steps) {
     appendFileSync(file, `${JSON.stringify({ symptom, version, steps })}\n`);
   }
 }
+
+/**
+ * One message with no AI key on `page`: what answered it. `check` gives the
+ * result card's title and the rule ids of its checklist; `picker` and
+ * `handoff` give the card, for the test to press or read. No model request
+ * may be made whatever the outcome.
+ */
+export async function answerWithNoKey(
+  { browser, model, served },
+  page,
+  message,
+  { settings = { aiToken: "" }, press, userId } = {},
+) {
+  const panel = await openSidePanel(browser, model, page, settings);
+  const modelBefore = model.requests.length;
+  const servedBefore = served.length;
+  await sendChat(panel, message);
+  const picker = panel.getByTestId("guided-picker");
+  const handoff = panel.getByTestId("handoff-card");
+  const result = panel
+    .getByTestId("case-result")
+    .or(panel.getByRole("region", { name: WIDGET_TITLE }));
+  const lookup = panel.getByTestId("lookup-card");
+  const intake = panel.getByTestId("intake-card");
+  const settled = async (shown) => {
+    await shown
+      .or(intake)
+      .first()
+      .waitFor({ timeout: 20_000 })
+      .catch(async (error) => {
+        const text = await panel.locator("main, body").first().innerText();
+        throw new Error(`${error.message}\npanel: ${text.slice(-600)}`);
+      });
+    if (await intake.count()) {
+      if (userId) await intake.getByLabel(/User ID/).fill(userId);
+      await intake.getByRole("button", { name: "Run checks" }).click();
+    }
+    await shown.first().waitFor({ timeout: 45_000 });
+  };
+  await settled(result.or(handoff).or(picker).or(lookup));
+  if (press) {
+    await picker.waitFor();
+    await press(picker);
+    await settled(result.or(handoff));
+  }
+  const end = (await result.count())
+    ? "check"
+    : (await handoff.count())
+      ? "handoff"
+      : (await lookup.count())
+        ? "lookup"
+        : "picker";
+  const widget = panel.getByRole("region", { name: WIDGET_TITLE });
+  const card = (await widget.count())
+    ? widget.first()
+    : panel
+        .getByRole("region")
+        .filter({ has: panel.getByTestId("case-result") })
+        .first();
+  const out = {
+    end,
+    panel,
+    picker,
+    handoff,
+    requests: served.slice(servedBefore),
+    title: end === "check" ? await card.getAttribute("aria-label") : undefined,
+    text: await (end === "check"
+      ? card
+      : end === "handoff"
+        ? handoff
+        : end === "lookup"
+          ? lookup
+          : picker
+    ).innerText(),
+    ruleIds:
+      end === "check"
+        ? (await keptChecklistIds(panel)).map((id) => id.split(":")[1])
+        : [],
+  };
+  assert.equal(model.requests.length, modelBefore, "no model request");
+  assert.deepEqual(panel.consoleErrors, []);
+  return out;
+}

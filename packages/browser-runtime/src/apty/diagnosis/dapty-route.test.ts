@@ -12,6 +12,11 @@ describe("asksAboutDapty", () => {
     "Dapty said it couldn't find information about leads",
     "what did Dapty suggest to the user?",
     "dapty failed to answer",
+    "The AI assistant is off",
+    "ask dapty is switched off for our users",
+    "the AI chat is not visible in the widget",
+    "it says Sorry, I was unable to generate a response. Please try again.",
+    "users get “I couldn’t find information about that in the available documentation”",
     "Dapty 没有回答",
     "AI 助手无法打开推荐的工作流",
   ])("checks the chat for %j", (message) => {

@@ -14,9 +14,9 @@
  *   (`client/tool-items-schema/src/mappers/widget.mapper.ts:12-96`; K5-07).
  */
 
+import { card5x } from "./cards-5x.js";
 import { fileOf, makeGate, type Rec, records, text } from "./pack-kit.js";
 import type { Group5x } from "./steps-5x.js";
-import { STEPS_CARD_PAGE_ID } from "./steps-5x.js";
 import type { Cause, ClientEvidence, GateResult } from "./types.js";
 
 /**
@@ -61,7 +61,7 @@ const gate = (
   reason: GateResult["reason"],
   detail: string,
   params: GateResult["params"] = {},
-) => makeGate(STEPS_CARD_PAGE_ID, id, status, ruleId, reason, detail, params);
+) => makeGate(card5x(ruleId), id, status, ruleId, reason, detail, params);
 
 /** The list rows for a 5.x workflow in the language asked for, else the application's default. */
 export function listGroup5x(
@@ -88,7 +88,7 @@ export function listGroup5x(
     );
     causes.push({
       ruleId: "LI5-01",
-      cardPageId: STEPS_CARD_PAGE_ID,
+      cardPageId: card5x("LI5-01"),
       params: { name: label, language },
       summary,
       fix: "In Studio, add the name in this language or in English, and publish again.",

@@ -1566,6 +1566,23 @@
     "detail": "(development only). Personal data, page titles and paths reach your AI provider unmasked, and so can password or token values. Values that look like tokens, keys or emails, and credential header lines, are still masked.",
     "change": "Change"
   },
+  "guide": {
+    "title": "Help me find the right check",
+    "about": "What is it about?",
+    "wrong": "What is wrong?",
+    "aboutChosen": "About: {{subject}}",
+    "suggested": "(suggested)",
+    "ownWords": "Ask in my own words with AI",
+    "readAs": "I read this as: {{route}}.",
+    "readAsItem": "I read this as: {{route}}, for {{item}}.",
+    "change": "Change"
+  },
+  "handoff": {
+    "title": "Not checked here: {{topic}}",
+    "collect": "Collect this before you hand it over",
+    "pages": "Apty KB pages: {{ids}}",
+    "nothingRun": "No check ran and nothing was requested."
+  },
   "noAiKey": {
     "title": "No AI key is set",
     "description": "No check or lookup answers this question from Apty's published content, and without an AI key it was not sent to a model. Set an AI key in Settings, or ask Dapty in the Apty widget on the page.",
@@ -1964,6 +1981,7 @@
     "scoreGrade": "{{score}} · {{grade}}"
   },
   "checkPack": {
+    "namedAsNearest": "No {{kind}} is named “{{typed}}”: this checks “{{name}}”, the nearest published name. If you meant another, give its full name.",
     "namedAs": "No {{kind}} is named “{{typed}}”: this checks “{{name}}”, the only one whose name contains it. If you meant another, give its full name.",
     "notInVersion": {
       "title": "{{featureTitle}} in Apty {{version}}",
@@ -1974,7 +1992,7 @@
       "suggestAuto": "If you mean a workflow that keeps coming back, ask: “the workflow '{{name}}' keeps starting by itself”.",
       "suggestAutoGeneric": "If you mean a workflow that keeps coming back, ask about it as a workflow that starts by itself."
     },
-    "provenanceNoCause": "From 5.x code at 4c406d5, not runtime-verified. The rules read these files correctly; no cause found in them.",
+    "provenanceNoCause": "From {{source}}. The rules read these files correctly; no cause found in them.",
     "titleItem": "Why “{{name}}” may not be visible",
     "titleItemRules": "The rules of “{{name}}”",
     "titleItemAuto": "Why “{{name}}” may not start by itself",
@@ -2134,8 +2152,8 @@
       "noVisibilityRule": "No visibility rule",
       "visibilityRule": "“{{rule}}” ({{action}}) is decided in the browser",
       "localeFound": "Named in {{language}} ({{locales}})",
-      "localeRegional": "Named in {{locales}} only: a user whose language code is {{code}} gets none, as a regional entry does not fall back",
-      "localeMissing": "No name in {{language}} ({{code}})",
+      "localeEnglish": "No name in {{language}} ({{code}}), so it is shown in English",
+      "localeMissing": "No name in {{language}} ({{code}}) or in English",
       "appUrlsEmpty": "app-urls.json is an empty list, so Apty loads nothing (HTTP {{httpStatus}})",
       "appUrlsRejected": "✗ The player rejects all of app-urls.json over {{field}}, so Apty loads nothing",
       "pageUnknown": "No web page is open in this tab, so the URL patterns were not checked",
@@ -2178,6 +2196,7 @@
       "noActiveApplication": "{{where}}: no environment matches the page (“No active application found”)",
       "fetchOrParseError": "{{where}}: a content file failed to load or failed its schema check",
       "noMatchingVersion": "{{where}}: the injected loader found no environment for this URL",
+      "snippetLoadFailed": "{{where}}: the injected loader could not read app-urls.json",
       "callsOk": "None of the Apty Client's {{count}} call(s) failed",
       "contentCallsFailed": "The Apty Client's request for {{files}} failed",
       "otherCallsFailed": "{{count}} other call(s) of the Apty Client failed",
@@ -2245,6 +2264,7 @@
       "daptyNotObserved": "No Ask Dapty chat call or stored chat was found.",
       "daptyRead": "Read {{turns}} turn(s), {{calls}} chat call(s) and {{stored}} stored chat(s).",
       "aiAssistantOff": "The AI assistant is turned off for this application, so the widget shows no chat.",
+      "aiAssistantSelfHosted": "This Apty Client is self-hosted, where the 5.x player always turns the AI assistant off.",
       "aiAssistantOn": "The AI assistant is turned on for this application.",
       "chatCallNotSeen": "No chat call was recorded; the conversation comes from a stored chat or the chat panel.",
       "chatCallFailed": "The newest chat call failed before ai-service answered ({{detail}}).",
@@ -2258,6 +2278,7 @@
       "chatOriginRejected": "The page's origin is not among those the application's {{urls}} environment URL(s) allow ({{withoutScheme}} have no https:// scheme).",
       "daptyNoAnswer": "No answer to the last question was recorded.",
       "daptyErrorReply": "The chat panel shows an error instead of an answer.",
+      "daptyGenericError": "Dapty sent ai-service's fixed error reply instead of an answer.",
       "daptyGaveUp": "Dapty gave its fixed “couldn't find information” reply.",
       "daptyAnswered": "Dapty answered the last question.",
       "suggestionsNone": "Dapty suggested no workflow or knowledge item.",
@@ -2448,8 +2469,8 @@
         "fix": "Open each segment in Studio, save it with a rule, and publish."
       },
       "CNV-13": {
-        "summary": "“{{name}}” has no name in {{language}} ({{code}}), so the widget drops it for {{language}} users.",
-        "fix": "In Studio, add and publish the {{language}} translation: its name, and the success and feedback messages if they are on."
+        "summary": "“{{name}}” has no name in {{language}} ({{code}}) or in English, so the widget drops it for {{language}} users.",
+        "fix": "In Studio, add and publish the {{language}} translation, or an English one, which the player falls back to: its name, and the success and feedback messages if they are on."
       },
       "WNV-01": {
         "summary": "app-urls.json is an empty list: no application is defined, or the file failed its schema check, so Apty loads nothing on any page.",
@@ -2457,7 +2478,7 @@
       },
       "WNV-02": {
         "summary": "No environment's URL pattern matches this page, so nothing from Apty loads here.",
-        "fix": "In Admin, add the exact host users open (with or without www) to the right environment's URLs, publish and reload. With the Console set to Verbose, “No active application found” confirms it."
+        "fix": "In Admin, add the exact host users open (with or without www) to the right environment's URLs, publish and reload. To see the player's own message, set localStorage apty_player_log_level = DEBUG in the page's Console and reload with the Console's Verbose level on: “No active application found” confirms it."
       },
       "WNV-03": {
         "summary": "{{envs}} has a URL pattern for this site that does not cover this page, so no content runs here.",
@@ -2503,13 +2524,21 @@
         "summary": "A content file failed to load or failed its schema check, and Apty then treats it as empty.",
         "fix": "Read that file's status code next; if one entry is malformed, fix it in Admin and publish."
       },
-      "LOG-03": {
+      "LOG-03a": {
         "summary": "The injected loader found no environment for this URL: this is URL matching, not whitelisting.",
         "fix": "Check the environments' URL patterns (ask “the widget is not appearing” here), and that the matching environment has a client version for Injected mode."
+      },
+      "LOG-03b": {
+        "summary": "The injected loader could not read app-urls.json, so it never compared this URL with the environments: the request failed (network, proxy or the page's CSP), or the answer was not JSON.",
+        "fix": "Look at the app-urls.json request in the Network tab, and at the read of app-urls.json and the Content Security Policy rows here; allow the content host in the page's connect-src and in the proxy, then reload."
       },
       "LOG-04": {
         "summary": "The page's Content Security Policy blocked {{count}} load(s) from Apty's hosts ({{directives}}).",
         "fix": "Whitelist the Apty domains in the application's CSP. If the Console text mentions a nonce, the player needs a version with nonce support: contact support."
+      },
+      "LOG-04-4x": {
+        "summary": "The page's Content Security Policy blocked {{count}} load(s) from Apty's hosts ({{directives}}).",
+        "fix": "Whitelist the Apty domains in the application's CSP. If the Console text mentions a nonce or an inline script, use Client {{nonceFrom}} or later and have the application set window.__APTY_CSP_CONFIG__ with the page's CSP nonce before the Apty snippet: an older Client puts no nonce on its scripts."
       },
       "LOG-05": {
         "summary": "The Apty Client's request for {{files}} failed, so the content in it does not reach the player.",
@@ -2629,7 +2658,11 @@
       },
       "DAP-01": {
         "summary": "The AI assistant is turned off for this application, so the widget shows no chat.",
-        "fix": "Turn the AI assistant on in the application's widget settings in Admin, then publish."
+        "fix": "In Admin, turn the AI assistant on in the application's widget settings and save: saving republishes the settings. Then reload the page."
+      },
+      "DAP-01-selfHosted": {
+        "summary": "This page's Apty Client is self-hosted, and a self-hosted 5.x player always turns the AI assistant off, whatever the application's settings say.",
+        "fix": "Nothing in Admin turns it on for a self-hosted Client: tell the user the widget has no chat there, and ask Apty support if it is expected."
       },
       "DAP-02": {
         "summary": "The newest chat call failed before ai-service answered ({{detail}}).",
@@ -2643,12 +2676,16 @@
         "summary": "The chat panel shows an error instead of an answer to the last question.",
         "fix": "Open the Network tab, ask again and read the widget chat call's status."
       },
+      "DAP-03-genericError": {
+        "summary": "Dapty sent ai-service's fixed error reply, not an answer: the call was accepted, but producing the answer failed inside ai-service.",
+        "fix": "Ask once more. If it repeats, send Apty support the time of the question and the tenant: the reason is only in ai-service's own log."
+      },
       "DAP-04": {
         "summary": "The page's origin is not among the origins the application's {{urls}} environment URL(s) allow, so in Injected mode ai-service's CORS check rejects the chat call.",
-        "fix": "Add this page's address, with its https:// scheme, to an environment's URLs in Admin, then publish. ai-service reads them from app-urls.json, cached for up to 5 minutes."
+        "fix": "Add this page's address, with the same scheme (http:// or https://), host and port as the page, to an environment's URLs in Admin, then publish. ai-service reads them from app-urls.json, cached for up to 5 minutes."
       },
       "DAP-04-noScheme": {
-        "summary": "The page's origin is not among the origins the application's environment URLs allow, and {{withoutScheme}} of its {{urls}} URL(s) have no https:// scheme, which allows no origin. In Injected mode ai-service's CORS check rejects the chat call."
+        "summary": "The page's origin is not among the origins the application's environment URLs allow, and {{withoutScheme}} of its {{urls}} URL(s) have no scheme (http:// or https://), which allows no origin. In Injected mode ai-service's CORS check rejects the chat call."
       },
       "DAP-05": {
         "summary": "Dapty gave its fixed “couldn't find information” reply: no indexed document or allowed web page answered the question.",
@@ -2668,7 +2705,7 @@
       },
       "W4X-02": {
         "summary": "No environment's URL pattern matches this page, so the 4.x player loads nothing here.",
-        "fix": "In 4.x Admin, give the right environment a URL that covers this page (a * covers any run of characters), publish and reload."
+        "fix": "In 4.x Admin, give the right environment a URL that covers this page (a * covers any run of characters), then choose “Rebuild & Push”: publishing content does not carry a new URL to the Client. Reload once users have the new build."
       },
       "W4X-04-pulse": {
         "summary": "Apty is in Pulse-only mode for {{env}}: the player is off and Pulse is on, so there is no widget by design.",
@@ -2926,7 +2963,7 @@
       "why": "Why: {{why}}"
     },
     "card": "KB card",
-    "provenance": "From 5.x code at 4c406d5, not runtime-verified. Confidence: likely.",
+    "provenance": "From {{source}}. Confidence: likely.",
     "titleElement": "Why Apty may not find the element of “{{name}}”",
     "titleElementGeneric": "Selector check",
     "titlePage": "Element selection on this page",
@@ -3187,7 +3224,10 @@
       "itemSegmentsNone": "No segment lists \"{{item}}\".",
       "versionUnknown": "Which Apty version does this tenant run?",
       "clientNotConnected": "The Apty Client is not connected, so its content files cannot be read.",
-      "fileNotReported": "The Apty Client has not reported {{file}} yet."
+      "fileNotReported": "The Apty Client has not reported {{file}} yet.",
+      "fileMeaning": "What {{file}} holds.",
+      "fileOtherVersion": "Apty {{version}} does not use {{file}}.",
+      "whatToCopy": "What to copy before you hand this over. Leave out customer data."
     },
     "column": {
       "workflow": "Workflow",
@@ -3199,7 +3239,11 @@
       "id": "Id",
       "field": "Field",
       "value": "Value",
-      "hidden": "Hidden from the widget"
+      "hidden": "Hidden from the widget",
+      "version": "Apty version",
+      "file": "File",
+      "holds": "Holds",
+      "scope": "One per"
     },
     "word": {
       "yes": "yes",
@@ -3238,6 +3282,7 @@
       "none": "The capture saw no Apty content call. Reload the page with the Apty Client on, or save a HAR from the Client's service worker.",
       "failed": "The evidence could not be taken from this tab."
     },
+    "titleReference": "About Apty's files",
     "titleNotConnected": "Lookup: the Apty Client is not connected",
     "titleVersionUnknown": "Lookup: the Apty version is not known"
   },

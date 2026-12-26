@@ -7,19 +7,25 @@
  */
 import {
   type AptyVersion,
+  type Change4x,
+  changedIn4x,
+  clientRelease4x,
   groupsForVersion,
   type InventoryFile,
   inventory,
+  NONCE_FROM,
   parseScript,
   type ScriptEntry,
   type ScriptKind,
   type SelectorRef,
   type StepWorld4x,
+  SVAL_FROM,
   type SymptomId,
   scriptVerdicts,
   staticFacts,
   WRAPPERS,
 } from "@apty/agent-core";
+import { cardOf } from "../diagnosis/cards.js";
 import {
   type CheckGroupPack,
   collect,
@@ -35,7 +41,11 @@ import {
   placeText,
 } from "../diagnosis/element-frames-4x.js";
 import { records } from "../diagnosis/pack-kit.js";
-import type { PageFacts4x } from "../diagnosis/page-facts-4x.js";
+import {
+  asksClient,
+  clientVersionOf4x,
+  type PageFacts4x,
+} from "../diagnosis/page-facts-4x.js";
 import { ignoreRulesRow } from "../diagnosis/studio-capture.js";
 import type { PageFacts5x } from "../diagnosis/workflow-5x.js";
 import type { FrameStep4x } from "../probes/frame-elements-4x.js";
@@ -48,7 +58,13 @@ import type { WorldReadRequest } from "../probes/world-reads.js";
 import { userSessionRows } from "./user-session-5x.js";
 import { worldReadRequest, worldReadRows } from "./world-reads.js";
 
-const CARD_PAGE_ID = "1496842241";
+/** A script row cites its rule's own card, or its version's workflow card. */
+const collectCited = (version: AptyVersion, findings: readonly Finding[]) =>
+  collect(
+    version,
+    findings.map((f) => ({ ...f, cardPageId: cardOf(version, f.ruleId) })),
+  );
+
 /** The coverage-manifest condition of a rule for the version (`SCR-02/5x`); a script with no problem is SCR-02's. */
 const conditionOf = (ruleId: string, version: AptyVersion) =>
   `${ruleId === "SCR-OK" ? "SCR-02" : ruleId}/${version === "4.x" ? "4x" : "5x"}`;
@@ -93,7 +109,6 @@ function scriptFindings(
             reason: unread.reason,
             evidence: verdict.evidence,
             subject: `${script.id}:${verdict.ruleId}`,
-            cardPageId: CARD_PAGE_ID,
           };
         }
         return {
@@ -106,7 +121,6 @@ function scriptFindings(
           evidence: verdict.evidence,
           ...(verdict.fix ? { fix: verdict.fix, reason: verdict.summary } : {}),
           subject: `${script.id}:${verdict.ruleId}`,
-          cardPageId: CARD_PAGE_ID,
         };
       }),
     );
@@ -119,7 +133,7 @@ function lookupsOf(
   return entries.flatMap((script) => {
     const parsed = parseScript(script.source, WRAPPERS[script.wrapper]);
     if (!parsed.ok) return [];
-    const { lookups } = staticFacts(parsed.body);
+    const { lookups } = staticFacts(parsed.body, script.version);
     return lookups.length > 0 ? [{ script, lookups }] : [];
   });
 }
@@ -148,9 +162,7 @@ function worldFindings(
     filesOf(input.evidence),
     input.page,
   ).filter((s) => keep(s.kind));
-  return worldReadRows(version, input, entries, withSegmentsAndRules).map(
-    (row) => ({ ...row, cardPageId: CARD_PAGE_ID }),
-  );
+  return worldReadRows(version, input, entries, withSegmentsAndRules);
 }
 
 /** The distinct element lookups of every script in the case's files, for the page read (SCR-08). */
@@ -287,7 +299,6 @@ function lookupFindings(
       condition,
       group: "Scripts" as const,
       evidence: [`${script.file}: ${script.field}`],
-      cardPageId: CARD_PAGE_ID,
     };
     // An isolated injected 4.x player runs segment-js in its own frame
     // (segments.helpers.ts:41-50, deserialize.helpers.ts:10-17), whose
@@ -540,7 +551,7 @@ function runScripts(
     input,
     (kind) => !APPLICATION_SCRIPTS.has(kind),
   );
-  return collect(version, [
+  return collectCited(version, [
     ...findings,
     ...lookupFindings(version, input, (kind) => !APPLICATION_SCRIPTS.has(kind)),
     ...worldFindings(
@@ -659,7 +670,6 @@ function augmentationFindings(
         reason:
           "window.aptyAugmentation is a getter on this page, so its keys were not read.",
         subject: "augmentation",
-        cardPageId: CARD_PAGE_ID,
       },
     ];
   }
@@ -678,7 +688,6 @@ function augmentationFindings(
         `window.aptyAugmentation: ${seen.state === "keys" ? `${seen.keys.length} keys` : "absent"}`,
       ],
       subject: `augmentation:${key}`,
-      cardPageId: CARD_PAGE_ID,
     });
   }
   if (
@@ -695,7 +704,6 @@ function augmentationFindings(
       reason:
         "The widget is on the page but window.aptyAugmentation is not: the player's window script may not be running (see C-9).",
       subject: "augmentation:c-9",
-      cardPageId: CARD_PAGE_ID,
     });
   }
   return out;
@@ -791,7 +799,6 @@ function segmentDataFindings(
     ruleId: "SCR-11" as const,
     condition: "SCR-11/4x",
     group: "Scripts" as const,
-    cardPageId: CARD_PAGE_ID,
   };
   const keys = [...uses.keys()].slice(0, 5).join(", ");
   if (page.mode === "extension") {
@@ -895,7 +902,6 @@ function segmentPathFindings(evidence: GroupInputBase["evidence"]): Finding[] {
         reason: `Over a list, the 4.x player's JSONPath visits an item only when its own index is also a value later in the list, so "${key}" almost never matches a list and segment "${segment}" stays inactive; over an object it works. Whether the value is a list is the page's data.`,
         evidence: [`segments.json: segment "${segment}"`],
         subject: `segment-path:${segment}:${key}`,
-        cardPageId: CARD_PAGE_ID,
       },
     ];
   });
@@ -914,7 +920,7 @@ function flowControlFindings(entries: ScriptEntry[]): Finding[] {
       const parsed = parseScript(script.source, WRAPPERS[script.wrapper]);
       if (!parsed.ok) return [];
       const calls = new Set(
-        staticFacts(parsed.body).apiCalls.map((c) => c.name),
+        staticFacts(parsed.body, script.version).apiCalls.map((c) => c.name),
       );
       const base = {
         ruleId: "FL4-D-09" as Finding["ruleId"],
@@ -922,7 +928,6 @@ function flowControlFindings(entries: ScriptEntry[]): Finding[] {
         group: "Scripts" as const,
         status: "unknown" as const,
         candidate: true,
-        cardPageId: CARD_PAGE_ID,
       };
       return [
         ...(calls.has("pauseFlow")
@@ -973,6 +978,11 @@ const inventoryFor = (
     files,
     (page as PageFacts4x | PageFacts5x | undefined)?.mode,
     stepWorld4x(page),
+    version === "4.x"
+      ? clientRelease4x(
+          (page as PageFacts4x | undefined)?.snippet?.clientVersion,
+        )
+      : undefined,
   );
 
 const scripts4xOf = (
@@ -983,10 +993,12 @@ const scripts4xOf = (
  * SCR-12: the page CSP stops what a 4.x script type needs (apty-assist
  * @bbb4cbc): segment-js in Extension mode runs as `new Function` in the
  * page, falling back to an inline `<script>` (`window.var.js:15-53,65-77`);
- * injected rule, element and activity scripts use the page's `Function`
- * (`rule-engine.service.ts:238-246`, `element-helpers.ts:38-57`,
- * `activities.helper.ts:137-157`); custom-css.css is an inline `<style>`
- * (`custom-theme.service.ts:27-37`). 5.x runs scripts in Sval, which needs
+ * before SVAL_FROM, injected rule, element and activity scripts use the
+ * page's `Function` (`rule-engine.service.ts:238-246`,
+ * `element-helpers.ts:38-57`, `activities.helper.ts:137-157`);
+ * custom-css.css is an inline `<style>` (`custom-theme.service.ts:27-37`).
+ * From NONCE_FROM the inline script and style carry the page's
+ * `__APTY_CSP_CONFIG__` nonce, which the Agent does not read. 5.x runs scripts in Sval, which needs
  * no `unsafe-eval`. With no policy known the row is "?".
  */
 function cspFindings(
@@ -995,14 +1007,33 @@ function cspFindings(
   evidence: GroupInputBase["evidence"],
 ): Finding[] {
   const allows = page?.cspAllows ?? {};
+  const release = clientVersionOf4x(evidence, page ?? {});
+  const nonce = changedIn4x(release, NONCE_FROM);
+  const sval = changedIn4x(release, SVAL_FROM);
   const out: Finding[] = [];
   const add = (
     subject: string,
     owner: string,
     needs: string,
     allowed: boolean | undefined,
+    change?: { from: string; at: Change4x; effect: string; fix: string },
   ) => {
     if (allowed === true) return;
+    if (allowed === false && change && change.at !== "before") {
+      out.push({
+        ruleId: "SCR-12",
+        condition: "SCR-12/4x",
+        group: "Scripts",
+        ...asksClient(change.at, release, page?.mode),
+        label: `${owner}: the page CSP may block it (needs ${needs})`,
+        status: "unknown",
+        candidate: true,
+        reason: `${owner} needs ${needs}, which this page's Content-Security-Policy does not allow. ${change.at === "after" ? `Client ${release}` : `From Client ${change.from} (the version here${release ? `, ${release}, was not checked for this` : " is not known"}) the player`} ${change.effect}`,
+        fix: change.fix,
+        subject: `csp:${subject}`,
+      });
+      return;
+    }
     out.push({
       ruleId: "SCR-12",
       condition: "SCR-12/4x",
@@ -1023,8 +1054,14 @@ function cspFindings(
             reason: `${owner} needs ${needs}; neither the page's CSP header nor a <meta> policy was read, so whether it is allowed is not known.`,
           }),
       subject: `csp:${subject}`,
-      cardPageId: CARD_PAGE_ID,
     });
+  };
+  const byNonce = {
+    from: NONCE_FROM,
+    at: nonce,
+    effect:
+      "puts the nonce from window.__APTY_CSP_CONFIG__.nonce on it, so it works only if the page sets that to the nonce in its policy. The Agent does not read that value.",
+    fix: `Have the application set window.__APTY_CSP_CONFIG__ = { nonce: "<the page's CSP nonce>" } before the player starts, with Client ${NONCE_FROM} or later.`,
   };
   const or = (a: boolean | undefined, b: boolean | undefined) =>
     a === true || b === true
@@ -1040,10 +1077,12 @@ function cspFindings(
         "segment-js.js",
         "'unsafe-eval' or inline scripts",
         or(allows.eval, allows.inlineScript),
+        byNonce,
       );
     }
     if (
       page?.mode === "injected" &&
+      sval !== "after" &&
       (script.kind === "rule" ||
         script.kind === "element" ||
         script.kind === "activity")
@@ -1053,12 +1092,25 @@ function cspFindings(
         `${script.owner} → ${script.field}`,
         "'unsafe-eval'",
         allows.eval,
+        {
+          from: SVAL_FROM,
+          at: sval,
+          effect:
+            "runs it in its own interpreter, which needs no 'unsafe-eval'.",
+          fix: `Check the Client version: on ${SVAL_FROM} or later the policy does not stop this script; before it, update the Client or allow 'unsafe-eval'.`,
+        },
       );
     }
   }
   const css = evidence.files["custom-css.css"];
   if (css?.status === "ok" && css.text?.trim()) {
-    add("custom-css", "custom-css.css", "inline styles", allows.inlineStyle);
+    add(
+      "custom-css",
+      "custom-css.css",
+      "inline styles",
+      allows.inlineStyle,
+      byNonce,
+    );
   }
   return out;
 }
@@ -1119,7 +1171,7 @@ export const applicationScripts5x: CheckGroupPack<
     version === "5.x" ? ["application-script.json"] : [],
   run: (input) => {
     const unread = !readsAugmentation(input.evidence);
-    return collect(
+    return collectCited(
       "5.x",
       [
         ...scriptFindings("5.x", input, (kind) =>
@@ -1181,11 +1233,5 @@ export const userSession5x: CheckGroupPack<
   groups: ["Scripts"],
   files: (version: AptyVersion) => (version === "5.x" ? ["app-data.json"] : []),
   run: (input) =>
-    collect(
-      "5.x",
-      userSessionRows(input.evidence, input.page).map((row) => ({
-        ...row,
-        cardPageId: CARD_PAGE_ID,
-      })),
-    ),
+    collectCited("5.x", userSessionRows(input.evidence, input.page)),
 };

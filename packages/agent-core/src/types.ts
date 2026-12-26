@@ -214,6 +214,10 @@ export interface RunCheckRequest {
   fresh?: boolean;
   /** Ask-first: the item is looked up in the published content on this pass, after its intake. */
   findItem?: boolean;
+  /** The guided picker, or the classifier: a fixed route or hand-off id. */
+  routeId?: string;
+  /** The published item picked with it. */
+  item?: { name: string; id?: string };
 }
 
 export type LocalResponder = (

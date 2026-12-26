@@ -7,6 +7,7 @@ const owner = {
   ignoredId: false,
   rte: false,
   hidden: false,
+  noBox: false,
   inShadow: false,
 };
 
@@ -83,6 +84,7 @@ describe("elementWhere4x", () => {
       sameOriginAsTop: false,
       elements: { s: "not_visible" },
       onPath: { s: true },
+      built: { covered: true },
     });
     expect(
       elementWhere4x(page([empty, full], "extension"), "s", ["iframe"]),
@@ -166,7 +168,17 @@ describe("elementWhere4x", () => {
 describe("frameReach4x", () => {
   it("reaches cross-origin frames only with the Extension, and about: documents only with the injected player", () => {
     const cross = frame({ sameOriginAsTop: false, sameOriginAsParent: false });
-    expect(frameReach4x(cross, "extension").reach).toBe("reachable");
+    // downloads.service.ts:182-183, 280-281: the Admin build replaces <all_urls> with the tenant's list.
+    expect(frameReach4x(cross, "extension").reach).toBe("unknown");
+    expect(
+      frameReach4x({ ...cross, built: { covered: true } }, "extension").reach,
+    ).toBe("reachable");
+    expect(
+      frameReach4x(
+        { ...cross, built: { covered: false, fix: "add it" } },
+        "extension",
+      ),
+    ).toMatchObject({ reach: "unreachable", inferred: true, fix: "add it" });
     expect(frameReach4x(cross, "injected").reach).toBe("unreachable");
     expect(frameReach4x({ ...cross, snippet: true }, "injected").reach).toBe(
       "unknown",
@@ -188,16 +200,31 @@ describe("frameReach4x", () => {
       reach: "unreachable",
       why: expect.stringContaining("cke_wysiwyg_frame"),
     });
-    expect(injected({ owner: { ...owner, hidden: true } }).reach).toBe(
-      "unreachable",
-    );
-    expect(injected({ skippedAbove: "hidden" }).reach).toBe("unreachable");
+    expect(injected({ skippedAbove: "ignored" }).reach).toBe("unreachable");
     expect(injected({ crossOriginAbove: true }).reach).toBe("unreachable");
     expect(injected({ owner: { ...owner, inShadow: true } }).reach).toBe(
       "unknown",
     );
     expect(injected({ owner: null }).reach).toBe("unknown");
     expect(injected({ skippedAbove: null }).reach).toBe("unknown");
+  });
+
+  it.each([
+    ["4.29.4", "unreachable", "reachable", "unreachable"],
+    ["4.29.6", "reachable", "unreachable", "unreachable"],
+    ["4.29.17", "reachable", "unreachable", "unreachable"],
+    ["4.30.0", "unknown", "unknown", "unreachable"],
+    [undefined, "unknown", "unknown", "unreachable"],
+  ])("on Client %s: a frame with visibility:hidden is %s, one with no size %s, one with both %s", (release, hidden, noBox, both) => {
+    const reach = (over: Partial<FrameRead4x>) =>
+      frameReach4x(frame(over), "injected", release).reach;
+    expect(reach({ owner: { ...owner, hidden: true } })).toBe(hidden);
+    expect(reach({ hiddenAbove: true })).toBe(hidden);
+    expect(reach({ owner: { ...owner, noBox: true } })).toBe(noBox);
+    expect(reach({ noBoxAbove: true })).toBe(noBox);
+    expect(reach({ owner: { ...owner, hidden: true, noBox: true } })).toBe(
+      both,
+    );
   });
 
   it("does not start a player in a frame whose id it ignores, in either mode", () => {

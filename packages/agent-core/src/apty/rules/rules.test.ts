@@ -274,6 +274,21 @@ describe("tenant regular expressions (owner decision: run in the worker, 50 ms)"
     expect(pass.results).toEqual({ ok: "unknown", bad: "unknown" });
   });
 
+  it("from 5.2.5, fails only the rule with the invalid pattern and decides the others", () => {
+    const pass = evaluatePass(
+      [
+        regexRule("(", "bad", "Broken"),
+        rule(cond("page", "path", "eq", "/leads/42"), "ok", "Lead page"),
+      ],
+      inputs,
+      directRegex,
+      { isolateInvalid: true },
+    );
+    expect(pass.invalid).toBeUndefined();
+    expect(pass.invalidRules).toEqual(["bad"]);
+    expect(pass.results).toEqual({ ok: true, bad: false });
+  });
+
   it("leaves a rule unknown when its pattern took too long, and decides the others", () => {
     const slow = (pattern: string, input: string): RegexOutcome =>
       pattern === "(a+)+$" ? "timeout" : directRegex(pattern, input);

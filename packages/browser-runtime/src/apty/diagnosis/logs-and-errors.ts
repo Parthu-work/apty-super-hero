@@ -15,8 +15,16 @@
  * nor CORS blocks, which the browser does not report to the page.
  */
 
+import { NONCE_FROM, VERIFIED_ON } from "@apty/agent-core";
+import { cardOf } from "./cards.js";
+import { PAGE_5X } from "./cards-5x.js";
 import { CHECK_PACK_FILES } from "./pack-files.js";
-import { connectionProblem, makeGate, quotedErrorText } from "./pack-kit.js";
+import {
+  connectionProblem,
+  makeGate,
+  playerVersionOfFiles,
+  quotedErrorText,
+} from "./pack-kit.js";
 import type {
   Cause,
   DiagnosisResult,
@@ -33,14 +41,12 @@ import type {
   Verdict,
 } from "./types.js";
 
-const LOGS_CARD = "1496645690";
-const CARD_APP_URLS = "1496253321";
-const CARD_CDN = "1496678479";
-const CARD_CSP = "1496612958";
-const CARD_NOT_REACHING = "1496351651";
-const CARD_404 = "1496645781";
-const VERIFIED_ON =
-  "5.x code, commit 4c406d5, 2026-09-22, and support cases; not runtime-verified";
+const LOGS_CARD = PAGE_5X.widget;
+const CARD_APP_URLS = PAGE_5X.appUrls;
+const CARD_CDN = PAGE_5X.cdn;
+const CARD_CSP = PAGE_5X.csp;
+const CARD_NOT_REACHING = PAGE_5X.notReaching;
+const CARD_404 = PAGE_5X.notFound;
 const MAX_EXCERPTS = 3;
 const MAX_EXCERPT_CHARS = 160;
 
@@ -74,14 +80,26 @@ const KNOWN: KnownMessage[] = [
     fix: "Read that file's status code next; if one entry is malformed, fix it in Admin and publish.",
   },
   {
-    ruleId: "LOG-03",
+    // `widget-snippet.service.ts:74-81@3f3adba`: app-urls.json was read, and
+    // no environment pattern in it matches the page.
+    ruleId: "LOG-03a",
     reason: "noMatchingVersion",
     cardPageId: CARD_CDN,
-    pattern:
-      /No matching version found for the current URL|Failed to load widget snippet/i,
+    pattern: /No matching version found for the current URL/i,
     summary:
       "The injected loader found no environment for this URL: this is URL matching, not whitelisting.",
     fix: 'Check the environments\' URL patterns (ask "the widget is not appearing" here), and that the matching environment has a client version for Injected mode.',
+  },
+  {
+    // `widget-snippet.service.ts:27-30,82-84@3f3adba`: the fetch of
+    // app-urls.json, or its JSON.parse, threw before any pattern was tried.
+    ruleId: "LOG-03b",
+    reason: "snippetLoadFailed",
+    cardPageId: CARD_APP_URLS,
+    pattern: /Failed to load widget snippet/i,
+    summary:
+      "The injected loader could not read app-urls.json, so it never compared this URL with the environments: the request failed (network, proxy or the page's CSP), or the answer was not JSON.",
+    fix: "Look at the app-urls.json request in the Network tab, and at the read of app-urls.json and the Content Security Policy rows here; allow the content host in the page's connect-src and in the proxy, then reload.",
   },
 ];
 
@@ -287,6 +305,7 @@ function callsStep(
 function pageStep(
   lines: LogLine[],
   contentHosts: Set<string>,
+  is4x: boolean,
 ): { gates: GateResult[]; causes: Cause[] } {
   const hostOf = (text: string) => {
     const url = /\bhttps?:\/\/[^\s)"']+/.exec(text)?.[0];
@@ -316,9 +335,15 @@ function pageStep(
     const cause: Cause = {
       ruleId: "LOG-04",
       cardPageId: CARD_CSP,
-      params: { count: aptyCsp.length, directives },
+      params: {
+        count: aptyCsp.length,
+        directives,
+        ...(is4x ? { variant: "4x", nonceFrom: NONCE_FROM } : {}),
+      },
       summary: `The page's Content Security Policy blocked ${aptyCsp.length} load(s) from Apty's hosts (${directives}).`,
-      fix: "Whitelist the Apty domains in the application's CSP. If the Console text mentions a nonce, the player needs a version with nonce support: contact support.",
+      fix: is4x
+        ? `Whitelist the Apty domains in the application's CSP. If the Console text mentions a nonce or an inline script, use Client ${NONCE_FROM} or later and have the application set window.__APTY_CSP_CONFIG__ = { nonce: "<the page's CSP nonce>" } before the Apty snippet: an older Client puts no nonce on its scripts.`
+        : "Whitelist the Apty domains in the application's CSP. If the Console text mentions a nonce, the player needs a version with nonce support: contact support.",
       evidence: [`page: ${aptyCsp.length} CSP violation(s) for Apty's hosts`],
     };
     causes.push(cause);
@@ -375,7 +400,11 @@ function pageStep(
   return { gates, causes };
 }
 
-function finish(
+/** The files the Client asked for say whose cards apply. */
+const is4xClient = (evidence: LogEvidence) =>
+  playerVersionOfFiles(evidence.calls.map((c) => c.name)) === "4.x";
+
+function finish5x(
   evidence: LogEvidence,
   gates: GateResult[],
   verdict: Verdict,
@@ -384,13 +413,36 @@ function finish(
   return {
     packId: "logs-and-errors",
     cardPageId: LOGS_CARD,
-    verifiedOn: VERIFIED_ON,
+    verifiedOn: VERIFIED_ON.logs,
     subject: { kind: "logs", matched: [] },
     gates,
     verdict,
     confidence: verdict.status === "no_data" ? "unknown" : "likely",
     files: [],
     notChecked: evidence.connection.ok ? notChecked : [],
+  };
+}
+
+/** A 4.x Client's result cites the 4.x cards. */
+function finish(
+  evidence: LogEvidence,
+  gates: GateResult[],
+  verdict: Verdict,
+): DiagnosisResult {
+  const result = finish5x(evidence, gates, verdict);
+  if (!is4xClient(evidence)) return result;
+  const recite = <T extends { ruleId: RuleId }>(row: T) => ({
+    ...row,
+    cardPageId: cardOf("4.x", row.ruleId),
+  });
+  return {
+    ...result,
+    cardPageId: cardOf("4.x", "LOG-00"),
+    gates: result.gates.map(recite),
+    verdict: {
+      ...result.verdict,
+      causes: result.verdict.causes.map(recite),
+    },
   };
 }
 
@@ -458,7 +510,11 @@ export function diagnoseLogsAndErrors(
     causes.push(...found);
     gates.push(sourceGate("page-console", "page console", page.lines, found));
     const contentHosts = new Set(evidence.calls.map((c) => c.host));
-    const pageFindings = pageStep(page.lines, contentHosts);
+    const pageFindings = pageStep(
+      page.lines,
+      contentHosts,
+      is4xClient(evidence),
+    );
     gates.push(...pageFindings.gates);
     causes.push(...pageFindings.causes);
     if (pageFindings.gates.some((g) => g.reason === "cspBlockedOther")) {

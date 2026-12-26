@@ -384,13 +384,23 @@ const CAUSE_TEXT: Partial<Record<RuleId, CauseKeys>> = {
     summary: "checkPack.rule.LOG-02.summary",
     fix: "checkPack.rule.LOG-02.fix",
   },
-  "LOG-03": {
-    summary: "checkPack.rule.LOG-03.summary",
-    fix: "checkPack.rule.LOG-03.fix",
+  "LOG-03a": {
+    summary: "checkPack.rule.LOG-03a.summary",
+    fix: "checkPack.rule.LOG-03a.fix",
+  },
+  "LOG-03b": {
+    summary: "checkPack.rule.LOG-03b.summary",
+    fix: "checkPack.rule.LOG-03b.fix",
   },
   "LOG-04": {
     summary: "checkPack.rule.LOG-04.summary",
     fix: "checkPack.rule.LOG-04.fix",
+    variants: {
+      "4x": {
+        summary: "checkPack.rule.LOG-04-4x.summary",
+        fix: "checkPack.rule.LOG-04-4x.fix",
+      },
+    },
   },
   "LOG-05": {
     summary: "checkPack.rule.LOG-05.summary",
@@ -523,6 +533,12 @@ const CAUSE_TEXT: Partial<Record<RuleId, CauseKeys>> = {
   "DAP-01": {
     summary: "checkPack.rule.DAP-01.summary",
     fix: "checkPack.rule.DAP-01.fix",
+    variants: {
+      selfHosted: {
+        summary: "checkPack.rule.DAP-01-selfHosted.summary",
+        fix: "checkPack.rule.DAP-01-selfHosted.fix",
+      },
+    },
   },
   "DAP-02": {
     summary: "checkPack.rule.DAP-02.summary",
@@ -535,6 +551,10 @@ const CAUSE_TEXT: Partial<Record<RuleId, CauseKeys>> = {
       panel: {
         summary: "checkPack.rule.DAP-03-panel.summary",
         fix: "checkPack.rule.DAP-03-panel.fix",
+      },
+      genericError: {
+        summary: "checkPack.rule.DAP-03-genericError.summary",
+        fix: "checkPack.rule.DAP-03-genericError.fix",
       },
     },
   },
@@ -741,6 +761,7 @@ function VerdictFooter({
         result.verdict.status === "no_cause_in_data"
           ? "checkPack.provenanceNoCause"
           : "checkPack.provenance",
+        { source: result.verifiedOn },
       )
     : t("checkPack.provenanceDapty");
   return (
@@ -1373,7 +1394,12 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
       </div>
       {result.namedAs && (
         <p className="text-sm text-foreground" data-testid="named-as">
-          {t("checkPack.namedAs", { ...result.namedAs, kind })}
+          {t(
+            result.namedAs.nearest
+              ? "checkPack.namedAsNearest"
+              : "checkPack.namedAs",
+            { typed: result.namedAs.typed, name: result.namedAs.name, kind },
+          )}
         </p>
       )}
       {/* The item's own cause leads; the case's other findings follow it. */}
@@ -1424,7 +1450,10 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
             {t(`checkPack.next.${verdict.nextCheck}`)}
           </p>
         )}
-        {verdict.nextCheck === "askPlayerVersion" && <ClientVersionAccess />}
+        {(verdict.nextCheck === "askPlayerVersion" ||
+          result.caseRun?.rows.some((r) => r.needsClientVersion)) && (
+          <ClientVersionAccess />
+        )}
         {verdict.nextCheck === "sendSupport" && (
           <div className="flex flex-wrap items-center gap-2">
             <SupportBundleButton

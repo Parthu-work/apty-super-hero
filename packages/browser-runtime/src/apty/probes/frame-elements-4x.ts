@@ -31,8 +31,10 @@ export interface FrameOwner4x {
   ignoredId: boolean;
   /** A rich-text editor frame the injected player skips (injected.helpers.ts:73-75). */
   rte: boolean;
-  /** Computed `display: none` or `visibility: hidden` (injected.helpers.ts:220-235). */
+  /** Computed `display: none` or `visibility: hidden`, which the injected player skips before HIDDEN_FRAMES_FROM (injected.helpers.ts:220-235). */
   hidden: boolean;
+  /** It takes no space (`offsetWidth` and `offsetHeight` 0), which it skips from then on. */
+  noBox: boolean;
   /** Held in a shadow root, where the injected player looks only when shadow DOM support is on (element-helpers.ts:486-510). */
   inShadow: boolean;
 }
@@ -74,8 +76,11 @@ export interface FrameRead4x {
   sameOriginAsParent?: boolean;
   /** A frame above this one is cross-origin to the top page. */
   crossOriginAbove?: boolean;
-  /** A frame above this one is hidden, carries an ignored id or sits in a shadow root; null when a parent did not answer. */
-  skippedAbove?: "hidden" | "shadow" | null | false;
+  /** A frame above this one carries an ignored id or sits in a shadow root; null when a parent did not answer. */
+  skippedAbove?: "ignored" | "shadow" | null | false;
+  /** A frame above this one is `hidden`, or `noBox`. */
+  hiddenAbove?: boolean;
+  noBoxAbove?: boolean;
   zeroSize?: boolean;
   snippet?: boolean;
   elements?: Record<string, ElementState4x>;
@@ -83,6 +88,8 @@ export interface FrameRead4x {
   chains?: Record<string, IgnoreChain4x>;
   /** Per item with a frame path: this frame is the one it leads to; null when a document above did not answer. */
   onPath?: Record<string, boolean | null>;
+  /** ADM4-01, set from the files for a cross-origin frame: whether the Client's build covers its address. Absent when the files do not say. */
+  built?: { covered: true } | { covered: false; fix: string };
 }
 
 const FRAME_TIMEOUT_MS = 3000;
@@ -136,6 +143,9 @@ export function frameElements4xInPage(
           el.classList.contains("cke_wysiwyg_frame") ||
           (el.getAttribute("src") ?? "").includes("hcmUI/afr/blank.html"),
         hidden: style.display === "none" || style.visibility === "hidden",
+        noBox:
+          (el as HTMLElement).offsetWidth === 0 &&
+          (el as HTMLElement).offsetHeight === 0,
         inShadow: root !== document,
       };
     }
@@ -371,13 +381,16 @@ export async function frameElements4xOnTab(
           ignoredId: owner.ignoredId,
           rte: owner.rte,
           hidden: owner.hidden,
+          noBox: owner.noBox,
           inShadow: owner.inShadow,
         },
         sameOriginAsParent:
           origin !== null && origin === originOf(frame.parentFrameId),
         crossOriginAbove: above.some((id) => originOf(id) !== topOrigin),
-        skippedAbove: owners.some((o) => o && (o.hidden || o.ignoredId))
-          ? "hidden"
+        hiddenAbove: owners.some((o) => o?.hidden),
+        noBoxAbove: owners.some((o) => o?.noBox),
+        skippedAbove: owners.some((o) => o?.ignoredId)
+          ? "ignored"
           : owners.some((o) => !o)
             ? null
             : owners.some((o) => o?.inShadow)

@@ -2,7 +2,7 @@ import type { SymptomId } from "@apty/agent-core";
 import { describe, expect, it } from "vitest";
 import type { FrameRead4x } from "../probes/frame-elements-4x";
 import type { GroupOutput } from "./check-group";
-import { capture, evidenceFrom } from "./diagnosis-test-utils";
+import { capture, evidenceFrom, snippet4x } from "./diagnosis-test-utils";
 import { flow4x, runFlow4x } from "./flow-4x";
 import type { Rec } from "./pack-kit";
 import type { PageFacts4x } from "./page-facts-4x";
@@ -378,6 +378,9 @@ describe("4.x flow groups: auto-trigger and its history (WP9)", () => {
     expect(row(daily, "AT4-F4-21")?.reason).toContain(
       "will not auto-start again",
     );
+    const fix = daily.causes.find((c) => c.ruleId === "AT4-F4-21")?.fix;
+    expect(fix).toContain("private window or a fresh browser profile");
+    expect(fix).not.toMatch(/clear/i);
     const once = run("Create a lead", ["S-AUTO"], withTrigger(undefined), {
       ...basePage,
       persistentFractions: fractions(NOW - DAY),
@@ -1016,6 +1019,55 @@ describe("4.x flow groups: launch and steps (WP9)", () => {
     ).toBeUndefined();
   });
 
+  it.each([
+    ["4.29.4", false],
+    ["4.29.6", true],
+    ["4.29.17", true],
+    ["4.30.0", true],
+  ])("F4-74: on injected Client %s a legacy script condition may be taken as true unrun: %s", (release, always) => {
+    const reason = row(
+      run(
+        "Create a lead",
+        ["S-STEP"],
+        (f) => {
+          f["flow-18515.json"] = STEPS([
+            {
+              isDecisionPoint: true,
+              decisionPoint: {
+                conditions: [{ type: 3, script: "return false" }],
+                actions: [{}],
+              },
+            },
+          ]);
+        },
+        { ...basePage, mode: "injected", snippet: snippet4x(release) },
+      ),
+      "FL4-F4-74",
+    )?.reason;
+    expect(reason?.includes("as true without running it")).toBe(always);
+  });
+
+  it.each([
+    ["4.29.4", /^On Client 4\.29\.4, .*still ends the run/],
+    ["4.29.6", /^On Client 4\.29\.6, .*still ends the run/],
+    ["4.29.16", /^On Client 4\.29\.16, .*still ends the run/],
+    ["4.29.17", /^On Client 4\.29\.17, a step's wait/],
+    [
+      "4.30.0",
+      /^New tabs depend on the Client version, and this page runs 4\.30\.0/,
+    ],
+  ])("F4-82 (CS-3092): a step that opens a new tab, on Client %s", (release, words) => {
+    expect(
+      row(
+        run("Create a lead", ["S-STEP"], undefined, {
+          ...basePage,
+          snippet: snippet4x(release),
+        }),
+        "FL4-F4-82",
+      )?.reason,
+    ).toMatch(words);
+  });
+
   it("D-08: a decision's custom script inside a frame is said to run in the top page only, never decided", () => {
     const reason = (step: Rec, rules?: Rec[]) =>
       row(
@@ -1167,9 +1219,13 @@ describe("4.x flow groups: launch and steps (WP9)", () => {
     expect(reason(true, true, "extension")).toMatch(
       /closing the browser's last tab marks it removed/,
     );
-    expect(reason(true, false, "extension")).toBeUndefined();
-    expect(reason(false, true, "extension")).toBeUndefined();
-    expect(reason(true, true, "injected")).toBeUndefined();
+    for (const other of [
+      reason(true, false, "extension"),
+      reason(false, true, "extension"),
+      reason(true, true, "injected"),
+    ]) {
+      expect(other).not.toContain("last tab");
+    }
   });
 
   it("lists the files per symptom, the steps file once the flow is known", () => {
@@ -1323,7 +1379,11 @@ describe("4.x steps inside frames (F4-30, F4-86, F4-87)", () => {
 
   it("CS-2626: a cross-origin frame fails for an injected player and passes for the Extension", () => {
     const crossOrigin = [
-      app({ sameOriginAsTop: false, sameOriginAsParent: false }),
+      app({
+        sameOriginAsTop: false,
+        sameOriginAsParent: false,
+        built: { covered: true },
+      }),
     ];
     const injected = run(
       "Create a lead",
@@ -1344,6 +1404,27 @@ describe("4.x steps inside frames (F4-30, F4-86, F4-87)", () => {
     );
     expect(stepRows(extension, "FL4-F4-87")[0]?.status).toBe("pass");
     expect(stepRows(extension, "FL4-F4-32")[0]?.status).toBe("pass");
+    const outside = run(
+      "Create a lead",
+      ["S-STEP"],
+      framed(),
+      pageWith(
+        [
+          app({
+            sameOriginAsTop: false,
+            built: { covered: false, fix: "Cross Origin IFrame URLs" },
+          }),
+        ],
+        { mode: "extension" },
+      ),
+    );
+    expect(stepRows(outside, "FL4-F4-87")[0]).toMatchObject({
+      reason: expect.stringContaining("no published one covers"),
+    });
+    expect(outside.causes.find((c) => c.ruleId === "FL4-F4-87")).toMatchObject({
+      kind: "candidate",
+      fix: "Cross Origin IFrame URLs",
+    });
     const unread = run(
       "Create a lead",
       ["S-STEP"],

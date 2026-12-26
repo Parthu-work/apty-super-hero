@@ -63,6 +63,7 @@ describe("frameElements4xInPage: each level of the player's frame check, decided
   });
 
   it("reads each frame element the way the player skips it", () => {
+    // jsdom lays nothing out, so every frame but the sized one takes no space.
     document.body.innerHTML = [
       '<iframe id="letznav-frame-script" data-fid="1" style="display:none"></iframe>',
       '<iframe id="apty-ignore-element" data-fid="2"></iframe>',
@@ -71,12 +72,18 @@ describe("frameElements4xInPage: each level of the player's frame check, decided
       '<iframe style="visibility:hidden" data-fid="5"></iframe>',
       '<iframe data-fid="6"></iframe>',
     ].join("");
+    Object.defineProperty(
+      document.querySelector('[data-fid="6"]'),
+      "offsetWidth",
+      { value: 300 },
+    );
     const { frames } = frameElements4xInPage([step(["#x"])], 0, false);
     const plain = {
       apty: false,
       ignoredId: false,
       rte: false,
       hidden: false,
+      noBox: true,
       inShadow: false,
     };
     expect(frames).toEqual({
@@ -85,7 +92,7 @@ describe("frameElements4xInPage: each level of the player's frame check, decided
       3: { ...plain, rte: true },
       4: { ...plain, rte: true },
       5: { ...plain, hidden: true },
-      6: plain,
+      6: { ...plain, noBox: false },
     });
   });
 

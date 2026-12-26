@@ -18,10 +18,10 @@
  *   stored run does too (`tool-items/active-dialog.service.ts:23-29`).
  */
 
+import { card5x } from "./cards-5x.js";
 import { jsonOf, makeGate, type Rec, records, text } from "./pack-kit.js";
 import { RESTRICTION_FIX, restriction5x } from "./restriction-5x.js";
 import type { Group5x } from "./steps-5x.js";
-import { STEPS_CARD_PAGE_ID } from "./steps-5x.js";
 import type { Cause, ClientEvidence, GateResult, LoadedFile } from "./types.js";
 
 const DAY_MS = 1000 * 60 * 60 * 24;
@@ -77,7 +77,7 @@ const gate = (
   evidence: string[] = [],
 ) =>
   makeGate(
-    STEPS_CARD_PAGE_ID,
+    card5x(ruleId),
     id,
     status,
     ruleId,
@@ -95,7 +95,7 @@ const cause = (
   evidence: string[] = [],
 ): Cause => ({
   ruleId,
-  cardPageId: STEPS_CARD_PAGE_ID,
+  cardPageId: card5x(ruleId),
   params,
   summary,
   fix,
@@ -326,7 +326,7 @@ export function autoTriggerGroup5x(
     );
     causes.push({
       ruleId: "AT5-04",
-      cardPageId: "1496842241",
+      cardPageId: card5x("AT5-04"),
       params: { pattern: restriction.pattern },
       summary,
       fix: RESTRICTION_FIX(restriction.pattern),

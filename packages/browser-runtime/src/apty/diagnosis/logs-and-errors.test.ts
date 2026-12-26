@@ -74,9 +74,24 @@ describe("logs-and-errors", () => {
       ),
     );
     expect(injected.verdict.causes[0]).toMatchObject({
-      ruleId: "LOG-03",
+      ruleId: "LOG-03a",
       cardPageId: "1496678479",
     });
+
+    const unread = diagnoseLogsAndErrors(
+      evidence(
+        pageLines([
+          {
+            level: "error",
+            message:
+              "[Apty] Failed to load widget snippet: TypeError: Failed to fetch",
+          },
+        ]),
+      ),
+    );
+    expect(unread.verdict.causes.map((c) => c.ruleId)).toEqual(["LOG-03b"]);
+    expect(unread.verdict.causes[0]?.summary).toContain("app-urls.json");
+    expect(unread.verdict.causes[0]?.fix).not.toContain("URL patterns");
   });
 
   it("finds a failed content request of the Client, and lists its other failed calls apart", () => {
@@ -123,6 +138,25 @@ describe("logs-and-errors", () => {
       params: { count: 1, directives: "script-src-elem" },
     });
     expect(JSON.stringify(apty)).not.toContain("player.js");
+
+    const cspLines = pageLines([
+      {
+        level: "error",
+        source: "csp-violation",
+        message: `CSP violation: script-src-elem blocked https://${CLIENT_HOST}/player.js (effective directive: script-src-elem)`,
+      },
+    ]);
+    const of4x = diagnoseLogsAndErrors(
+      evidence({
+        ...cspLines,
+        calls: [{ name: "flow.json", host: CLIENT_HOST, status: 200 }],
+      }),
+    );
+    expect(of4x.verdict.causes[0]).toMatchObject({
+      ruleId: "LOG-04",
+      cardPageId: "1509786123",
+      fix: expect.stringContaining("Client 4.29.5 or later"),
+    });
 
     const other = diagnoseLogsAndErrors(
       evidence(
