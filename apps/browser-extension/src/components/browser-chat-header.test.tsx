@@ -10,6 +10,7 @@ const mockUseChatContext = vi.hoisted(() => vi.fn());
 const mockSaveConversation = vi.hoisted(() => vi.fn());
 const menuDrawerProps = vi.hoisted(() => ({ current: null as unknown }));
 const mockUpdateConversation = vi.hoisted(() => vi.fn());
+const mockGetConversation = vi.hoisted(() => vi.fn());
 const readinessTarget = vi.hoisted(() => ({
   current: {} as { siteHost?: string },
 }));
@@ -26,7 +27,7 @@ vi.mock("@apty/browser-runtime", () => ({
   conversationStorage: {
     updateConversation: mockUpdateConversation,
     saveConversation: mockSaveConversation,
-    getConversation: vi.fn(),
+    getConversation: mockGetConversation,
   },
 }));
 
@@ -170,6 +171,75 @@ describe("BrowserChatHeader — saving", () => {
     rerender(<BrowserChatHeader onNewChat={vi.fn()} />);
     await act(() => vi.advanceTimersByTimeAsync(2000));
     expect(mockUpdateConversation).not.toHaveBeenCalled();
+  });
+});
+
+describe("BrowserChatHeader — saving a finished answer", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("waits while the answer runs, and saves it as soon as it finishes", async () => {
+    chat("streaming");
+    const { rerender } = render(<BrowserChatHeader onNewChat={vi.fn()} />);
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    expect(mockSaveConversation).not.toHaveBeenCalled();
+
+    chat("idle");
+    rerender(<BrowserChatHeader onNewChat={vi.fn()} />);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(mockSaveConversation).toHaveBeenCalledTimes(1);
+  });
+
+  it("stores a new chat once when it changes while its first save runs", async () => {
+    let stored: (id: string) => void = () => {};
+    mockSaveConversation.mockReturnValue(
+      new Promise<string>((resolve) => {
+        stored = resolve;
+      }),
+    );
+    chat("idle");
+    const { rerender } = render(<BrowserChatHeader onNewChat={vi.fn()} />);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+
+    chat("idle");
+    rerender(<BrowserChatHeader onNewChat={vi.fn()} />);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    await act(async () => stored("conv-1"));
+
+    expect(mockSaveConversation).toHaveBeenCalledTimes(1);
+    expect(mockUpdateConversation).toHaveBeenCalledWith(
+      "conv-1",
+      expect.any(Array),
+      "session-1",
+    );
+  });
+
+  it("does not write a chat into the one opened while its save runs", async () => {
+    let stored: (id: string) => void = () => {};
+    mockSaveConversation.mockReturnValue(
+      new Promise<string>((resolve) => {
+        stored = resolve;
+      }),
+    );
+    mockGetConversation.mockResolvedValue({ id: "conv-2", messages: [] });
+    chat("idle");
+    render(<BrowserChatHeader onNewChat={vi.fn()} />);
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+
+    const menu = () =>
+      menuDrawerProps.current as {
+        currentConversationId?: string;
+        onSelectConversation: (id: string) => void;
+      };
+    await act(async () => menu().onSelectConversation("conv-2"));
+    await act(async () => stored("conv-1"));
+
+    expect(menu().currentConversationId).toBe("conv-2");
   });
 });
 
