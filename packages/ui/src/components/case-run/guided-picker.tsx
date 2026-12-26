@@ -4,7 +4,7 @@ import { useTranslation } from "../../i18n/context";
 import { Button } from "../ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 
-export interface GuidedPickerSubject {
+interface GuidedPickerSubject {
   id: string;
   label: string;
   group: "item" | "kind" | "other";
