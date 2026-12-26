@@ -79,7 +79,10 @@ const with4x = (conditions: unknown[]) => {
     ...(appData.config as Rec),
     customConfig: { ignoreDOMConditions: conditions },
   };
-  return ignoreDomFindings4x(evidenceFrom(files));
+  return ignoreDomFindings4x(evidenceFrom(files), {
+    release: "4.29.17",
+    mode: "extension",
+  });
 };
 
 describe("ADM5-03: 5.x Ignore DOM events as the player applies them", () => {
@@ -331,6 +334,7 @@ describe("4.x Ignore DOM events on the case's step element (ADM4-03)", () => {
   const target = (
     conditions: unknown[],
     c: ReturnType<typeof chain> & { cut?: true },
+    release = "4.29.17",
   ) => {
     const files = capture("content-4x");
     const appData = files["app-data.json"] as Rec;
@@ -338,7 +342,10 @@ describe("4.x Ignore DOM events on the case's step element (ADM4-03)", () => {
       ...(appData.config as Rec),
       customConfig: { ignoreDOMConditions: conditions },
     };
-    return ignoreTargetFinding4x(evidenceFrom(files), c, "Step 2", "2");
+    return ignoreTargetFinding4x(evidenceFrom(files), c, "Step 2", "2", {
+      release,
+      mode: "extension",
+    });
   };
   const page = chain(
     ["button", "save", "btn busy"],
@@ -405,7 +412,24 @@ describe("4.x Ignore DOM events on the case's step element (ADM4-03)", () => {
         undefined,
         "Step 2",
         "2",
+        { release: undefined, mode: undefined },
       ),
     ).toBeUndefined();
+  });
+
+  it.each([
+    ["4.29.4", true, true],
+    ["4.29.6", false, true],
+    ["4.29.16", false, false],
+    ["4.30.0", true, true],
+  ])("on Client %s says whether a skipped change drops its batch, and whether the settings reach the player", (release, batch, missed) => {
+    const reason =
+      target(
+        [{ key: "class", relation: "is_in_list", value: ["busy"] }],
+        page,
+        release,
+      )?.reason ?? "";
+    expect(reason.includes("rest of its batch")).toBe(batch);
+    expect(reason.includes("before Client 4.29.11")).toBe(missed);
   });
 });

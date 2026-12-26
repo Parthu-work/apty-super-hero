@@ -5,7 +5,7 @@
  * apty-assist `player3.0/src/` at `bbb4cbc`.
  */
 
-import { clientRelease4x, type rules } from "@apty/agent-core";
+import { type Change4x, clientRelease4x, type rules } from "@apty/agent-core";
 import type {
   FrameRead4x,
   IgnoreChain4x,
@@ -103,6 +103,16 @@ export const unknownRelease4x = (release: string | undefined): string =>
   release
     ? `, and this page runs ${release}, which was not checked for this`
     : ", which is not known";
+
+/** An injected page carries its own version; only an installed Client's can still be read, with the permission. */
+export const asksClient = (
+  change: Change4x,
+  release: string | undefined,
+  mode: PageFacts4x["mode"],
+) =>
+  change === "unknown" && !release && mode !== "injected"
+    ? { needsClientVersion: true }
+    : {};
 
 export interface StepWatch4x {
   stepId: string;

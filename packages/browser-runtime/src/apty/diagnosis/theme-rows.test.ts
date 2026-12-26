@@ -74,7 +74,7 @@ describe("theme, custom CSS and font rows", () => {
 
   it("C-21: 5.x fonts are not checked against the page's policy; the closed widget follows the theme", () => {
     const out = runTheme5x({
-      evidence: evidenceFrom({}),
+      evidence: { ...evidenceFrom({}), playerRelease: "5.2.4" },
       symptoms: ["S-WIDGET"],
       page: {},
       now: 0,
@@ -84,5 +84,18 @@ describe("theme, custom CSS and font rows", () => {
       ["TH5-C-21", "info"],
     ]);
     expect(out.causes).toEqual([]);
+    expect(out.rows[1]?.label).toContain("follows the theme");
+  });
+
+  it("C-21: from 5.2.5 the closed widget is always the Need Help pill", () => {
+    const label = (playerRelease?: string) =>
+      runTheme5x({
+        evidence: { ...evidenceFrom({}), playerRelease },
+        symptoms: ["S-WIDGET"],
+        page: {},
+        now: 0,
+      } as never).rows[1]?.label;
+    expect(label("5.2.5")).toBe("The closed widget is the Need Help pill");
+    expect(label()).toContain("depends on the Client version");
   });
 });

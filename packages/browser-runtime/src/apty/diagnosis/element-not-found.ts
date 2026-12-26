@@ -15,7 +15,11 @@
  * of the Ask Dapty brief), so it is "not checked here", not broken.
  */
 
-import { constantScreenToken, hasRedactionPlaceholder } from "@apty/agent-core";
+import {
+  constantScreenToken,
+  hasRedactionPlaceholder,
+  VERIFIED_ON,
+} from "@apty/agent-core";
 import type {
   BrokenHostCause,
   DomConfigSchema,
@@ -25,6 +29,7 @@ import type {
 import { isValueDynamic } from "@apty/dom-snapshot";
 import type { ElementProbe, FrameProbe } from "../element-probe.js";
 import { type RegexRunner, regexRunner } from "../regex/runner.js";
+import { PAGE_5X } from "./cards-5x.js";
 import {
   ancestorAsk5x,
   ancestorMatch5x,
@@ -86,16 +91,14 @@ import {
   type Verdict,
 } from "./types.js";
 
-const SELECTOR_CARD = "1496286045";
-const CARD_STEP = "1496351578";
-const CARD_DUPLICATE = "1496907796";
-const CARD_WRONG_ELEMENT = "1496580223";
-const CARD_RELOAD = "1496875045";
-const CARD_SHADOW = "1496973357";
-const CARD_IFRAME = "1496612922";
-const CARD_SCROLL = "1496253303";
-const VERIFIED_ON =
-  "5.x code, commit 4c406d5, 2026-09-22, and support cases; not runtime-verified";
+const SELECTOR_CARD = PAGE_5X.selector;
+const CARD_STEP = PAGE_5X.step;
+const CARD_DUPLICATE = PAGE_5X.duplicateMatch;
+const CARD_WRONG_ELEMENT = PAGE_5X.wrongElement;
+const CARD_RELOAD = PAGE_5X.reload;
+const CARD_SHADOW = PAGE_5X.shadow;
+const CARD_IFRAME = PAGE_5X.frame;
+const CARD_SCROLL = PAGE_5X.scroll;
 const APP_DATA = "app-data.json";
 const APP_LOCALES = "application-locales.json";
 
@@ -1295,7 +1298,7 @@ function finish(
   return {
     packId: "element-not-found",
     cardPageId: SELECTOR_CARD,
-    verifiedOn: VERIFIED_ON,
+    verifiedOn: VERIFIED_ON.element,
     subject: {
       kind: q.kind,
       ...(q.query ? { query: q.query } : {}),

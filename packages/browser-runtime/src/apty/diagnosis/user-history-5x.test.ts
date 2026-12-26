@@ -17,13 +17,17 @@ function run(
   user?: unknown,
   query?: string,
   reminders = true,
+  playerRelease: string | undefined = "5.2.4",
 ): GroupOutput {
   return runUserHistory5x({
-    evidence: evidenceFrom({
-      "app-data.json": appData(reminders),
-      "workflow.json": [{ sourceId: FLOW, name: "Create an order" }],
-      ...(user !== undefined ? { "users/{userId}.json": user } : {}),
-    }),
+    evidence: {
+      ...evidenceFrom({
+        "app-data.json": appData(reminders),
+        "workflow.json": [{ sourceId: FLOW, name: "Create an order" }],
+        ...(user !== undefined ? { "users/{userId}.json": user } : {}),
+      }),
+      playerRelease,
+    },
     symptoms,
     ...(query ? { query } : {}),
     page: {},
@@ -110,6 +114,62 @@ describe("5.x user history rows for saves, reminders and chats (UH5)", () => {
       "Submit timesheet",
     );
     expect(cause(far, "UH5-C-11")?.kind).toBe("candidate");
+  });
+
+  it.each([
+    true,
+    false,
+  ])("C-11: from player 5.2.5 there are no reminders, with the setting %s", (setting) => {
+    const out = run(
+      ["S-REMIND"],
+      { reminders: [reminder({})] },
+      "Submit timesheet",
+      setting,
+      "5.2.5",
+    );
+    expect(rows(out, "UH5-C-11").map((r) => r.status)).toEqual(["fail"]);
+    expect(cause(out, "UH5-C-11")?.fix).not.toMatch(/turn on/i);
+    expect(rows(out, "UH5-C-3")).toEqual([]);
+    const earlier = run(
+      ["S-REMIND"],
+      { reminders: [reminder({})] },
+      "Submit timesheet",
+      setting,
+      "5.2.1",
+    );
+    expect(rows(earlier, "UH5-C-11")[0]?.status).toBe(
+      setting ? "pass" : "fail",
+    );
+  });
+
+  it("C-11: with the player version unread, a reminder is not promised", () => {
+    const out = run(
+      ["S-REMIND"],
+      { reminders: [reminder({})] },
+      "Submit timesheet",
+      true,
+      "",
+    );
+    expect(rows(out, "UH5-C-11").map((r) => r.status)).toEqual([
+      "unknown",
+      "unknown",
+    ]);
+    expect(cause(out, "UH5-C-11")?.summary).toContain("From 5.2.5");
+  });
+
+  it.each([
+    ["5.2.1", "never reports an error"],
+    ["5.2.4", "never reports an error"],
+    ["5.2.5", "tries the save three times and then reports nothing"],
+  ])("C-3: a failed favourite save is silent in %s: it %s", (release, says) => {
+    const out = run(
+      ["S-SAVE"],
+      { favorites: { workflows: [] } },
+      FLOW,
+      true,
+      release,
+    );
+    expect(rows(out, "UH5-C-3")[0]?.reason).toContain(says);
   });
 
   it("C-3 (S-REMIND): no reminder in the user's file is a candidate failed save", () => {

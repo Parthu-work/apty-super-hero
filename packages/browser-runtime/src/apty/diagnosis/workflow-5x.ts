@@ -10,10 +10,14 @@
 
 import {
   type AptyVersion,
+  type Change5x,
   type CheckGroup,
+  changedIn5x,
   groupsForVersion,
   mirrorFile,
+  NEW_PANEL_FROM,
   type SymptomId,
+  USER_FILE_RETRIED_FROM,
 } from "@apty/agent-core";
 import type { PageBuiltIns } from "../probes/page-built-ins.js";
 import type { PageCsp } from "../probes/page-csp.js";
@@ -387,6 +391,12 @@ function historyFindings(
   return input.page.selfHosted ? selfHostedHistory(out) : out;
 }
 
+/** Why a failed save of the user's file shows nowhere (C-3). */
+export const silentSave5x = (release: string | undefined): string =>
+  changedIn5x(release, USER_FILE_RETRIED_FROM) === "after"
+    ? "the player tries the save three times and then reports nothing"
+    : "the player's save never reports an error";
+
 /**
  * The user file's own risks (WP17), apty-dap @3f3adba:
  * - C-2: an external user ID that is missing or not a string falls back to
@@ -395,7 +405,8 @@ function historyFindings(
  *   `storage/local-storage.service.ts:125-128`);
  * - C-4: a read that fails (schema or network) gives empty preferences, and
  *   the next save writes them over the stored file
- *   (`cdn-reader-api.ts:86-98`; `user-preference.service.ts:40-54`);
+ *   (`cdn-reader-api.ts:86-98`; `user-preference.service.ts:40-54`). From
+ *   USER_FILE_RETRIED_FROM only a file that fails the schema does so;
  * - C-3: a save that fails is silent, since `post` never throws
  *   (`axios-client.ts:143-157`; `user-preference.service.ts:13-19`): only a
  *   candidate when the file holds no record of this workflow.
@@ -443,7 +454,20 @@ export function userFileFindings(
           user.wholeFileRejected ??
             mirrorFile("5.x", user.name, user.json)?.wholeFileRejected,
         ));
-  if (unreadable) {
+  const fetchChange = changedIn5x(
+    input.evidence.playerRelease,
+    USER_FILE_RETRIED_FROM,
+  );
+  if (user?.status === "failed" && fetchChange !== "before") {
+    out.push({
+      ...row("UH5-C-4", "C-4", "User history", "overwrite"),
+      label: "What the user completes now is saved",
+      status: fetchChange === "after" ? "fail" : "unknown",
+      ...(fetchChange === "after" ? {} : { candidate: true }),
+      reason: `${fetchChange === "after" ? "The" : `From ${USER_FILE_RETRIED_FROM} the`} player tries the user's file three times, then uses the last copy this browser kept. With no such copy it works from empty preferences and saves nothing until the file can be read.${fetchChange === "after" ? "" : " An older player works from empty preferences and saves them over the stored file."}`,
+      fix: "Make the user's file reachable from this page (network, proxy or CDN rule), then reload before the user runs anything else.",
+    });
+  } else if (unreadable) {
     out.push({
       ...row("UH5-C-4", "C-4", "User history", "overwrite"),
       label: "The next save overwrites the user's progress",
@@ -463,8 +487,7 @@ export function userFileFindings(
         label: "No record of this workflow in the user's file",
         status: "unknown",
         candidate: true,
-        reason:
-          "If the user already completed it or it already started by itself, the save failed silently: the player's save never reports an error.",
+        reason: `If the user already completed it or it already started by itself, the save failed silently: ${silentSave5x(input.evidence.playerRelease)}.`,
         fix: "Ask the user to complete it once more and check the file again; if the record is still missing, send the support bundle.",
       });
     }
@@ -482,6 +505,40 @@ function itemFindings(): Finding[] {
     },
   ];
   return out;
+}
+
+/**
+ * G5-11: which pages the widget has. Before NEW_PANEL_FROM: help library
+ * and settings always, Ask Dapty and reminders by feature
+ * (`widget/WidgetTabBar.tsx:30-71` in rc-5.2.4).
+ */
+function widgetTabs(
+  features: Rec | undefined,
+  change: Change5x,
+): Pick<Finding, "label" | "reason"> {
+  const aiOff = features?.aiAssistant === false;
+  const hidden = [
+    ...(aiOff ? ["Ask Dapty"] : []),
+    ...(features?.reminders === false ? ["reminders"] : []),
+  ].join(", ");
+  const newPanel = aiOff
+    ? "Widget pages: Resources (the help library) and Checklists; Ask Dapty is off"
+    : "Widget pages: Ask Dapty and Checklists";
+  const noResources =
+    "With the AI assistant on, the help library is on the Ask Dapty page, so a missing Resources tab is expected. It is a page of its own only with the AI assistant off.";
+  if (change === "after") {
+    return { label: newPanel, ...(aiOff ? {} : { reason: noResources }) };
+  }
+  return {
+    label: hidden
+      ? `Widget tabs hidden: ${hidden}`
+      : "Widget tabs: shown (a self-hosted player turns Ask Dapty off)",
+    ...(change === "unknown"
+      ? {
+          reason: `The player version was not read. From ${NEW_PANEL_FROM} there is no reminders tab, and the Checklists tab always shows. ${noResources}`,
+        }
+      : {}),
+  };
 }
 
 /** What the files cannot decide for these symptoms, named so the SE knows it was considered (W5-10, W5-21, G5-10, G5-11, P5-01, W5-33, W5-57, W5-65, W5-68…W5-72). */
@@ -519,10 +576,10 @@ function contextFindings(
       },
       {
         ...row("LI5-G5-11", "G5-11", "Widget", "tabs"),
-        label:
-          features?.aiAssistant === false || features?.reminders === false
-            ? `Widget tabs hidden: ${[features?.aiAssistant === false ? "Ask Dapty" : "", features?.reminders === false ? "reminders" : ""].filter(Boolean).join(", ")}`
-            : "Widget tabs: shown (a self-hosted player turns Ask Dapty off)",
+        ...widgetTabs(
+          features,
+          changedIn5x(input.evidence.playerRelease, NEW_PANEL_FROM),
+        ),
         status: "info",
       },
       {

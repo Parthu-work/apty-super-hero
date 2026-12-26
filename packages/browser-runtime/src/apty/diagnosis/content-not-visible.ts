@@ -2,7 +2,7 @@
  * Check pack for "my <content> is not visible in the widget", from the RAG
  * card on a workflow missing from the widget list (JA 1496842241) and the
  * segmentation reference behind it (JA 1477640228, 1477836862). Every rule
- * here is from 5.x code at 4c406d5, not runtime-verified, so a finding is
+ * here is from 5.x code at `CODE_PINS`, not runtime-verified, so a finding is
  * never more certain than "likely".
  *
  * The gates run in the card's order and only read: publication in this
@@ -12,7 +12,9 @@
  * candidates, never guessed.
  */
 
+import { inactiveSegmentsLeaveFile, VERIFIED_ON } from "@apty/agent-core";
 import { autoTriggerGroup5x } from "./autotrigger-5x.js";
+import { PAGE_5X } from "./cards-5x.js";
 import { closestNamesLine } from "./closest-names.js";
 import { diagnoseContentNotVisible4x } from "./content-not-visible-4x.js";
 import { languageName } from "./languages.js";
@@ -73,13 +75,11 @@ import {
   widgetSegmentIds,
 } from "./widget-not-visible.js";
 
-export const CARD_PAGE_ID = "1496842241";
-const CARD_SEGMENTS = "1496645671";
-const CARD_SEGMENT_OFF = "1496612886";
-const CARD_WIDGET_AUDIENCE = "1496645745";
-const CARD_LANGUAGE = "1496678461";
-export const VERIFIED_ON =
-  "5.x code, commit 4c406d5, 2026-09-22; from code, not runtime-verified";
+export const CARD_PAGE_ID = PAGE_5X.workflow;
+const CARD_SEGMENTS = PAGE_5X.segments;
+const CARD_SEGMENT_OFF = PAGE_5X.segmentOff;
+const CARD_WIDGET_AUDIENCE = PAGE_5X.widgetAudience;
+const CARD_LANGUAGE = PAGE_5X.language;
 
 /**
  * The next check from the rows actually left open, most decisive first
@@ -157,7 +157,7 @@ function finish(
   return {
     packId: "content-not-visible",
     cardPageId: CARD_PAGE_ID,
-    verifiedOn: VERIFIED_ON,
+    verifiedOn: VERIFIED_ON.content5x,
     subject: {
       kind: draft.kind,
       ...(draft.query ? { query: draft.query } : {}),
@@ -477,12 +477,14 @@ function segmentGate(
         "pass",
         "CNV-06",
         "noSegments",
-        `No segment lists this ${spec.label}, so it is visible to every user.`,
+        `No segment lists this ${spec.label}, so it is visible to every user.${segmentTurnedOff(draft.evidence.playerRelease)}`,
         { kind: spec.label },
         [
           `segment.json: ${segments.length} segments, none list ${short(sourceId)}`,
         ],
-        CARD_SEGMENTS,
+        inactiveSegmentsLeaveFile(draft.evidence.playerRelease)
+          ? CARD_SEGMENT_OFF
+          : CARD_SEGMENTS,
       ),
     };
   }
@@ -570,6 +572,12 @@ function segmentGate(
     ),
   };
 }
+
+/** What a segment turned off in Admin leaves behind (CNV-06). */
+const segmentTurnedOff = (release: string | undefined): string =>
+  inactiveSegmentsLeaveFile(release)
+    ? " In this release a segment that is turned off leaves the segment file, so an item linked only to it is shown to everyone."
+    : "";
 
 /** The active segments' rules as the player decides them on this page. */
 function evaluatedSegments(

@@ -13,6 +13,7 @@
  */
 import { LOCAL_ONLY_KEYS } from "../local-only.js";
 import { hasRedactionPlaceholder } from "../redaction-placeholder.js";
+import { SVAL_FROM, WINDOW_VARIABLES_FROM } from "../releases-4x.js";
 import type { ScriptEntry } from "./inventory.js";
 import { parseScript, WRAPPERS } from "./parse.js";
 import {
@@ -252,6 +253,19 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
 
   const facts = staticFacts(parsed.body, entry.version);
   const out: ScriptVerdict[] = [];
+  if (entry.engineUnknown) {
+    const inSval = parseScript(entry.source, WRAPPERS["sval-4x"]);
+    if (!inSval.ok) {
+      out.push({
+        ruleId: "SCR-02",
+        status: "unknown",
+        subject,
+        summary: `${subject}: it parses in the page, but from Client ${SVAL_FROM} the injected 4.x player reads ES2018 and it would never run (line ${inSval.line}, column ${inSval.column}: ${inSval.message}). The Client version is not known, or was not checked for this.`,
+        fix: "Write the script without ?. and ??, which every 4.x Client reads.",
+        evidence: [`line ${inSval.line}, column ${inSval.column}`],
+      });
+    }
+  }
   if (entry.sync && (facts.awaits || facts.returnKinds.includes("promise"))) {
     const promise = fail(
       "SCR-03",
@@ -346,6 +360,19 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
       [`4.x API names: ${api.names.join(", ")}`],
     );
     out.push(api.throws ? verdict : { ...verdict, inferred: true });
+  }
+  if (entry.windowGiven) {
+    const bare = facts.globalReads;
+    const allGuarded = bare.every((read) => facts.guardedReads.includes(read));
+    if (bare.length > 0) {
+      const verdict = fail(
+        "SCR-06",
+        `the script reads ${bare[0]}${bare.length > 1 ? " and more" : ""} by its bare name. From Client ${entry.kind === "segment" ? WINDOW_VARIABLES_FROM : SVAL_FROM} the injected player runs it in its own frame and passes it the page's window and document, so a bare page name is undefined.`,
+        `Read it through window: window.${bare[0]}.`,
+        [`page globals: ${bare.slice(0, 5).join(", ")}`],
+      );
+      out.push(allGuarded ? { ...verdict, inferred: true } : verdict);
+    }
   }
   const pageReads = [
     ...facts.windowReads.filter(notApi).map((name) => `window.${name}`),

@@ -120,7 +120,7 @@ describe("CheckResultCard", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        "From 5.x code at 4c406d5, not runtime-verified. Confidence: likely.",
+        "From 5.x code, commit 3f3adba, compared with rc-5.2.5 (7136bd4); from code, not runtime-verified. Confidence: likely.",
       ),
     ).toBeInTheDocument();
   });

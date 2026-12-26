@@ -3,7 +3,14 @@
  * publish, segments and the visibility rule (CNV, A5-03), and the schema
  * drop (SCH-01). Paths are under apty-dap `packages/` at `3f3adba`.
  */
-import type { AptyVersion, CheckGroup, SymptomId } from "@apty/agent-core";
+
+import {
+  type AptyVersion,
+  type CheckGroup,
+  SAVED_WEEKDAYS_FROM,
+  type SymptomId,
+  savedWeekdayOffset,
+} from "@apty/agent-core";
 import type { OpenDialog } from "../probes/page-5x.js";
 import {
   type CheckGroupPack,
@@ -206,7 +213,8 @@ function dayOf(option: Rec, today: Date, withMonth: boolean): boolean {
 
 /**
  * Whether today is a scheduled day within maxOccurrences
- * (`visibility-rules/recurrence-rule.service.ts:35-200`;
+ * (`visibility-rules/recurrence-rule.service.ts:35-200`, from 5.2.5
+ * rc-5.2.5:packages/libs/shared/core/src/utilities/announcement-recurrence.ts:175-320;
  * `shared/core/src/utilities/date-diff-counter.ts:5-24`).
  * @internal
  */
@@ -214,6 +222,7 @@ export function scheduledToday(
   props: Rec,
   startDate: string,
   today: Date,
+  weekdayOffset: 0 | 1 = 1,
 ): boolean {
   const start = new Date(startDate);
   const every = Number(props.repeatFrequency) || 1;
@@ -234,11 +243,12 @@ export function scheduledToday(
       const days = Array.isArray(props.selectedWeekDays)
         ? (props.selectedWeekDays as number[])
         : [];
+      const weekday = (date: Date) => date.getDay() + weekdayOffset;
       const w = weeksDiff(start, today);
-      const adjusted = days.every((d) => d < start.getDay()) ? w - every : w;
+      const adjusted = days.every((d) => d < weekday(start)) ? w - every : w;
       const total = (Math.floor(adjusted / every) + 1) * days.length;
-      const count = total - days.filter((d) => d > today.getDay()).length;
-      return !over(count) && days.includes(today.getDay()) && w % every === 0;
+      const count = total - days.filter((d) => d > weekday(today)).length;
+      return !over(count) && days.includes(weekday(today)) && w % every === 0;
     }
     case "MONTHLY": {
       const m = monthsDiff(start, today);
@@ -353,6 +363,18 @@ function recurrenceFindings(
   const props = isRec(config.repeatProperties) ? config.repeatProperties : {};
   const range = isRec(config.scheduleRange) ? config.scheduleRange : {};
   const today = new Date(input.now);
+  const start = text(range.startDate);
+  const offset = savedWeekdayOffset(input.evidence.playerRelease);
+  const dueOn = (offset === undefined ? ([0, 1] as const) : [offset]).map(
+    (days) => !start || scheduledToday(props, start, today, days),
+  );
+  const daysLate = props.repeatType === "WEEKLY" && offset !== 1;
+  const late = daysLate
+    ? ` Before Client ${SAVED_WEEKDAYS_FROM} a weekly announcement shows one day after each day chosen in Studio, and never for a Saturday.`
+    : "";
+  const lateFix = daysLate
+    ? ` Client ${SAVED_WEEKDAYS_FROM} or later shows it on the chosen days.`
+    : "";
   const label =
     "A repeating announcement: today is one of its days, within its count, and not yet shown in this period";
   if (known && last && shownThisPeriod(new Date(last), today, props)) {
@@ -364,18 +386,23 @@ function recurrenceFindings(
       fix: "Wait for its next day, or change the schedule in Studio and publish.",
       evidence: [`users/{userId}.json: ended ${last}`],
     });
-  } else if (
-    text(range.startDate) &&
-    !scheduledToday(props, text(range.startDate) ?? "", today)
-  ) {
+  } else if (!dueOn.some(Boolean)) {
     out.push({
       ...base,
       label,
       status: "unknown",
       candidate: true,
-      reason:
-        "By this browser's clock today is not one of its days, or it already showed its last occurrence. The player counts days on the user's own clock, and it has no start- or end-date guard.",
-      fix: "Check the schedule's days and number of occurrences in Studio.",
+      reason: `By this browser's clock today is not one of its days, or it already showed its last occurrence. The player counts days on the user's own clock, and it has no start- or end-date guard.${late}`,
+      fix: `Check the schedule's days and number of occurrences in Studio.${lateFix}`,
+    });
+  } else if (!dueOn.every(Boolean)) {
+    out.push({
+      ...base,
+      label,
+      status: "unknown",
+      candidate: true,
+      reason: `Whether today is one of its days depends on the Client version, which was not read.${late}`,
+      fix: `Open the application with the player started and ask again.${lateFix}`,
     });
   } else {
     out.push({

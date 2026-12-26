@@ -30,7 +30,12 @@
  *
  * A row is raised only when a part that moved is one the gate reads.
  */
-import type { AptyVersion, SymptomId } from "@apty/agent-core";
+import {
+  type AptyVersion,
+  changedIn4x,
+  SPA_RERUN_FROM,
+  type SymptomId,
+} from "@apty/agent-core";
 import {
   type CheckGroupPack,
   collect,
@@ -53,7 +58,13 @@ import {
   resolveItems,
   text,
 } from "./pack-kit.js";
-import { type PageFacts4x, resumedRun } from "./page-facts-4x.js";
+import {
+  asksClient,
+  clientVersionOf4x,
+  type PageFacts4x,
+  resumedRun,
+  unknownRelease4x,
+} from "./page-facts-4x.js";
 import type { ItemRule, RuleId } from "./types.js";
 
 export type RoutePart = "path" | "search" | "hash";
@@ -228,7 +239,13 @@ function readsMoved4x(node: unknown, moved: RouteMoved, depth = 0): boolean {
 /** @internal */
 export type RoutePage4x = Pick<
   PageFacts4x,
-  "routeMoved" | "sessionFractions" | "elements" | "frames" | "shadow" | "mode"
+  | "routeMoved"
+  | "sessionFractions"
+  | "elements"
+  | "frames"
+  | "shadow"
+  | "mode"
+  | "snippet"
 >;
 
 /** @internal */
@@ -321,9 +338,21 @@ export function runRouteChange4x(input: Route4xInput): GroupOutput {
   const stepText =
     stepIndex >= 0 ? `step ${stepIndex + 1}` : "its current step";
   const nameOf = (r: Rec) => text(r.name) ?? String(r.id);
+  const release = clientVersionOf4x(input.evidence, input.page);
+  const rerun = changedIn4x(release, SPA_RERUN_FROM);
+  if (rerun === "after" && pages.length === 0 && !running) {
+    return { rows: [], causes: [] };
+  }
+  const stale = rerun === "after" ? [] : rules;
+  const watches =
+    rerun === "after"
+      ? `Client ${release} runs its rules again on an address change, but checks its pages again only after a change in the page's content.`
+      : rerun === "before"
+        ? "The 4.x player watches no address change for its content: it checks its pages and runs its rules again only after a change in the page's content."
+        : `The 4.x player checks its pages again only after a change in the page's content. Its rules too before Client ${SPA_RERUN_FROM}; from then on they run again on an address change${unknownRelease4x(release)}.`;
   const said = [
-    rules.length > 0
-      ? `Until then the rule(s) ${quoted(rules.map(nameOf))} keep the result for the earlier address.`
+    stale.length > 0
+      ? `Until then the rule(s) ${quoted(stale.map(nameOf))} keep the result for the earlier address.`
       : "",
     pages.length > 0
       ? `The milestone page(s) ${quoted(pages.map(nameOf))} match the address by pattern and are tested again only then.`
@@ -337,18 +366,19 @@ export function runRouteChange4x(input: Route4xInput): GroupOutput {
     condition: "SPA4-01",
     group: running ? "Steps" : "Rules",
     subject: id,
+    ...asksClient(rerun, release, input.page.mode),
     label: running
       ? `The address changed after the page loaded, while "${name}" runs at ${stepText}`
       : `The address changed after the page loaded, and "${name}" depends on it`,
     status: "unknown",
     candidate: true,
-    reason: `${NAVIGATED(moved)} The 4.x player watches no address change for its content: it checks its pages and runs its rules again only after a change in the page's content. ${said.join(" ")}`,
+    reason: `${NAVIGATED(moved)} ${watches} ${said.join(" ")}`,
     fix: running
       ? `Start "${name}" again on this screen, or reload the page here. If it then plays, the run was left at a step of the earlier screen.`
       : `Reload the page on this address. If "${name}" then behaves, the player's result was left from the earlier address; it updates on the next change in the page's content.`,
     evidence: [
       `address changed since load: ${partsText(moved)}`,
-      ...rules.map((r) => `rules.json: "${nameOf(r)}" reads the page address`),
+      ...stale.map((r) => `rules.json: "${nameOf(r)}" reads the page address`),
       ...pages.map((f) => `form.json: "${nameOf(f)}" is a URI page`),
       ...(running
         ? [

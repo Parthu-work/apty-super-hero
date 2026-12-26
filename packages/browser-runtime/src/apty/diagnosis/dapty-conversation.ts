@@ -23,7 +23,11 @@
  * Every rule is from code, not runtime-verified, so nothing here is more
  * certain than "likely". The conversation's text is already redacted.
  */
-import { ASK_DAPTY_ERROR_REPLY, wildcardMatchesWhole } from "@apty/agent-core";
+import {
+  ASK_DAPTY_ERROR_REPLY,
+  VERIFIED_ON,
+  wildcardMatchesWhole,
+} from "@apty/agent-core";
 import type { DaptyEvidence, DaptySuggestion } from "./dapty-types.js";
 import {
   connectionProblem,
@@ -63,9 +67,6 @@ export const DAPTY_FILES = [
   "knowledge-content.json",
   "rule.json",
 ];
-
-const VERIFIED_ON =
-  "Apty widget chat and ai-service code, apty-dap development, 2026-10-30; from code, not runtime-verified";
 
 /**
  * ai-service's fixed reply when no grounded source answers (`ai-chat-widget.service.ts:23-24`).
@@ -117,7 +118,7 @@ function finish(
   return {
     packId: "dapty-conversation",
     cardPageId: "",
-    verifiedOn: VERIFIED_ON,
+    verifiedOn: VERIFIED_ON.dapty,
     subject: { kind: "dapty", matched: [] },
     gates,
     verdict,

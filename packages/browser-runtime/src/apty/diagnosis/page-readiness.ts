@@ -7,8 +7,10 @@
  * DOM Health's own risks with its own thresholds; this pack only names the
  * KB card for it. Never more certain than "likely".
  */
+import { VERIFIED_ON } from "@apty/agent-core";
 import type { DomHealthAuditOutcome } from "../dom-health.js";
 import type { DomHealthAuditResult } from "../dom-health-scoring.js";
+import { PAGE_5X } from "./cards-5x.js";
 import { makeGate } from "./pack-kit.js";
 import type {
   Cause,
@@ -22,16 +24,14 @@ import type {
   Verdict,
 } from "./types.js";
 
-const PAGE_CARD = "1496875202";
-const CARD_SELECTOR = "1496286045";
-const CARD_FRAMES = "1496973375";
-const CARD_FRAME_SELECTORS = "1496286117";
-const CARD_SHADOW = "1496973357";
-const CARD_VIRTUALIZED = "1496678537";
-const CARD_COVERED = "1496351596";
-const CARD_WRONG_ELEMENT = "1496580223";
-const VERIFIED_ON =
-  "DOM Health's audit of this page, read against the 5.x KB cards (5.x code, commit 4c406d5); not runtime-verified";
+const PAGE_CARD = PAGE_5X.page;
+const CARD_SELECTOR = PAGE_5X.selector;
+const CARD_FRAMES = PAGE_5X.pageFrames;
+const CARD_FRAME_SELECTORS = PAGE_5X.frameSelectors;
+const CARD_SHADOW = PAGE_5X.shadow;
+const CARD_VIRTUALIZED = PAGE_5X.virtualized;
+const CARD_COVERED = PAGE_5X.covered;
+const CARD_WRONG_ELEMENT = PAGE_5X.wrongElement;
 
 const FRAMES_NOT_INSPECTED = new Set([
   "evidence-partial",
@@ -243,7 +243,7 @@ function finish(gates: GateResult[], verdict: Verdict): DiagnosisResult {
   return {
     packId: "page-readiness",
     cardPageId: PAGE_CARD,
-    verifiedOn: VERIFIED_ON,
+    verifiedOn: VERIFIED_ON.pageReadiness,
     subject: { kind: "page", matched: [] },
     gates,
     verdict,

@@ -139,6 +139,25 @@ describe("logs-and-errors", () => {
     });
     expect(JSON.stringify(apty)).not.toContain("player.js");
 
+    const cspLines = pageLines([
+      {
+        level: "error",
+        source: "csp-violation",
+        message: `CSP violation: script-src-elem blocked https://${CLIENT_HOST}/player.js (effective directive: script-src-elem)`,
+      },
+    ]);
+    const of4x = diagnoseLogsAndErrors(
+      evidence({
+        ...cspLines,
+        calls: [{ name: "flow.json", host: CLIENT_HOST, status: 200 }],
+      }),
+    );
+    expect(of4x.verdict.causes[0]).toMatchObject({
+      ruleId: "LOG-04",
+      cardPageId: "1509786123",
+      fix: expect.stringContaining("Client 4.29.5 or later"),
+    });
+
     const other = diagnoseLogsAndErrors(
       evidence(
         pageLines([

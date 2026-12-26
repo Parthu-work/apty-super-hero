@@ -1,0 +1,1939 @@
+{
+  "$comment": "The KB cards the diagnosis rules cite: page ids, spaces and dates only, never a title or text. `version` is the Apty version the card is for. `verifiedAt` is the page's lastModified when its id, space and subject were last checked against the rules in `citedBy`, null when never checked. A card no rule cites says why in `noRow`. `unmapped` lists the rules with no card of their own yet (partial: card id not yet mapped); they cite their version's workflow card or none. `handoffs` lists the pages a hand-off (handoffs.ts) names, by hand-off id. Checked offline by tooling/scripts/check-kb-cards.mjs; tooling/scripts/kb-refresh.mjs, run by hand, compares the dates. See docs/development/RELEASING.md.",
+  "roots": {
+    "4.x": "1509720081",
+    "5.x": "1496711169"
+  },
+  "routingPages": [
+    "1509720081",
+    "1509785663",
+    "1509752991",
+    "1509753248",
+    "1509786556",
+    "1509753625",
+    "1509622733",
+    "1509786748",
+    "1509622784",
+    "1509786896",
+    "1510080539"
+  ],
+  "cards": [
+    {
+      "pageId": "1509621894",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509621916",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509621940",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509621964",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509622016",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509622074",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509622098",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509622122",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509622146",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509622325",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": "2026-11-13",
+      "citedBy": ["C4X-06"]
+    },
+    {
+      "pageId": "1509622379",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509622403",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509622427",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509622497",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509622521",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509622661",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509622685",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509622709",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": ["AN4-A4-15"]
+    },
+    {
+      "pageId": "1509720182",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509720220",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509720244",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509720266",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509720308",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": "2026-11-09",
+      "citedBy": ["C4X-02", "C4X-03"]
+    },
+    {
+      "pageId": "1509720330",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509720372",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509720396",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509720420",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509720504",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509720586",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509720632",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509720727",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509720779",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509720869",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509720893",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509720943",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509752918",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509752943",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509752967",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509753013",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509753037",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509753062",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509753086",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509753130",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509753154",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509753202",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509753226",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509753297",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509753321",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509753345",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": ["C4X-04"]
+    },
+    {
+      "pageId": "1509753369",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509753415",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509753439",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509753476",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509753555",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509753579",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509753647",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509753685",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509753709",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509753734",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509753781",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509753805",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": "2026-11-13",
+      "citedBy": ["C4X-05"]
+    },
+    {
+      "pageId": "1509753827",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509753849",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509753895",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509753919",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509785687",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509785720",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509785758",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509785782",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509785806",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509785830",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509785854",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509785878",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": ["LOG-00", "LOG-01", "W4X-02", "W4X-04", "W4X-05", "W4X-06"]
+    },
+    {
+      "pageId": "1509785934",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509785978",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509786000",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": "2026-11-09",
+      "citedBy": ["LOG-02", "LOG-03b", "W4X-00", "W4X-01", "W4X-03"]
+    },
+    {
+      "pageId": "1509786022",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": "2026-11-09",
+      "citedBy": ["C4X-00", "C4X-01"]
+    },
+    {
+      "pageId": "1509786044",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509786077",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509786099",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509786123",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": ["LD4-CSP-01", "LD4-D-22", "LOG-04"]
+    },
+    {
+      "pageId": "1509786160",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509786206",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509786230",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509786304",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509786328",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509786396",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509786446",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509786470",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509786494",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509786532",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509786620",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509786644",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509786677",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509786701",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509786726",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509786770",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509786794",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509786847",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1509786871",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1510080515",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1510146050",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1510146074",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1510244353",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1510244377",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1510277135",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": null,
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1513980264",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": "2026-12-24",
+      "citedBy": [
+        "AN4-A4-01",
+        "AN4-A4-02",
+        "AN4-A4-08",
+        "AN4-A4-09",
+        "AN4-A4-10",
+        "AN4-A4-11",
+        "AN4-A4-12",
+        "AN4-A4-13",
+        "AN4-A4-16"
+      ]
+    },
+    {
+      "pageId": "1514274905",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": "2026-12-24",
+      "citedBy": ["AN4-A4-03", "AN4-A4-04", "AN4-A4-05", "AN4-A4-07"]
+    },
+    {
+      "pageId": "1527119894",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": ["SCR-24"]
+    },
+    {
+      "pageId": "1536393218",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": [],
+      "noRow": "script how-to: no rule reads its subject"
+    },
+    {
+      "pageId": "1536491609",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": [],
+      "noRow": "script how-to: no rule reads its subject"
+    },
+    {
+      "pageId": "1536557123",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": [],
+      "noRow": "SCR-24 cites the card on element scripts that find nothing"
+    },
+    {
+      "pageId": "1536557145",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": [],
+      "noRow": "script how-to: no rule reads its subject"
+    },
+    {
+      "pageId": "1536622593",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": "2026-12-10",
+      "citedBy": [],
+      "noRow": "script how-to: no rule reads its subject"
+    },
+    {
+      "pageId": "1536688129",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": ["SCR-06", "SCR-07"]
+    },
+    {
+      "pageId": "1536720897",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": "2026-12-10",
+      "citedBy": ["SCR-01"]
+    },
+    {
+      "pageId": "1536720941",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": [],
+      "noRow": "script how-to: no rule reads its subject"
+    },
+    {
+      "pageId": "1536884737",
+      "space": "A4PKH",
+      "version": "4.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": ["SCR-12"]
+    },
+    {
+      "pageId": "1496253267",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-24",
+      "citedBy": ["ST5-W5-53", "ST5-W5-73"]
+    },
+    {
+      "pageId": "1496253303",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-22",
+      "citedBy": ["SEL-10"]
+    },
+    {
+      "pageId": "1496253321",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": [
+        "LOG-02",
+        "LOG-03b",
+        "WNV-01",
+        "WNV-02",
+        "WNV-05",
+        "WNV-08",
+        "WNV-09"
+      ]
+    },
+    {
+      "pageId": "1496286027",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": ["UH5-W5-68"]
+    },
+    {
+      "pageId": "1496286045",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": [
+        "CAP-01",
+        "CAP-04",
+        "CAP-05",
+        "CAP-06",
+        "CAP-07",
+        "DOM-06",
+        "SEL-00",
+        "SEL-01",
+        "SEL-02",
+        "SEL-03",
+        "SEL-04",
+        "SEL-07",
+        "SEL-09",
+        "SEL-14",
+        "SEL-18"
+      ]
+    },
+    {
+      "pageId": "1496286117",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-10-19",
+      "citedBy": ["DOM-07"]
+    },
+    {
+      "pageId": "1496286171",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-24",
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1496351578",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-22",
+      "citedBy": ["SEL-07"]
+    },
+    {
+      "pageId": "1496351596",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-10-19",
+      "citedBy": ["DOM-04"]
+    },
+    {
+      "pageId": "1496351651",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-10-19",
+      "citedBy": ["LOG-05"]
+    },
+    {
+      "pageId": "1496580169",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-22",
+      "citedBy": ["LC5-01"]
+    },
+    {
+      "pageId": "1496580187",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-24",
+      "citedBy": ["ST5-04"]
+    },
+    {
+      "pageId": "1496580205",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": ["ST5-06"]
+    },
+    {
+      "pageId": "1496580223",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": ["DOM-05", "SEL-08"]
+    },
+    {
+      "pageId": "1496612886",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-24",
+      "citedBy": ["CNV-06", "CNV-07"]
+    },
+    {
+      "pageId": "1496612922",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-10-19",
+      "citedBy": ["SEL-05"]
+    },
+    {
+      "pageId": "1496612958",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-10-19",
+      "citedBy": [
+        "LD5-CSP-01",
+        "LD5-CSP-02",
+        "LD5-CSP-03",
+        "LD5-CSP-04",
+        "LD5-CSP-05",
+        "LD5-CSP-06",
+        "LOG-04",
+        "SCR-12"
+      ]
+    },
+    {
+      "pageId": "1496645671",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-24",
+      "citedBy": ["CNV-06", "CNV-08", "CNV-09", "CNV-10"]
+    },
+    {
+      "pageId": "1496645690",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": ["LOG-00", "LOG-01", "WNV-00", "WNV-02"]
+    },
+    {
+      "pageId": "1496645709",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-24",
+      "citedBy": ["WNV-04"]
+    },
+    {
+      "pageId": "1496645745",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-24",
+      "citedBy": ["CNV-11", "WNV-06"]
+    },
+    {
+      "pageId": "1496645781",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-10-19",
+      "citedBy": ["LOG-07"]
+    },
+    {
+      "pageId": "1496678461",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": [
+        "AN5-A5-02",
+        "CL5-C5-04",
+        "CNV-13",
+        "KC5-K5-02",
+        "LI5-01",
+        "LN5-L5-03",
+        "LO5-G5-14",
+        "LO5-G5-24",
+        "TP5-T5-02"
+      ]
+    },
+    {
+      "pageId": "1496678479",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": ["LOG-03a", "LOG-06"]
+    },
+    {
+      "pageId": "1496678537",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-11-25",
+      "citedBy": ["DOM-03"]
+    },
+    {
+      "pageId": "1496711204",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": ["AN5-A5-05"]
+    },
+    {
+      "pageId": "1496842241",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-24",
+      "citedBy": [
+        "CNV-00",
+        "CNV-01",
+        "CNV-02",
+        "CNV-03",
+        "CNV-04",
+        "CNV-05",
+        "CNV-12",
+        "SCH-01",
+        "SCH-02",
+        "SCH-03",
+        "SCH-04",
+        "WNV-10"
+      ]
+    },
+    {
+      "pageId": "1496842259",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1496842297",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": ["AN5-A5-06"]
+    },
+    {
+      "pageId": "1496875009",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-24",
+      "citedBy": ["LC5-05", "ST5-W5-48", "ST5-W5-56"]
+    },
+    {
+      "pageId": "1496875045",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": ["SEL-11"]
+    },
+    {
+      "pageId": "1496875202",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-11-25",
+      "citedBy": ["DOM-00"]
+    },
+    {
+      "pageId": "1496907796",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": ["SEL-08"]
+    },
+    {
+      "pageId": "1496940545",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": ["WNV-06"]
+    },
+    {
+      "pageId": "1496973357",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": [
+        "DOM-02",
+        "SEL-06",
+        "SEL-12",
+        "SEL-13",
+        "SEL-15",
+        "SEL-16",
+        "SEL-17"
+      ]
+    },
+    {
+      "pageId": "1496973375",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": ["DOM-01"]
+    },
+    {
+      "pageId": "1496973393",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-22",
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1496973452",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-24",
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1497006093",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": [],
+      "noRow": "SCR-25 finds these calls and cites the migrated-scripts card"
+    },
+    {
+      "pageId": "1497104451",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-24",
+      "citedBy": ["WNV-03"]
+    },
+    {
+      "pageId": "1526956046",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": [],
+      "noRow": "no rule reads its subject"
+    },
+    {
+      "pageId": "1526988805",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-24",
+      "citedBy": ["SCR-24"]
+    },
+    {
+      "pageId": "1536426007",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-22",
+      "citedBy": [],
+      "noRow": "SCR-24 cites the card on element scripts that find nothing"
+    },
+    {
+      "pageId": "1536426029",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-24",
+      "citedBy": [],
+      "noRow": "script how-to: no rule reads its subject"
+    },
+    {
+      "pageId": "1536491565",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-10",
+      "citedBy": ["SCR-25"]
+    },
+    {
+      "pageId": "1536524289",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-24",
+      "citedBy": ["SCR-06", "SCR-07"]
+    },
+    {
+      "pageId": "1536557101",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-10",
+      "citedBy": [],
+      "noRow": "script how-to: no rule reads its subject"
+    },
+    {
+      "pageId": "1536622659",
+      "space": "JA",
+      "version": "5.x",
+      "verifiedAt": "2026-12-10",
+      "citedBy": [],
+      "noRow": "script how-to: no rule reads its subject"
+    },
+    {
+      "pageId": "1536655383",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-10",
+      "citedBy": ["SCR-05"]
+    },
+    {
+      "pageId": "1536753665",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-22",
+      "citedBy": ["SCR-09"]
+    },
+    {
+      "pageId": "1536819201",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-24",
+      "citedBy": [],
+      "noRow": "script how-to: no rule reads its subject"
+    },
+    {
+      "pageId": "1545961595",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-22",
+      "citedBy": ["ST5-ADM5-03"]
+    },
+    {
+      "pageId": "1545961635",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": ["LD5-ADM5-02"]
+    },
+    {
+      "pageId": "1545994276",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-22",
+      "citedBy": ["WNV-07"]
+    },
+    {
+      "pageId": "1545994308",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": ["LD5-ADM5-01"]
+    },
+    {
+      "pageId": "1546027125",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-22",
+      "citedBy": ["CAP-02"]
+    },
+    {
+      "pageId": "1546027147",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": ["CAP-03"]
+    },
+    {
+      "pageId": "1546027180",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": ["LD5-ADM5-04"]
+    },
+    {
+      "pageId": "1546059864",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-22",
+      "citedBy": ["ST5-03", "ST5-11"]
+    },
+    {
+      "pageId": "1547042928",
+      "space": "A5PKH",
+      "version": "5.x",
+      "verifiedAt": "2026-12-25",
+      "citedBy": ["LD5-W5-77"]
+    }
+  ],
+  "handoffs": [
+    {
+      "pageId": "1547207246",
+      "space": "A5PKH",
+      "handoff": "DESKTOP_STUDIO",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1547207272",
+      "space": "A5PKH",
+      "handoff": "DESKTOP_STUDIO",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1546454017",
+      "space": "A5PKH",
+      "handoff": "DESKTOP_WIDGET",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1547043331",
+      "space": "A5PKH",
+      "handoff": "DESKTOP_WIDGET",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1547141791",
+      "space": "A5PKH",
+      "handoff": "MOBILE",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1547207564",
+      "space": "A5PKH",
+      "handoff": "MOBILE",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1547207464",
+      "space": "A5PKH",
+      "handoff": "MOBILE",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1547075775",
+      "space": "A5PKH",
+      "handoff": "SSO",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1547075799",
+      "space": "A5PKH",
+      "handoff": "SSO",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1496286212",
+      "space": "A5PKH",
+      "handoff": "POLICY_ROLLOUT",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1497169921",
+      "space": "A5PKH",
+      "handoff": "POLICY_ROLLOUT",
+      "verifiedAt": "2026-10-19"
+    },
+    {
+      "pageId": "1547206826",
+      "space": "A5PKH",
+      "handoff": "POLICY_ROLLOUT",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1509622545",
+      "space": "A4PKH",
+      "handoff": "PDF_EXPORT",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1496776847",
+      "space": "A5PKH",
+      "handoff": "PDF_EXPORT",
+      "verifiedAt": "2026-11-25"
+    },
+    {
+      "pageId": "1496776807",
+      "space": "A5PKH",
+      "handoff": "MEDIA_UPLOAD",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1514373488",
+      "space": "A4PKH",
+      "handoff": "MEDIA_UPLOAD",
+      "verifiedAt": "2026-11-09"
+    },
+    {
+      "pageId": "1542717442",
+      "space": "A5PKH",
+      "handoff": "ANALYTICS_BACKEND",
+      "verifiedAt": "2026-12-17"
+    },
+    {
+      "pageId": "1478197417",
+      "space": "A5PKH",
+      "handoff": "ANALYTICS_BACKEND",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1496612976",
+      "space": "A5PKH",
+      "handoff": "PUBLISH_ERRORS",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1514307827",
+      "space": "A4PKH",
+      "handoff": "PUBLISH_ERRORS",
+      "verifiedAt": "2026-11-09"
+    },
+    {
+      "pageId": "1514176683",
+      "space": "A4PKH",
+      "handoff": "PUBLISH_ERRORS",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1547042978",
+      "space": "A5PKH",
+      "handoff": "MIGRATION_SKIPS",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1547042904",
+      "space": "A5PKH",
+      "handoff": "MIGRATION_SKIPS",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1547075851",
+      "space": "A5PKH",
+      "handoff": "AUDIT_TRAIL",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1547206802",
+      "space": "A5PKH",
+      "handoff": "ADMIN_ACCESS",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1547043038",
+      "space": "A5PKH",
+      "handoff": "ADMIN_ACCESS",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1547043012",
+      "space": "A5PKH",
+      "handoff": "STUDIO_SESSION",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1546453492",
+      "space": "A5PKH",
+      "handoff": "STUDIO_SESSION",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1509622183",
+      "space": "A4PKH",
+      "handoff": "PERF",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1496613016",
+      "space": "A5PKH",
+      "handoff": "PERF",
+      "verifiedAt": "2026-11-25"
+    }
+  ],
+  "unmapped": {
+    "4.x": [
+      "AC4-D-36",
+      "AN4-A4-14",
+      "AN4-D-42",
+      "AT4-F4-20",
+      "AT4-F4-21",
+      "AT4-F4-63",
+      "AT4-F4-66",
+      "AT4-F4-67",
+      "AT4-F4-68",
+      "AT4-F4-69",
+      "AT4-F4-70",
+      "CTX4-IDS",
+      "CTX4-P4-06",
+      "FL4-D-04",
+      "FL4-D-06",
+      "FL4-D-09",
+      "FL4-D-30",
+      "FL4-D-31",
+      "FL4-D-33",
+      "FL4-D-34",
+      "FL4-D-37",
+      "FL4-D-39",
+      "FL4-F4-01",
+      "FL4-F4-02",
+      "FL4-F4-03",
+      "FL4-F4-04",
+      "FL4-F4-05",
+      "FL4-F4-06",
+      "FL4-F4-08",
+      "FL4-F4-23",
+      "FL4-F4-26",
+      "FL4-F4-27",
+      "FL4-F4-29",
+      "FL4-F4-30",
+      "FL4-F4-31",
+      "FL4-F4-32",
+      "FL4-F4-34",
+      "FL4-F4-37",
+      "FL4-F4-38",
+      "FL4-F4-46",
+      "FL4-F4-71",
+      "FL4-F4-72",
+      "FL4-F4-73",
+      "FL4-F4-74",
+      "FL4-F4-75",
+      "FL4-F4-76",
+      "FL4-F4-77",
+      "FL4-F4-78",
+      "FL4-F4-79",
+      "FL4-F4-82",
+      "FL4-F4-83",
+      "FL4-F4-84",
+      "FL4-F4-85",
+      "FL4-F4-86",
+      "FL4-F4-87",
+      "FL4-F4-88",
+      "FL4-F4-89",
+      "FL4-F4-90",
+      "FL4-F4-91",
+      "FL4-F4-92",
+      "FL4-F4-93",
+      "FL4-SCR-16",
+      "FR4-R4-01",
+      "FR4-R4-02",
+      "KC4-D-29",
+      "KC4-D-30",
+      "KC4-D-31",
+      "KC4-K4-01",
+      "KC4-K4-02",
+      "KC4-K4-03",
+      "KC4-K4-04",
+      "KC4-K4-05",
+      "KC4-K4-06",
+      "KC4-K4-07",
+      "KC4-K4-08",
+      "KC4-D-42",
+      "LD4-ADM4-01",
+      "LD4-ADM4-02",
+      "LD4-ADM4-03",
+      "LD4-ADM4-04",
+      "LD4-ADM4-05",
+      "LD4-D-15",
+      "LD4-D-17",
+      "LD4-D-18",
+      "LD4-D-20",
+      "LD4-D-21",
+      "LD4-D-23",
+      "LD4-D-24",
+      "LD4-D-25",
+      "LD4-D-26",
+      "LD4-D-27",
+      "LD4-D-41",
+      "LD4-F4-64",
+      "LD4-F4-65",
+      "LD4-F4-80",
+      "LD4-F4-81",
+      "LD4-G4-01",
+      "LD4-G4-04",
+      "LD4-P4-01",
+      "LD4-P4-02",
+      "LD4-P4-04",
+      "LD4-P4-05",
+      "LD4-P4-06",
+      "LD4-P4-10",
+      "LD4-P4-11",
+      "LD4-P4-13",
+      "LD4-P4-14",
+      "LD4-P4-17",
+      "LD4-P4-18",
+      "LD4-SCR-13",
+      "LN4-L4-01",
+      "LN4-L4-02",
+      "LN4-L4-03",
+      "LN4-L4-04",
+      "LN4-L4-05",
+      "LN4-L4-06",
+      "LN4-D-42",
+      "LO4-D-28",
+      "LO4-D-39",
+      "LO4-G4-05",
+      "LOG-03a",
+      "LOG-05",
+      "LOG-06",
+      "LOG-07",
+      "ON4-O4-01",
+      "ON4-O4-02",
+      "ON4-O4-03",
+      "ON4-O4-04",
+      "ON4-O4-05",
+      "ON4-O4-06",
+      "ON4-D-42",
+      "SCR-02",
+      "SCR-03",
+      "SCR-04",
+      "SCR-05",
+      "SCR-08",
+      "SCR-09",
+      "SCR-10",
+      "SCR-11",
+      "SCR-14",
+      "SCR-15",
+      "SCR-17",
+      "SCR-20",
+      "SCR-22",
+      "SCR-23",
+      "SCR-25",
+      "SPA4-01",
+      "TH4-D-11",
+      "TH4-D-40",
+      "TP4-T4-01",
+      "TP4-T4-02",
+      "TP4-T4-03",
+      "TP4-T4-04",
+      "TP4-T4-05",
+      "TP4-T4-06",
+      "TP4-D-42",
+      "UH4-U4-01",
+      "UH4-U4-02",
+      "UH4-U4-03",
+      "UH4-U4-04",
+      "VD4-D-12",
+      "VD4-V4-01",
+      "VD4-V4-02",
+      "VD4-V4-03",
+      "VD4-V4-04",
+      "VD4-V4-05",
+      "VD4-V4-06",
+      "VD4-V4-07",
+      "VD4-V4-08",
+      "VD4-V4-09",
+      "VD4-D-42"
+    ],
+    "5.x": [
+      "AN5-A5-04",
+      "AN5-A5-07",
+      "AN5-A5-08",
+      "AN5-P5-01",
+      "AT5-01",
+      "AT5-02",
+      "AT5-03",
+      "AT5-04",
+      "AT5-05",
+      "AT5-W5-33",
+      "AT5-W5-65",
+      "AT5-W5-69",
+      "AT5-W5-70",
+      "AT5-W5-71",
+      "CL5-C-13",
+      "CL5-C5-05",
+      "CL5-W5-72",
+      "CNV-V5",
+      "CTX5-IDS",
+      "CTX5-W5-03",
+      "DAP-00",
+      "DAP-01",
+      "DAP-02",
+      "DAP-03",
+      "DAP-04",
+      "DAP-05",
+      "DAP-06",
+      "KC5-C-19",
+      "KC5-K5-01",
+      "KC5-K5-04",
+      "KC5-K5-05",
+      "KC5-K5-06",
+      "LC5-02",
+      "LC5-03",
+      "LC5-04",
+      "LC5-C-14",
+      "LC5-W5-34",
+      "LC5-W5-72",
+      "LC5-W5-75",
+      "LD5-01",
+      "LD5-02",
+      "LD5-03",
+      "LD5-04",
+      "LD5-C-1",
+      "LD5-C-5",
+      "LD5-C-7",
+      "LD5-ENV-01",
+      "LD5-C-8",
+      "LD5-C-9",
+      "LD5-W5-01",
+      "LD5-W5-02",
+      "LD5-W5-06",
+      "LI5-02",
+      "LI5-G5-10",
+      "LI5-G5-11",
+      "LI5-P5-01",
+      "LI5-W5-21",
+      "LI5-W5-24",
+      "LN5-L5-02",
+      "LN5-L5-04",
+      "LN5-L5-05",
+      "LN5-TI5-01",
+      "LO5-G5-13",
+      "LO5-G5-23",
+      "LOAD-01",
+      "SCR-01",
+      "SCR-02",
+      "SCR-03",
+      "SCR-04",
+      "SCR-08",
+      "SCR-10",
+      "SCR-11",
+      "SCR-14",
+      "SCR-15",
+      "SCR-17",
+      "SCR-20",
+      "SCR-22",
+      "SCR-23",
+      "SPA5-01",
+      "ST5-01",
+      "ST5-02",
+      "ST5-05",
+      "ST5-07",
+      "ST5-08",
+      "ST5-09",
+      "ST5-10",
+      "ST5-C-18",
+      "ST5-W5-54",
+      "ST5-W5-57",
+      "ST5-W5-63",
+      "ST5-W5-64",
+      "ST5-W5-76",
+      "TH5-C-21",
+      "TP5-T5-04",
+      "TP5-T5-05",
+      "TP5-T5-07",
+      "TP5-TI5-01",
+      "UH5-C-11",
+      "UH5-C-2",
+      "UH5-C-20",
+      "UH5-C-3",
+      "UH5-C-4",
+      "UH5-C-6",
+      "UH5-G5-22",
+      "UH5-W5-59",
+      "UH5-W5-60",
+      "UH5-W5-62",
+      "VD5-TI5-01",
+      "VD5-V5-03",
+      "VD5-V5-04",
+      "VD5-V5-05",
+      "VD5-V5-07",
+      "VD5-V5-08",
+      "VD5-V5-09",
+      "VD5-V5-10",
+      "VD5-V5-12",
+      "VD5-V5-13",
+      "WL5-C-22",
+      "WL5-K5-07",
+      "WL5-K5-08",
+      "WL5-K5-09",
+      "WL5-K5-10",
+      "WL5-K5-11",
+      "WNV-W5-10"
+    ]
+  }
+}

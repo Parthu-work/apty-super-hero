@@ -1,7 +1,7 @@
 import type { SymptomId } from "@apty/agent-core";
 import { describe, expect, it } from "vitest";
 import type { GroupOutput } from "./check-group";
-import { capture, evidenceFrom } from "./diagnosis-test-utils";
+import { capture, evidenceFrom, snippet4x } from "./diagnosis-test-utils";
 import type { Rec } from "./pack-kit";
 import {
   type RouteMoved,
@@ -185,6 +185,37 @@ describe("SPA4-01: in-page navigation under a 4.x flow", () => {
     expect(out.causes[0]?.summary).toContain(
       'the rule(s) "FIXTURE sales role" keep the result for the earlier address',
     );
+  });
+
+  it.each([
+    ["4.29.4", "Until then the rule(s)"],
+    ["4.29.6", "Until then the rule(s)"],
+    ["4.29.16", undefined],
+    ["4.29.17", undefined],
+    ["4.30.0", "from then on they run again on an address change"],
+  ])("on Client %s, re-running rules on an address change decides the rule part: %s", (release, words) => {
+    const out = run4x(
+      "Log a call",
+      { routeMoved: ["path"], snippet: snippet4x(release) },
+      reading("getPagePath"),
+    );
+    const reason = spa(out, "SPA4-01")?.reason;
+    if (words) expect(reason).toContain(words);
+    else expect(reason).toBeUndefined();
+  });
+
+  it("on 4.29.14 and later still says the running step is not reset", () => {
+    const reason = spa(
+      run4x("Create a lead", {
+        routeMoved: ["path"],
+        sessionFractions: fractions(18515, 2),
+        elements: { "2": "absent" },
+        snippet: snippet4x("4.29.17"),
+      }),
+      "SPA4-01",
+    )?.reason;
+    expect(reason).toContain("runs its rules again on an address change");
+    expect(reason).toContain("not reset on an address change");
   });
 
   it("raises a rule only when a part its page function reads moved", () => {

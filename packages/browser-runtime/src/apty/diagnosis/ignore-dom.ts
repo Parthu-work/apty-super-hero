@@ -19,12 +19,22 @@
  * only each change's own target is tested, lower-cased for a tag, and the
  * first ignored change ends the whole batch.
  */
-import type { RegexOutcome } from "@apty/agent-core";
+import {
+  changedIn4x,
+  IGNORE_DOM_FROM,
+  IGNORE_PER_CHANGE_FROM,
+  type RegexOutcome,
+} from "@apty/agent-core";
 import type { IgnoreChain4x } from "../probes/frame-elements-4x.js";
 import type { PageAttributes } from "../probes/page-readers.js";
 import { type RegexRunner, regexRunner } from "../regex/runner.js";
 import type { Finding } from "./check-group.js";
 import { isRec, jsonOf, type Rec } from "./pack-kit.js";
+import {
+  asksClient,
+  type PageFacts4x,
+  unknownRelease4x,
+} from "./page-facts-4x.js";
 import type { ClientEvidence, RuleId } from "./types.js";
 
 const EXACT = new Set(["eq", "neq", "in", "notIn"]);
@@ -481,7 +491,47 @@ interface Condition4x {
 
 const SHORT_CONTAINS = 2;
 
-export function ignoreDomFindings4x(evidence: ClientEvidence): Finding[] {
+/**
+ * Two release facts of 4.x Ignore DOM events. Before IGNORE_DOM_FROM the
+ * top page's player subscribes to the settings after they have gone by, so
+ * the conditions may never apply there; before IGNORE_PER_CHANGE_FROM one
+ * ignored change drops the rest of its batch.
+ */
+export interface IgnoreRelease4x {
+  release: string | undefined;
+  mode: PageFacts4x["mode"];
+}
+
+const NOT_APPLIED = `before Client ${IGNORE_DOM_FROM} the player in the top page starts listening for these settings after they were sent, so the conditions likely do nothing there`;
+
+function ignoreRelease({ release, mode }: IgnoreRelease4x) {
+  const applied = changedIn4x(release, IGNORE_DOM_FROM);
+  const perChange = changedIn4x(release, IGNORE_PER_CHANGE_FROM);
+  return {
+    batch:
+      perChange === "after"
+        ? ""
+        : perChange === "before"
+          ? ", and the first such change drops the rest of its batch"
+          : `, and before Client ${IGNORE_PER_CHANGE_FROM} the first such change drops the rest of its batch`,
+    later:
+      perChange === "after"
+        ? ""
+        : ", unless a skipped change comes first in their batch",
+    applied:
+      applied === "after"
+        ? ""
+        : applied === "before"
+          ? ` But ${NOT_APPLIED} (this page runs ${release}).`
+          : ` This depends on the Client version${unknownRelease4x(release)}: ${NOT_APPLIED}.`,
+    row: asksClient(applied, release, mode),
+  };
+}
+
+export function ignoreDomFindings4x(
+  evidence: ClientEvidence,
+  client: IgnoreRelease4x,
+): Finding[] {
   const appData = jsonOf(evidence, "app-data.json");
   const custom = isRec(appData)
     ? ((appData.config as Rec | undefined)?.customConfig as Rec | undefined)
@@ -501,10 +551,12 @@ export function ignoreDomFindings4x(evidence: ClientEvidence): Finding[] {
       : [],
   }));
   if (conditions.length === 0) return [];
+  const by = ignoreRelease(client);
   const base = {
     ruleId: "LD4-ADM4-03" as RuleId,
     condition: "ADM4-03",
     group: "Steps" as const,
+    ...by.row,
   };
   const fix =
     "In 4.x Admin, Manage Application → General Settings → Customize → Advanced Options → Ignore DOM events, narrow or remove the condition, publish and reload.";
@@ -525,7 +577,7 @@ export function ignoreDomFindings4x(evidence: ClientEvidence): Finding[] {
         label: "An Ignore DOM events condition matches <body> or <html>",
         status: "unknown",
         candidate: true,
-        reason: `"${describe(c, hit)}" matches the page's own <body> or <html>. The 4.x player then skips every change made directly in it, such as a dialog or overlay added to the page, and the first such change drops the rest of its batch, so a step whose element arrives that way may not show.`,
+        reason: `"${describe(c, hit)}" matches the page's own <body> or <html>. The 4.x player then skips every change made directly in it, such as a dialog or overlay added to the page${by.batch}, so a step whose element arrives that way may not show.${by.applied}`,
         fix,
         evidence: [
           `app-data.json: config.customConfig.ignoreDOMConditions has ${describe(c, hit)}`,
@@ -622,8 +674,7 @@ const element4x = (el: Element4x) =>
 
 /**
  * ADM4-03 on the case's step element. The 4.x player tests only each
- * change's own target, and the first change it skips drops the rest of its
- * batch: a condition on the element skips changes to its attributes and
+ * change's own target: a condition on the element skips changes to its attributes and
  * children; one on the element above it skips the element being added or
  * removed; one further up skips only changes made directly there.
  */
@@ -632,11 +683,13 @@ export function ignoreTargetFinding4x(
   chain: IgnoreChain4x | undefined,
   label: string,
   subject: string,
+  client: IgnoreRelease4x,
 ): Finding | undefined {
   const conditions = conditions4xRaw(evidence).filter(
     (c) => c.values.length > 0,
   );
   if (!chain || conditions.length === 0) return undefined;
+  const by = ignoreRelease(client);
   const base = {
     ruleId: "LD4-ADM4-03" as RuleId,
     condition: "ADM4-03",
@@ -659,6 +712,7 @@ export function ignoreTargetFinding4x(
     const what = describe4x(hit.condition as Condition4x);
     return {
       ...base,
+      ...by.row,
       label:
         hit.depth === 0
           ? `${label}: an Ignore DOM events condition matches the element itself`
@@ -667,8 +721,8 @@ export function ignoreTargetFinding4x(
       candidate: true,
       reason:
         hit.depth === 0
-          ? `The 4.x player tests each change's own target. ${what} matches ${element4x(hit.el)}, the step's element, so a change to its attributes or children is skipped, and the first skipped change drops the rest of its batch: the player may not look at the step again until another change.`
-          : `Adding or removing the step's element is a change to ${element4x(hit.el)}, which ${what} matches, so the 4.x player skips it, and the first skipped change drops the rest of its batch: a step whose element appears there may not show until another change.`,
+          ? `The 4.x player tests each change's own target. ${what} matches ${element4x(hit.el)}, the step's element, so a change to its attributes or children is skipped${by.batch}: the player may not look at the step again until another change.${by.applied}`
+          : `Adding or removing the step's element is a change to ${element4x(hit.el)}, which ${what} matches, so the 4.x player skips it${by.batch}: a step whose element appears there may not show until another change.${by.applied}`,
       evidence: evidenceOf(hit),
     };
   }
@@ -686,7 +740,7 @@ export function ignoreTargetFinding4x(
       ...base,
       label: `${label}: an Ignore DOM events condition matches an element ${hit.depth} levels above it`,
       status: "info",
-      reason: `The 4.x player tests only each change's own target, so ${describe4x(hit.condition as Condition4x)} skips only changes made directly in ${element4x(hit.el)}; the step element's own changes still count, unless a skipped change comes first in their batch.`,
+      reason: `The 4.x player tests only each change's own target, so ${describe4x(hit.condition as Condition4x)} skips only changes made directly in ${element4x(hit.el)}; the step element's own changes still count${by.later}.${by.applied}`,
       evidence: evidenceOf(hit),
     };
   }

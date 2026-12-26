@@ -14,10 +14,9 @@
  *   `enableEntryPoint`, else the one with `order === 1`, else none and
  *   nothing opens (`workflow-step.service.ts:129-143`).
  */
+import { card5x } from "./cards-5x.js";
 import { fileOf, makeGate, type Rec, records, text } from "./pack-kit.js";
 import type { Cause, ClientEvidence, GateResult, LoadedFile } from "./types.js";
-
-export const STEPS_CARD_PAGE_ID = "1496842241";
 
 export interface Group5x {
   gates: GateResult[];
@@ -175,7 +174,7 @@ const gate = (
   evidence: string[] = [],
 ) =>
   makeGate(
-    STEPS_CARD_PAGE_ID,
+    card5x(ruleId),
     id,
     status,
     ruleId,
@@ -221,7 +220,7 @@ export function stepsGroup5x(
       causes: [
         {
           ruleId: "ST5-02",
-          cardPageId: STEPS_CARD_PAGE_ID,
+          cardPageId: card5x("ST5-02"),
           params: { name, file: file.name },
           summary,
           fix: "In Studio, add the workflow's steps and publish again.",
@@ -250,7 +249,7 @@ export function stepsGroup5x(
     );
     causes.push({
       ruleId: "ST5-01",
-      cardPageId: STEPS_CARD_PAGE_ID,
+      cardPageId: card5x("ST5-01"),
       params: { name, orders: listed, endsAfter: gap.endsAfter },
       summary,
       fix: "In Studio, reorder the steps so they follow on without a gap, and publish again.",
@@ -314,7 +313,7 @@ export function stepsGroup5x(
     );
     causes.push({
       ruleId: "LC5-01",
-      cardPageId: STEPS_CARD_PAGE_ID,
+      cardPageId: card5x("LC5-01"),
       params: { name, ...(start.entries > 0 ? { variant: "rulesFalse" } : {}) },
       summary,
       fix:

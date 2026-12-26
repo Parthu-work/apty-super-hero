@@ -46,6 +46,7 @@ const announcement = (extra: Rec = {}): Rec => ({
 });
 
 interface Run {
+  release?: string;
   ann?: Rec;
   others?: Rec[];
   user?: Rec;
@@ -63,6 +64,7 @@ function run({
   page = {},
   symptoms = ["S-ANNOUNCE"],
   query = ANN,
+  release,
 }: Run = {}): GroupOutput {
   const files: Record<string, unknown> = {
     "announcement.json": [ann, ...others],
@@ -70,7 +72,7 @@ function run({
     ...(user ? { "users/{userId}.json": user } : {}),
   };
   return runAnnouncement5x({
-    evidence: evidenceFrom(files),
+    evidence: { ...evidenceFrom(files), playerRelease: release },
     symptoms,
     query,
     page,
@@ -299,6 +301,41 @@ describe("5.x announcement rows (AN5)", () => {
     expect(cause(over, "AN5-A5-06")?.kind).toBe("candidate");
   });
 
+  it("A5-06: before 5.2.5 a weekly announcement shows a day late", () => {
+    const weekly = (weekday: number) =>
+      announcement({
+        recurrenceConfig: {
+          type: "REPEAT",
+          scheduleRange: {
+            startDate: new Date(2026, 10, 1, 9).toISOString(),
+            timeZoneId: "UTC",
+          },
+          repeatProperties: {
+            repeatType: "WEEKLY",
+            repeatFrequency: 1,
+            endType: "DATE",
+            selectedWeekDays: [weekday],
+          },
+        },
+      });
+    const today = new Date(NOW).getDay();
+    const rowOf = (weekday: number, release?: string) =>
+      run({ ann: weekly(weekday), user: {}, release }).rows.find(
+        (r) => r.ruleId === "AN5-A5-06",
+      );
+
+    expect(rowOf(today + 1, "5.2.5")?.status).toBe("pass");
+    expect(rowOf(today, "5.2.5")?.status).toBe("unknown");
+    for (const release of ["5.2.1", "5.2.4"]) {
+      expect(rowOf(today, release)?.status).toBe("pass");
+      expect(rowOf(today + 1, release)).toMatchObject({
+        status: "unknown",
+        reason: expect.stringContaining("one day after each day chosen"),
+      });
+    }
+    expect(rowOf(today + 1)?.reason).toContain("depends on the Client version");
+  });
+
   it("A5-06: the schedule arithmetic follows the player's", () => {
     const wed = new Date(2026, 11, 2, 12);
     const at = (start: Date) => start.toISOString();
@@ -318,14 +355,14 @@ describe("5.x announcement rows (AN5)", () => {
     ).toBe(false);
     expect(
       scheduledToday(
-        { repeatType: "WEEKLY", repeatFrequency: 1, selectedWeekDays: [3] },
+        { repeatType: "WEEKLY", repeatFrequency: 1, selectedWeekDays: [4] },
         at(new Date(2026, 10, 2, 12)),
         wed,
       ),
     ).toBe(true);
     expect(
       scheduledToday(
-        { repeatType: "WEEKLY", repeatFrequency: 1, selectedWeekDays: [1] },
+        { repeatType: "WEEKLY", repeatFrequency: 1, selectedWeekDays: [3] },
         at(new Date(2026, 10, 2, 12)),
         wed,
       ),

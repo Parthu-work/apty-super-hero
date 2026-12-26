@@ -18,7 +18,7 @@ const causes = (result: ReturnType<typeof check>) =>
   result.verdict.causes.map((c) => c.ruleId);
 
 const LINE =
-  "4.x code, apty-assist bbb4cbc (player 4.30.0); from code, not runtime-verified";
+  "4.x code, apty-assist commit bbb4cbc, compared with rc-4.29.20 (53ba67b); from code, not runtime-verified";
 
 describe("content-not-visible for a 4.x tenant (K14, checked against apty-assist in K21 F4)", () => {
   it("finds a published, visible flow, and leaves its segments to the browser", () => {

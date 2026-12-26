@@ -64,10 +64,17 @@
  */
 
 import {
+  ANY_HOST_FROM,
+  ANY_HOST_OPTIONAL_FROM,
   type AptyVersion,
   type CheckGroup,
+  changedIn4x,
   groupsForVersion,
+  IGNORE_DOM_FROM,
+  mayHaveWidgetSso,
+  NONCE_FROM,
   type SymptomId,
+  WINDOW_VARIABLES_FROM,
 } from "@apty/agent-core";
 import { card4x } from "./cards-4x.js";
 import {
@@ -80,9 +87,15 @@ import {
 import { flowNames, resolveFlows } from "./content-not-visible-4x.js";
 import { trustedTypes4xFinding } from "./csp-rows.js";
 import { ignoreDomFindings4x } from "./ignore-dom.js";
-import { hostedContentUrlOf } from "./load-4x.js";
+import { hostedContentUrlOf, ssoGated } from "./load-4x.js";
 import { isRec, jsonOf, type Rec, records, text } from "./pack-kit.js";
-import { type PageFacts4x, pickLocale4x } from "./page-facts-4x.js";
+import {
+  asksClient,
+  clientVersionOf4x,
+  type PageFacts4x,
+  pickLocale4x,
+  unknownRelease4x,
+} from "./page-facts-4x.js";
 import { openUnlessFlagsRead, publishing4x } from "./publishing-4x.js";
 import { regexOutcomeOf, snippetPattern } from "./regex-outcomes.js";
 import type { RuleId } from "./types.js";
@@ -104,17 +117,13 @@ const row = (
 const flags = (input: Platform4xInput) =>
   jsonOf(input.evidence, "feature-flag.json");
 
+const clientOf = (input: Platform4xInput) => ({
+  release: clientVersionOf4x(input.evidence, input.page),
+  mode: input.page.mode,
+});
+
 const playerOnPage = (page: PageFacts4x) =>
   page.playerRoot === "rendered" || page.playerRoot === "isolated";
-
-/** An SSO-gated tenant (A4, P4-11): the Agent's requests carry no SSO token. */
-const ssoGated = (input: Platform4xInput) => {
-  const tenant = jsonOf(input.evidence, "tenant-config.json");
-  const sso = isRec(tenant) ? tenant.widgetSSOConfig : undefined;
-  return (
-    flagOn(flags(input), "widgetSSO") && isRec(sso) && sso.enabled === true
-  );
-};
 
 function oneXRow(page: PageFacts4x): Finding | undefined {
   if (page.mode !== "extension" || playerOnPage(page)) return undefined;
@@ -180,11 +189,32 @@ function hostedContentRow(input: Platform4xInput): Finding | undefined {
           ]),
     ],
   };
-  if (inHostPermissions(url)) {
+  const { release, mode } = clientOf(input);
+  const anyHost = changedIn4x(release, ANY_HOST_FROM);
+  const optional = changedIn4x(release, ANY_HOST_OPTIONAL_FROM);
+  if (
+    inHostPermissions(url) ||
+    (anyHost === "after" && optional === "before")
+  ) {
     return {
       ...base,
       label: `The self-hosted content host ${host} is one the Client may fetch`,
       status: "pass",
+    };
+  }
+  if (anyHost !== "before") {
+    return {
+      ...base,
+      ...asksClient(anyHost, release, mode),
+      label: `The Client may need CORS from the self-hosted content host ${host}`,
+      status: "unknown",
+      candidate: true,
+      reason: `${
+        anyHost === "after"
+          ? `This page runs ${release}. From Client ${ANY_HOST_OPTIONAL_FROM} access to every site is a permission the browser grants separately, and the Agent cannot read whether this Client has it`
+          : `This depends on the Client version${unknownRelease4x(release)}: from ${ANY_HOST_FROM} up to ${ANY_HOST_OPTIONAL_FROM} the Client may fetch any host, before that only *.apty.io and localhost, and from ${ANY_HOST_OPTIONAL_FROM} any host only once that access is granted`
+      }. Without it, every content file from ${host} needs CORS headers for the Client extension, and a refused fetch silently gives empty content.`,
+      fix: `Have ${url.host} allow the Apty Client extension with CORS, or grant the Client access to all sites, then reload.`,
     };
   }
   return {
@@ -208,8 +238,16 @@ function selfHostedOffRow(input: Platform4xInput): Finding | undefined {
   };
 }
 
-function loaderCspRow(page: PageFacts4x): Finding | undefined {
+/**
+ * D-22: from NONCE_FROM the loader's inline script carries the page's nonce
+ * (`__APTY_CSP_CONFIG__`), so a policy with no 'unsafe-inline' may still let
+ * it run.
+ */
+function loaderCspRow(input: Platform4xInput): Finding | undefined {
+  const page = input.page;
   if (page.mode !== "injected") return undefined;
+  const { release } = clientOf(input);
+  const nonce = changedIn4x(release, NONCE_FROM);
   const inline = page.cspAllows?.inlineScript;
   const base = row("LD4-D-22", "D-22", "Load", "loader-csp");
   if (inline === true) {
@@ -220,6 +258,17 @@ function loaderCspRow(page: PageFacts4x): Finding | undefined {
     };
   }
   if (playerOnPage(page)) return undefined;
+  if (inline === false && nonce !== "before") {
+    return {
+      ...base,
+      label:
+        "The page CSP blocks the injected loader's inline script unless the page gives it a nonce",
+      status: "unknown",
+      candidate: true,
+      reason: `This page's Content-Security-Policy allows no plain inline script, and no player is on the page. ${nonce === "after" ? `The loader of Client ${release}` : `From Client ${NONCE_FROM} (the version here${release ? `, ${release}, was not checked for this` : " is not known"}) the loader`} puts the nonce from window.__APTY_CSP_CONFIG__.nonce on its inline script, so it runs only if the page sets that to the nonce in its policy. The Agent does not read that value.`,
+      fix: `Have the application set window.__APTY_CSP_CONFIG__ = { nonce: "<the page's CSP nonce>" } before the Apty snippet, with Client ${NONCE_FROM} or later; or allow 'unsafe-inline' in script-src, or use the Apty Client extension.`,
+    };
+  }
   if (inline === false) {
     return {
       ...base,
@@ -227,7 +276,7 @@ function loaderCspRow(page: PageFacts4x): Finding | undefined {
       status: "fail",
       reason:
         "The injected 4.x loader writes an inline script into its own frame before the player's bundle. This page's Content-Security-Policy allows no inline script, so the frame gets no player (inferred from code).",
-      fix: "Allow 'unsafe-inline' in the page's script-src for the Apty loader, or use the Apty Client extension on this application.",
+      fix: `Move the application to Client ${NONCE_FROM} or later and set window.__APTY_CSP_CONFIG__ = { nonce: "<the page's CSP nonce>" } before the Apty snippet; or allow 'unsafe-inline' in the page's script-src, or use the Apty Client extension on this application.`,
     };
   }
   return {
@@ -366,6 +415,7 @@ function unauthorizedRow(input: Platform4xInput): Finding | undefined {
     .filter((f) => f.httpStatus === 401)
     .map((f) => f.name);
   if (denied.length === 0) return undefined;
+  const sso = mayHaveWidgetSso(clientOf(input).release);
   const base = {
     ...row("LD4-D-26", "D-26", "Load", "unauthorized"),
     evidence: denied.slice(0, 5).map((name) => `${name}: HTTP 401`),
@@ -379,7 +429,7 @@ function unauthorizedRow(input: Platform4xInput): Finding | undefined {
         "The content host refused the Agent's own read. A host behind the widget SSO login asks for the apty_client_token cookie, which the Agent never sends, so the signed-in player may be served these files. If the player is refused too, it reads the 401 answer as the file itself.",
     };
   }
-  if (ssoGated(input)) {
+  if (sso && ssoGated(input.evidence)) {
     return {
       ...base,
       label: `${denied.length} file(s) answered 401 to the Agent, which has no SSO token`,
@@ -393,13 +443,15 @@ function unauthorizedRow(input: Platform4xInput): Finding | undefined {
     label: `${denied.length} file(s) answered 401: the player reads the error as content`,
     status: "fail",
     reason:
-      "The 4.x player passes a 401 answer on as the file itself (its JSON body plus status 401), not as an error, so it finds no flows, segments or settings in it; a body that is not JSON gives empty content.",
-    fix: "Make the content host serve these files without authentication, or set up widget SSO for the tenant, then reload.",
+      "The 4.x player passes a 401 answer on as the file itself (its JSON body), not as an error, so it finds no flows, segments or settings in it; a body that is not JSON gives empty content.",
+    fix: `Make the content host serve these files without authentication${sso ? ", or set up widget SSO for the tenant" : ""}, then reload.`,
   };
 }
 
 function ssoDelayRow(input: Platform4xInput): Finding | undefined {
-  if (!ssoGated(input)) return undefined;
+  if (!ssoGated(input.evidence) || !mayHaveWidgetSso(clientOf(input).release)) {
+    return undefined;
+  }
   return {
     ...row("LD4-D-27", "D-27", "Load", "sso-retries"),
     label: "With widget SSO the player may appear minutes later",
@@ -447,8 +499,9 @@ function appSessionRows(input: Platform4xInput): Finding[] {
 }
 
 /**
- * D-06: window-variable inputs need window.var.js, and wait for it with no
- * timeout. The Agent learns Extension mode from window.var.js itself, so the
+ * D-06: window-variable inputs need window.var.js. Before
+ * WINDOW_VARIABLES_FROM they wait for it with no timeout; from then on the
+ * read gives up after 2 s and the variable is undefined. The Agent learns Extension mode from window.var.js itself, so the
  * ✗ needs a context read before the page lost it.
  */
 function windowPoolRows(input: Platform4xInput): Finding[] {
@@ -475,12 +528,28 @@ function windowPoolRows(input: Platform4xInput): Finding[] {
       },
     ];
   }
+  const { release, mode } = clientOf(input);
+  const change = changedIn4x(release, WINDOW_VARIABLES_FROM);
+  const forever =
+    "waits on with no timeout, so the answer never comes and rule evaluation stops there";
+  const twoSeconds =
+    "waits on for 2 s, so each check is 2 s late and the rule reads the variable as not set";
   return [
     {
       ...row("FL4-D-06", "D-06", "Rules", "window-pool"),
-      label: `Rule evaluation waits forever: window.var.js is not on this page`,
+      ...asksClient(change, release, mode),
+      label:
+        change === "before"
+          ? "Rule evaluation waits forever: window.var.js is not on this page"
+          : "A rule's window variable gets no answer: window.var.js is not on this page",
       status: "fail",
-      reason: `Rule ${names.join(", ")}${rules.length > 3 ? " and more" : ""} read a window variable, which the 4.x player asks window.var.js for and waits on with no timeout. window.var.js is not on this page, so the answer never comes and rule evaluation stops there.`,
+      reason: `Rule ${names.join(", ")}${rules.length > 3 ? " and more" : ""} read a window variable from window.var.js, which is not on this page. ${
+        change === "before"
+          ? `The player asks it and ${forever}.`
+          : change === "after"
+            ? `The player asks it and ${twoSeconds}.`
+            : `What follows depends on the Client version${unknownRelease4x(release)}: before ${WINDOW_VARIABLES_FROM} the player ${forever}; from ${WINDOW_VARIABLES_FROM} it ${twoSeconds}.`
+      }`,
       fix: "Reload the page so the Apty Client adds window.var.js; if it stays missing, check that the Client is enabled with site access here.",
       evidence: ["window.var.js: not loaded"],
     },
@@ -662,6 +731,7 @@ function adminFlagRows(input: Platform4xInput): Finding[] {
     typeof custom.domChangeDebounce === "number" ? custom.domChangeDebounce : 0;
   if (debounce > 0) {
     const on = flagOn(f, "domChangeDebounce");
+    const applied = changedIn4x(clientOf(input).release, IGNORE_DOM_FROM);
     out.push({
       ...row("LD4-ADM4-04", "ADM4-04", "Steps", "dom-change-debounce"),
       label: on
@@ -672,7 +742,13 @@ function adminFlagRows(input: Platform4xInput): Finding[] {
         `app-data.json: config.customConfig.domChangeDebounce = ${debounce}`,
         `feature-flag.json: domChangeDebounce ${on ? "on" : "off"}`,
       ],
-      ...(on ? {} : { reason: NO_EFFECT_FIX("domChangeDebounce") }),
+      ...(on
+        ? applied === "after"
+          ? {}
+          : {
+              reason: `Before Client ${IGNORE_DOM_FROM} the player in the top page likely misses this setting: it starts listening after the settings were sent.`,
+            }
+        : { reason: NO_EFFECT_FIX("domChangeDebounce") }),
     });
   }
   const scrollFlag = flagOn(f, "wfAutoScrollBehaviour");
@@ -752,7 +828,7 @@ export function runPlatform4x(input: Platform4xInput): GroupOutput {
     firefoxRow(page),
     hostedContentRow(input),
     selfHostedOffRow(input),
-    loaderCspRow(page),
+    loaderCspRow(input),
     trustedTypes4xFinding({
       ...page,
       segmentScript: segmentScriptRuns(input),
@@ -769,7 +845,7 @@ export function runPlatform4x(input: Platform4xInput): GroupOutput {
     ...(stepping ? elementSearchRows(input) : []),
     ...behaviourFlagRows(input),
     ...adminFlagRows(input),
-    ...ignoreDomFindings4x(input.evidence),
+    ...ignoreDomFindings4x(input.evidence, clientOf(input)),
   ].filter((f): f is Finding => f !== undefined);
   return collect(
     V,

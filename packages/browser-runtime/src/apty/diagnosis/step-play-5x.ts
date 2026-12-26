@@ -45,6 +45,7 @@ import {
   STEP_WAIT_TIME_FROM,
   splitAttempts,
 } from "@apty/agent-core";
+import { card5x } from "./cards-5x.js";
 import {
   fileOf,
   jsonOf,
@@ -64,7 +65,6 @@ import type {
   GateResult,
 } from "./types.js";
 
-const CARD_PAGE_ID = "1496842241";
 const DEFAULT_TIMEOUT_S = 5;
 /** `DEFAULT_WORKFLOW_WAIT_TIME`, the 5.2.4 player's wait with no workflowWaitTime (`constants/workflow.ts:5`). */
 const DEFAULT_WORKFLOW_WAIT_S = 8;
@@ -198,7 +198,7 @@ const gate = (
   reason: GateResult["reason"],
   detail: string,
   params: GateResult["params"] = {},
-) => makeGate(CARD_PAGE_ID, id, status, ruleId, reason, detail, params);
+) => makeGate(card5x(ruleId), id, status, ruleId, reason, detail, params);
 
 /**
  * `WorkflowAdvanceOnClickEventSchema` (`types/workflow-step.ts:37-45`): any
@@ -463,7 +463,7 @@ export function splitTargetCauses(
       );
       causes.push({
         ruleId,
-        cardPageId: CARD_PAGE_ID,
+        cardPageId: card5x(ruleId),
         params: { name, step: order },
         summary,
         fix,

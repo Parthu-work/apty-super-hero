@@ -9,6 +9,12 @@
  * `segment-js.js`.
  */
 import type { AptyVersion } from "../content-source.js";
+import {
+  type Change4x,
+  changedIn4x,
+  SVAL_FROM,
+  WINDOW_VARIABLES_FROM,
+} from "../releases-4x.js";
 import type { WrapperId } from "./parse.js";
 
 export type ScriptKind =
@@ -50,6 +56,15 @@ export interface ScriptEntry {
    * values set later are undefined to it (sval 0.4.8; R2-P1).
    */
   svalPage?: boolean;
+  /**
+   * 4.x injected with the isolation bundle, from SVAL_FROM (a segment script:
+   * from WINDOW_VARIABLES_FROM): it runs in the
+   * player's own frame with the page's `window` and `document` passed in, so
+   * only a bare page name is undefined to it.
+   */
+  windowGiven?: boolean;
+  /** 4.x injected, Client release not known: whether the page's Function or, from SVAL_FROM, the player's ES2018 Sval runs it. */
+  engineUnknown?: boolean;
   /** Its result is sent to the player, so it must be a plain object. */
   sentToPlayer?: boolean;
   /** 5.x DOM_CHANGE: only a record result is merged into `window.aptyAugmentation`. */
@@ -233,26 +248,38 @@ function inventory5x(
 }
 
 /**
- * 4.x: Sval (ES2018) in Extension mode; the page's own `Function` when the
- * player is injected with its isolation bundle, for rule and element
- * scripts (`rule-engine.service.ts:238-246`, `element-helpers.ts:38-57`),
- * and the player's Sval in the page without it (`newFunction`,
- * deserialize.helpers.ts:45-52). Step
+ * 4.x: Sval (ES2018) in Extension mode; when the player is injected with
+ * its isolation bundle, the page's own `Function` for rule and element
+ * scripts before SVAL_FROM (`rule-engine.service.ts:238-246`,
+ * `element-helpers.ts:38-57`) and the player's Sval with the page's window
+ * from then on; and the player's Sval in the page without the bundle
+ * (`newFunction`, deserialize.helpers.ts:45-52). Step
  * scripts always go through Sval with `letzNavApi`, so in Extension mode
  * they are isolated too. segment-js runs as
  * `new Function` in the page in Extension mode (`window.var.js:15-53`) and
- * in Sval in the Apty frame when injected (`segments.helpers.ts:41-63`).
+ * in Sval in the Apty frame when injected (`segments.helpers.ts:41-63`),
+ * which is given the page's window and document from WINDOW_VARIABLES_FROM
+ * (rc-4.29.11:player3.0/src/shared/helpers/segments.helpers.ts:47-55).
  */
 function inventory4x(
   files: readonly InventoryFile[],
   mode: "extension" | "injected" | undefined,
   stepWorld: StepWorld4x,
+  sval: Change4x,
+  segmentWindow: Change4x,
 ): ScriptEntry[] {
   const out: ScriptEntry[] = [];
   const svalPage = mode === "injected" && stepWorld === "page";
-  const engine =
-    mode === "injected" && !svalPage ? "native-function" : "sval-4x";
+  const bundled = mode === "injected" && !svalPage;
+  const engine = bundled && sval !== "after" ? "native-function" : "sval-4x";
   const inPage = svalPage ? { svalPage: true } : {};
+  const inEngine = !bundled
+    ? inPage
+    : sval === "unknown"
+      ? { engineUnknown: true }
+      : sval === "after" && stepWorld === "apty-frame"
+        ? { windowGiven: true }
+        : {};
   // SCR-06/4x: Sval runs in the content script, so the page's own globals
   // are not there (letznav-api.helpers.ts:71-76, deserialize.helpers.ts:4-17).
   const isolated = mode === "extension" ? { isolated: true } : {};
@@ -278,7 +305,7 @@ function inventory4x(
         sync: true,
         result: "boolean",
         ...isolated,
-        ...inPage,
+        ...inEngine,
       });
     }
   }
@@ -303,7 +330,7 @@ function inventory4x(
           sync: true,
           result: "element",
           ...isolated,
-          ...inPage,
+          ...inEngine,
         });
       }
       if (typeof step.script === "string" && step.script.trim() !== "") {
@@ -322,8 +349,8 @@ function inventory4x(
           // in the content script in Extension mode, and injected with the
           // isolation bundle in the player's own frame, whose Sval scope is
           // that frame's window (deserialize.helpers.ts:10-17, isolation.helpers.ts:137).
-          // Rule, element and activity scripts there run in the page's own
-          // Function instead (element-helpers.ts:43-49).
+          // Rule, element and activity scripts there get the page's window
+          // instead (element-helpers.ts:43-49).
           ...(mode !== "injected"
             ? isolated
             : stepWorld === "apty-frame"
@@ -351,7 +378,7 @@ function inventory4x(
         wrapper: engine,
         sync: true,
         ...isolated,
-        ...inPage,
+        ...inEngine,
       });
     });
   }
@@ -369,6 +396,11 @@ function inventory4x(
       sync: true,
       result: "object",
       sentToPlayer: mode !== "injected",
+      ...(!bundled || stepWorld !== "apty-frame" || segmentWindow === "unknown"
+        ? {}
+        : segmentWindow === "after"
+          ? { windowGiven: true }
+          : { isolated: true, aptyFrame: true }),
     });
   }
   return out;
@@ -383,8 +415,15 @@ export function inventory(
   files: readonly InventoryFile[],
   mode?: "extension" | "injected",
   stepWorld4x: StepWorld4x = "unknown",
+  release4x?: string,
 ): ScriptEntry[] {
   return version === "5.x"
     ? inventory5x(files, mode)
-    : inventory4x(files, mode, stepWorld4x);
+    : inventory4x(
+        files,
+        mode,
+        stepWorld4x,
+        changedIn4x(release4x, SVAL_FROM),
+        changedIn4x(release4x, WINDOW_VARIABLES_FROM),
+      );
 }

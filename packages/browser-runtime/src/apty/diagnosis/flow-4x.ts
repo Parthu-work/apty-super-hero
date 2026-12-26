@@ -11,8 +11,12 @@
 import {
   type AptyVersion,
   type CheckGroup,
+  changedIn4x,
   constantScriptResult,
   groupsForVersion,
+  IGNORE_DOM_FROM,
+  NEW_TAB_FIX_FROM,
+  SVAL_FROM,
   type SymptomId,
 } from "@apty/agent-core";
 import { card4x } from "./cards-4x.js";
@@ -44,11 +48,14 @@ import { activeSegments4x, schedule4x } from "./item-gates-4x.js";
 import { locale4x, ssoGated } from "./load-4x.js";
 import { fileOf, isRec, jsonOf, type Rec, records, text } from "./pack-kit.js";
 import {
+  asksClient,
   autoTriggerHistory,
+  clientVersionOf4x,
   type ElementOnPage,
   type PageFacts4x,
   permalinkOf,
   resumedRun,
+  unknownRelease4x,
 } from "./page-facts-4x.js";
 import {
   flowsFromServer4x,
@@ -93,6 +100,8 @@ interface Ctx {
   flags: unknown;
   publishing: boolean;
   sso: boolean;
+  /** The Client version running here; undefined when not read. */
+  release: string | undefined;
 }
 
 /** rules.json's rules, when it was read: an empty list is read too. */
@@ -1540,9 +1549,28 @@ function scriptInTopPageOnly(
       : undefined;
     return isRec(pool) && Object.keys(pool).length > 0;
   }
-  return records((step.decisionPoint as Rec | undefined)?.conditions).some(
+  return hasScriptCondition(step);
+}
+
+const hasScriptCondition = (step: Rec) =>
+  records((step.decisionPoint as Rec | undefined)?.conditions).some(
     (condition) => Number(condition.type) === CUSTOM_SCRIPT_CONDITION,
   );
+
+/** CS-3092: what a step's wait does in a tab the run has left for a new one. */
+function newTabNote(release: string | undefined) {
+  const change = changedIn4x(release, NEW_TAB_FIX_FROM);
+  const ends =
+    "when a step opens the next page in a new tab, the first tab's step wait still ends the run, so the new tab can lose it";
+  const waits =
+    "a step's wait that ends while its tab is hidden is settled only when that tab shows again, so a run that moved to a new tab goes on there";
+  const reason =
+    change === "before"
+      ? `On Client ${release}, ${ends}. From ${NEW_TAB_FIX_FROM}, ${waits}.`
+      : change === "after"
+        ? `On Client ${release}, ${waits}.`
+        : `New tabs depend on the Client version${unknownRelease4x(release)}: before ${NEW_TAB_FIX_FROM}, ${ends}; from ${NEW_TAB_FIX_FROM}, ${waits}.`;
+  return { change, reason };
 }
 
 /** Step rows (F4-29…F4-85, the frames rows). */
@@ -1738,6 +1766,7 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
         chainOf4x(ctx.input.page, sid, path),
         label(i),
         sid,
+        { release: ctx.release, mode: ctx.input.page.mode },
       );
       if (ignored) out.push(ignored);
     }
@@ -1828,11 +1857,24 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
         )
           ? " Its custom-script condition runs in the top page only, and this step is inside a frame: a script that reads the frame's page reads the top page instead."
           : "";
+        // rc-4.29.6-4.29.20 rules-context-builder.service.ts tests the function
+        // itself, not its result (:203-204 at .6, :177-178 at .20).
+        const legacyScript =
+          ruleId == null &&
+          ctx.input.page.mode === "injected" &&
+          ctx.input.page.playerRoot !== "rendered" &&
+          hasScriptCondition(step)
+            ? changedIn4x(ctx.release, SVAL_FROM)
+            : "before";
+        const alwaysTrue =
+          legacyScript === "before"
+            ? ""
+            : ` ${legacyScript === "after" ? `Client ${ctx.release}, injected,` : `From Client ${SVAL_FROM}, the injected player`} takes a custom-script condition here as true without running it.`;
         out.push({
           ...st("F4-74", sid),
           label: `${label(i)}: decision rule decided by the player`,
           status: "unknown",
-          reason: `${ruleId != null ? `The player's rule engine decides rule ${String(ruleId)}.${inputs ?? ""}` : "The player's legacy decision conditions decide the branch."}${topOnly} If no branch matches within ${wait} s, the flow goes to the next step.`,
+          reason: `${ruleId != null ? `The player's rule engine decides rule ${String(ruleId)}.${inputs ?? ""}` : "The player's legacy decision conditions decide the branch."}${topOnly}${alwaysTrue} If no branch matches within ${wait} s, the flow goes to the next step.`,
         });
       }
       const timeout =
@@ -1853,6 +1895,11 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
     ctx.id,
     inShadow,
     shadowSupport4x(evidence),
+    {
+      change: changedIn4x(ctx.release, IGNORE_DOM_FROM),
+      release: ctx.release,
+      from: IGNORE_DOM_FROM,
+    },
   );
   if (support) out.push(support);
 
@@ -1866,6 +1913,7 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
     status: "info",
   });
   const run = resumedRun(ctx.input.page.sessionFractions);
+  const newTab = newTabNote(ctx.release);
   out.push({
     ...st("F4-82", ctx.id),
     label:
@@ -1876,16 +1924,16 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
           : "Saved run: not read",
     status: run ? "info" : "unknown",
     source: "page",
+    ...asksClient(newTab.change, ctx.release, ctx.input.page.mode),
     // D-35: the flag AND the flow's field, in Extension mode only
     // (play-flow.effects.ts:667-691, index.tsx:342-344@bbb4cbc).
-    ...(flagOn(ctx.flags, "endWorkflowOnBrowserClose") &&
-    ctx.flow.endWorkflowOnBrowserClose === true &&
-    ctx.input.page.mode !== "injected"
-      ? {
-          reason:
-            "With end-workflow-on-browser-close (the flag and the flow's setting, Extension mode only), a run resumes only while the Client's record of it is not marked removed; closing the browser's last tab marks it removed, so a new browser session starts over.",
-        }
-      : {}),
+    reason: `${newTab.reason}${
+      flagOn(ctx.flags, "endWorkflowOnBrowserClose") &&
+      ctx.flow.endWorkflowOnBrowserClose === true &&
+      ctx.input.page.mode !== "injected"
+        ? " With end-workflow-on-browser-close (the flag and the flow's setting, Extension mode only), a run resumes only while the Client's record of it is not marked removed; closing the browser's last tab marks it removed, so a new browser session starts over."
+        : ""
+    }`,
   });
   out.push({
     ...st("F4-46", ctx.id),
@@ -1929,6 +1977,7 @@ export function runFlow4x(input: Flow4xInput): GroupOutput {
       flags,
       publishing: publishing !== "off",
       sso,
+      release: clientVersionOf4x(input.evidence, input.page),
     };
     const listing = input.symptoms.includes("S-LIST");
     const launching = input.symptoms.includes("S-LAUNCH");

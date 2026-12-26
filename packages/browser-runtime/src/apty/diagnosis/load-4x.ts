@@ -11,6 +11,8 @@ import {
   type CheckGroup,
   changedIn4x,
   groupsForVersion,
+  IGNORE_DOM_FROM,
+  mayHaveWidgetSso,
   PROD_LOGS_FROM,
   type SymptomId,
   wildcardMatches,
@@ -34,6 +36,7 @@ import {
   text,
 } from "./pack-kit.js";
 import {
+  asksClient,
   clientVersionOf4x,
   type PageFacts4x,
   pickLocale4x,
@@ -265,6 +268,24 @@ export function ssoGated(evidence: GroupInputBase["evidence"]): boolean {
 
 function ssoFinding(input: Load4xInput): Finding | undefined {
   if (!ssoGated(input.evidence)) return undefined;
+  const release = clientVersionOf4x(input.evidence, input.page);
+  if (!mayHaveWidgetSso(release)) {
+    return {
+      ruleId: "LD4-P4-11",
+      condition: "P4-11",
+      group: "Load",
+      label: `Widget SSO is set up, but Client ${release} has no widget SSO`,
+      status: "unknown",
+      candidate: true,
+      reason: `The tenant's settings turn widget SSO on, but this page runs Client ${release}, which has no such login: the player asks for its files without a token. If the content host asks for one, the player gets no content.`,
+      fix: "If the content host asks for a login, serve the content without one, or ask Apty which Client version supports widget SSO.",
+      evidence: [
+        "feature-flag.json: widgetSSO on",
+        "tenant-config.json: widgetSSOConfig.enabled = true",
+      ],
+      subject: "sso",
+    };
+  }
   return {
     ruleId: "LD4-P4-11",
     condition: "P4-11",
@@ -440,14 +461,26 @@ function zIndexFinding(input: Load4xInput): Finding | undefined {
     subject: "zindex",
     evidence: [`app-data.json: config.customConfig.zindex = ${zindex}`],
   };
+  const release = clientVersionOf4x(input.evidence, input.page);
+  const applied = changedIn4x(release, IGNORE_DOM_FROM);
+  const missed = `before Client ${IGNORE_DOM_FROM} the player in the top page starts listening for this setting after it was sent, so it likely keeps using the page's own highest z-index`;
+  const applies =
+    applied === "after"
+      ? ""
+      : applied === "before"
+        ? ` But ${missed} (this page runs ${release}).`
+        : ` This depends on the Client version${unknownRelease4x(release)}: ${missed}.`;
   const fix =
     "In 4.x Admin, Manage Application → General Settings → Customize → Advanced Options → Max Z-Index, set a value just above the application's highest overlay (and below 2147483640), publish and reload.";
   if (zindex < 0) {
     return {
       ...base,
+      ...asksClient(applied, release, input.page.mode),
       label: "Max Z-Index is negative",
-      status: "fail",
-      reason: `Max Z-Index is ${zindex}, so the 4.x player places its widget, balloons and messages below the page: they can be hidden behind it.`,
+      ...(applied === "after"
+        ? { status: "fail" as const }
+        : { status: "unknown" as const, candidate: true }),
+      reason: `Max Z-Index is ${zindex}, so the 4.x player places its widget, balloons and messages below the page: they can be hidden behind it.${applies}`,
       fix,
     };
   }
@@ -457,16 +490,21 @@ function zIndexFinding(input: Load4xInput): Finding | undefined {
       label: "Max Z-Index is too close to the browser's limit",
       status: "unknown",
       candidate: true,
-      reason: `Max Z-Index is ${zindex}; the 4.x player stacks its layers up to ${TOP_LAYER} above it, and the browser caps z-index at ${MAX_Z}, so its balloons, messages and widget share one level and can cover each other.`,
+      reason: `Max Z-Index is ${zindex}; the 4.x player stacks its layers up to ${TOP_LAYER} above it, and the browser caps z-index at ${MAX_Z}, so its balloons, messages and widget share one level and can cover each other.${applies}`,
       fix,
     };
   }
   return {
     ...base,
     label: `Max Z-Index set to ${zindex}`,
-    status: "pass",
-    reason:
-      "The 4.x player stacks its layers on this value instead of the page's highest z-index.",
+    ...(applied === "before"
+      ? {
+          status: "unknown" as const,
+          candidate: true,
+          fix: `Move to Client ${IGNORE_DOM_FROM} or later if the application covers Apty.`,
+        }
+      : { status: "pass" as const }),
+    reason: `The 4.x player stacks its layers on this value instead of the page's highest z-index.${applies}`,
   };
 }
 
