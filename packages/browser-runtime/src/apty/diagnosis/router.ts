@@ -176,7 +176,7 @@ function nameBeforeKind(
 const DOES =
   "starts?|started|stops?|stopped|skips?|skipped|goes|went|opens?|opened|jumps?|jumped|never|keeps?|shows?|showed|runs?|ran|plays?|played|fails?|failed|breaks?|broke|gets?|got|repeats?|appears?|appeared|comes?|came|loads?|loaded|ends?|ended|closes?|closed|disappears?|disappeared|hangs?|freezes?|moves?|floats?|sits?|works?|worked|stays?|stayed|remains?|takes?|took|cannot|can't|can|could|couldn't|will|only|always|still|no longer|step|split|after|before|when|on|in|for|but|and|has|had|is|was";
 const AFTER_KIND = new RegExp(
-  `\\b(?:${KIND_NOUN})\\s+(?!(?:${DOES})\\b)(?!is\\b|isn't\\b|are\\b|was\\b|does\\b|doesn't\\b|not\\b|in\\b|on\\b|for\\b|that\\b|which\\b)(.{2,60}?)\\s+(?:is|isn't|was|does|doesn't|did|didn't|won't|has|are)\\b`,
+  `\\b(?:${KIND_NOUN})\\s+(?!(?:${DOES})\\b)(?!is\\b|isn't\\b|are\\b|was\\b|does\\b|doesn't\\b|not\\b|in\\b|on\\b|for\\b|that\\b|which\\b)(\\S.{1,59}?)\\s+(?:is|isn't|was|does|doesn't|did|didn't|won't|has|are)\\b`,
   "i",
 );
 /**
