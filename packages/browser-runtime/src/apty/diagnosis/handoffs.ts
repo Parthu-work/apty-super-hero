@@ -64,10 +64,10 @@ export const HANDOFFS: readonly Handoff[] = [
     id: "DESKTOP_WIDGET",
     title: "Apty Desktop Widget",
     matchers: [
-      /\bdesktop (?:widget|client|app(?:lication)?s?|player|sdk)\b/,
+      /\bdesktop (?:widget|client|(?:apps?|applications?)|player|sdk)\b/,
       /\b(?:system )?tray\b/,
       /\bwidget\b[^.?!]{0,30}\bdesktop (?:app|application|program)\b/,
-      /\bnative (?:windows|desktop|mac) app(?:lication)?\b/,
+      /\bnative (?:windows|desktop|mac) (?:app|application)\b/,
     ],
     version: "5.x",
     platform: true,
@@ -89,7 +89,7 @@ export const HANDOFFS: readonly Handoff[] = [
       /\bandroid\b/,
       /\biphones?\b/,
       /\bipads?\b/,
-      /\bmobile (?:app(?:lication)?s?|sdks?|device|phone|widget|users?|version|player)\b/,
+      /\bmobile (?:(?:apps?|applications?)|sdks?|device|phone|widget|users?|version|player)\b/,
       /\bon mobile\b/,
       /\b(?:app|play|google play) store\b/,
       /\b(?:apty|native|react native|flutter) sdks?\b/,
@@ -261,7 +261,7 @@ export const HANDOFFS: readonly Handoff[] = [
     title: "Self-hosted servers",
     matchers: [
       withProblem(
-        "on[- ]?prem(?:ises?)?(?: (?:server|install(?:ation)?|deployment|environment|cluster))?|self[- ]hosted (?:server|install(?:ation)?|deployment|cluster|instance)|kubernetes|helm|pods?|docker|keycloak|minio|postgres(?:ql)?",
+        "on[- ]?(?:prem|premises?)(?: (?:server|install(?:ation)?|deployment|environment|cluster))?|self[- ]hosted (?:server|install(?:ation)?|deployment|cluster|instance)|kubernetes|helm|pods?|docker|keycloak|minio|postgres(?:ql)?",
       ),
     ],
     version: "both",
@@ -301,7 +301,7 @@ export const HANDOFFS: readonly Handoff[] = [
     matchers: [
       /\bstudio\b[^.?!]{0,50}\b(?:logs? (?:me|us|them) out|logged out|kicked out|session|sign(?:ed|s)? (?:me )?out|expired|login|log in|sign in|keeps? (?:closing|logging|asking))\b/,
       /\b(?:logged out|log ?in|login|sign ?in|session)\b[^.?!]{0,40}\bstudio\b/,
-      /\bstudio\b(?: extension)?\s+(?:is\s+|does\s+|will\s+|can\s+)?(?:not |never |won't |doesn't |isn't |can't |cannot |fails to )(?:open(?:ing)?|load(?:ing)?|start(?:ing)?|launch(?:ing)?|connect(?:ing)?|appear(?:ing)?|sav(?:e|ing)|show(?:ing)? (?:up|my|the application|applications))\b/,
+      /\bstudio\b(?: extension)?\s+(?:is\s+|does\s+|will\s+|can\s+)?(?:not |never |won't |doesn't |isn't |can't |cannot |fails to )(?:open(?:ing)?|load(?:ing)?|start(?:ing)?|launch(?:ing)?|connect(?:ing)?|appear(?:ing)?|save|saving|show(?:ing)? (?:up|my|the application|applications))\b/,
       /\b(?:can't|cannot|couldn't|unable to|won't|fails? to|failed to|not able to)\s+(?:open|load|start|launch|save (?:anything |it |the \w+ |my \w+ )?(?:in|from))\b[^.?!]{0,20}\bstudio\b/,
     ],
     version: "both",
@@ -319,8 +319,8 @@ export const HANDOFFS: readonly Handoff[] = [
     id: "PERF",
     title: "Speed",
     matchers: [
-      /\bapty\b[^.?!]{0,40}\b(?:slow(?:s|er|ing|ness)?|lag(?:s|gy|ging)?|sluggish|performance|cpu|memory|freez(?:es|ing))\b/,
-      /\b(?:slow(?:s|er|ing|ness)?|lag(?:s|gy|ging)?|sluggish|performance|cpu|memory|freez(?:es|ing))\b[^.?!]{0,50}\b(?:apty|widget|apty client)\b/,
+      /\bapty\b[^.?!]{0,40}\b(?:slow(?:s|er|ing|ness)?|lag(?:s|gy|ging)?|sluggish|performance|cpu|memory|freezes|freezing)\b/,
+      /\b(?:slow(?:s|er|ing|ness)?|lag(?:s|gy|ging)?|sluggish|performance|cpu|memory|freezes|freezing)\b[^.?!]{0,50}\b(?:apty|widget|apty client)\b/,
       /\b(?:widget|page|site|application|app)\b[^.?!]{0,30}\b(?:is|gets?|became|becomes|feels|runs?) (?:very |really |so |too |much )?(?:slow(?:er)?|laggy|sluggish)\b/,
     ],
     version: "both",
