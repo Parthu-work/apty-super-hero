@@ -2294,9 +2294,14 @@ export function createGuideResponder(
         return key ? undefined : howToAnswer(input, sources, runContext);
       }
     }
-    const problem = reportsProblem(input);
+    const problem = reportsProblem(input.replace(AGAIN, ""));
+    const words = problemOnly(input.toLowerCase());
     const nameable =
-      asked || problem || namesAptySubject(input) || mayHoldName(input);
+      asked ||
+      problem ||
+      words !== undefined ||
+      namesAptySubject(input) ||
+      (asksToCheck(input) && mayHoldName(input));
     const held =
       !nameable || (await askFirstOn(sources))
         ? undefined
@@ -2305,22 +2310,20 @@ export function createGuideResponder(
       ? closeItemsIn(input, held.evidence, held.version, undefined, true)
       : [];
     const named = near.some((item) => item.score >= NAMED);
-    const words = problemOnly(input.toLowerCase());
     // With a key, the model answers a request to the browser agent, and a
     // chat that reports no problem and is about nothing of Apty's.
     if (key && !asked) {
-      const wrong = reportsProblem(input.replace(AGAIN, ""));
       const about =
         named ||
         words !== undefined ||
         namesAptySubject(input) ||
         APTY_THING.test(input) ||
-        (wrong && !OWN_ACTION.test(input));
+        (problem && !OWN_ACTION.test(input));
       // Without the name: "Close Books?" is no request to close anything.
       const asks = input
         .toLowerCase()
         .replace(named ? (near[0]?.said ?? "") : "", "");
-      if (!about || (COMMAND.test(asks) && !(named && wrong))) {
+      if (!about || (COMMAND.test(asks) && !(named && problem))) {
         return undefined;
       }
     }

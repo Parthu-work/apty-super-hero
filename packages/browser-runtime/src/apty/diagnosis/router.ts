@@ -548,7 +548,7 @@ const NO_APOSTROPHE =
   /\b(is|are|was|were|does|do|did|has|have|had|could|would|should|ca|wo)nt\b/gi;
 /** Words the patterns read; a slip in one is put right when typed in lower case. */
 const READ_WORDS =
-  "where which wrong widget widgets automatically analytics desktop mobile android validator validators migration migrating migrated response contain contains meaning knowledge content segment segments segmentation script scripts console client clients extension publishing published publish visible showing appears appear missing disappeared environment production balloon balloons export exporting upload uploading invitation language reminder permalink working loading opening automatic application browser cannot nothing resources outdated version rollout install repeats stops skips everyone everybody explain configuration disabled".split(
+  "where which wrong widget widgets automatically analytics desktop mobile android validator validators migration migrating migrated response contain contains meaning knowledge content segment segments segmentation script scripts console client clients extension publishing published publish visible showing appears appear missing disappeared environment production balloon balloons export exporting upload uploading invitation language reminder permalink working loading opening automatic application browser cannot nothing resources outdated version rollout install repeats stops skips everyone everybody explain configuration disabled broken problem stopped failing".split(
     " ",
   );
 const READ_WORD_SET = new Set(READ_WORDS);

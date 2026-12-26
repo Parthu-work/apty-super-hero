@@ -15,23 +15,27 @@ import { createGuideResponder } from "./responder";
 /** The classifier's request body for a message, with one published workflow. */
 async function requestsFor(message: string, name = "Close Books") {
   const bodies: string[] = [];
+  let reads = 0;
   const respond = createGuideResponder(
     async () => undefined,
     { hasKey: async () => true, sendsNamesOf: async () => true },
     {
       pageUrlOf: async () => undefined,
       askFirstOf: async () => false,
-      filesOf: (async () => ({
-        connection: { ok: true },
-        observedNames: ["workflow.json"],
-        files: {
-          "workflow.json": {
-            name: "workflow.json",
-            status: "ok",
-            json: [{ sourceId: "src-1", name }],
+      filesOf: (async () => {
+        reads += 1;
+        return {
+          connection: { ok: true },
+          observedNames: ["workflow.json"],
+          files: {
+            "workflow.json": {
+              name: "workflow.json",
+              status: "ok",
+              json: [{ sourceId: "src-1", name }],
+            },
           },
-        },
-      })) as never,
+        };
+      }) as never,
       askAiSlotsOf: async () => [
         {
           id: "B",
@@ -45,7 +49,7 @@ async function requestsFor(message: string, name = "Close Books") {
     },
   );
   const answer = await respond(message, { runContext: {} });
-  return { bodies, answer };
+  return { bodies, answer, reads };
 }
 
 async function sentFor(message: string, name?: string) {
@@ -57,14 +61,24 @@ async function sentFor(message: string, name?: string) {
 describe("with a key, what stays with the model", () => {
   it.each([
     "capture the network requests again",
+    "check the apty page logs again",
     "get the data from segments.json again and summarize it",
     "open Close Books again",
     "and again, agent",
     "Why can't I click Submit order on this page?",
   ])("%s", async (message) => {
+    expect((await requestsFor(message)).answer).toBeUndefined();
+  });
+
+  it.each([
+    "Use tenant T-1, application 301 and environment 1",
+    "tell me a short story about harbour cranes",
+    "summarize this page for me",
+  ])("and reads no published file, nor asks the classifier: %s", async (message) => {
     expect(await requestsFor(message)).toEqual({
       bodies: [],
       answer: undefined,
+      reads: 0,
     });
   });
 

@@ -309,9 +309,7 @@ describe.each(["4.x", "5.x"] as const)("KB phrasings on %s", (version) => {
     }
     totals[`${version}, ${group}`] = count;
     expect(misrouted).toEqual([]);
-    if (group !== "one typo") {
-      expect(count.direct / count.asked).toBeGreaterThanOrEqual(0.85);
-    }
+    expect(count.direct / count.asked).toBeGreaterThanOrEqual(0.85);
   }, 60_000);
 
   it.each(
