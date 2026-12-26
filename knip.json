@@ -62,6 +62,7 @@
       "project": [
         "src/**/*.{ts,tsx}!",
         "!src/**/__tests__/**!",
+        "!src/**/fixtures/**!",
         "!src/**/*-test-utils.ts!"
       ]
     }
