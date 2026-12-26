@@ -17,6 +17,7 @@ full commit-level history.
   - With 4.x publishing off, a tooltip, launcher or validation missing from the published files is a lead, not a failure.
   - The support bundle asks for the files each version really publishes.
   - Next steps corrected: a new 4.x application address needs "Rebuild & Push", not a publish; a workflow that already auto-started is tested in a private window; the players' own logs are switched on first (5.x log level, 4.x from 4.29.12).
+- **Fixed: "Read Apty's published files for the page" off now stops every read.** With the switch off, a question that needs the user (such as a workflow that does not start by itself), or a case with given IDs, still read files from the content host, the user's own history file included.
 
 ## 0.2.3 — 2026-12-18
 

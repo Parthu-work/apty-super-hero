@@ -71,6 +71,8 @@ export interface ReplayDeps {
   /** Origins the organization policy allows besides the page's own content URL. */
   policyOrigins?: () => Promise<readonly string[]>;
   denyList?: () => Promise<readonly string[]>;
+  /** Whether the Agent may read Apty's published files at all; asked before every read. */
+  readsOn?: () => Promise<boolean>;
   fetchImpl?: typeof fetch;
   now?: () => number;
   /** For the whole request, body included. */
@@ -180,6 +182,7 @@ export function createReplaySource({
   page,
   policyOrigins = async () => [],
   denyList = async () => [],
+  readsOn = async () => true,
   fetchImpl = (input, init) => fetch(input, init),
   now = Date.now,
   timeoutMs = DEFAULT_TIMEOUT_MS,
@@ -419,6 +422,13 @@ export function createReplaySource({
     extra: AptyFileExtra,
     { fresh = false, reuseWithinMs }: ReplayFetchOptions,
   ): Promise<AptyFileResult> {
+    if (!(await readsOn())) {
+      return fail(
+        file,
+        "reads_off",
+        "Reading Apty's published files is turned off in Settings → Apty Integration.",
+      );
+    }
     const base = context.contentURL.replace(/\/+$/, "");
     if (!allowedBases.has(base)) {
       return fail(

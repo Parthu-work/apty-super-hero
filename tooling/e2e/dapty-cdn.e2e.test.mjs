@@ -445,6 +445,12 @@ describe("checks with an unpatched Apty Client", () => {
       "the card does not mention the CDN",
     );
     assert.equal(model.requests.length, before, "the model was not asked");
+    await sendChat(panel, 'the workflow "Export" does not start automatically');
+    // A question about the user, whose ID app-data.json would locate.
+    await panel
+      .getByRole("region", { name: "may not start by itself" })
+      .getByText("Not checked (1)")
+      .waitFor({ timeout: 30_000 });
     assert.equal(
       served.length,
       requestsBefore,
