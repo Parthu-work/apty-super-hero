@@ -381,8 +381,14 @@ function segmentRows(
         change === "after"
           ? `Client ${release} reads a segment's window variable from the page through window.var.js`
           : `From Client ${WINDOW_VARIABLES_FROM} a segment's window variable is read from the page; before that, from the content script, where the page's own variables are probably undefined. The version here${release ? `, ${release}, was not checked for this` : " is not known"}`;
-      if (now?.state === "present") {
-        return change === "after"
+      // The content script shares only the DOM with the page, so what it sees
+      // there (document.title, a getter the page read leaves) the page has too.
+      const shared =
+        now?.state !== "absent" &&
+        seen[worldReadKey("isolated", { kind: "segment4x", path: v.path })]
+          ?.state === "present";
+      if (now?.state === "present" || (now && shared)) {
+        return change === "after" || shared
           ? {
               ...base,
               label: `Segment "${v.segment}" reads ${what}, which is set where the player reads it`,
