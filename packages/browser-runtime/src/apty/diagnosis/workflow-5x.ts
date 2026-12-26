@@ -131,8 +131,7 @@ export const startUpLoggedAtDebug5x = (label: string): Finding => ({
   label,
   status: "unknown",
   reason:
-    "Any service that fails to start (rules, themes, segments, restriction, locale, permalink) stops the widget with no visible error: it is logged at debug level, which the Console hides by default and the player itself leaves out from 5.2.5, so a clean console proves nothing.",
-  fix: "Set localStorage apty_player_log_level = DEBUG in the page's Console, then reload with the Console's Verbose level on and look for the service that failed.",
+    "Any service that fails to start (rules, themes, segments, restriction, locale, permalink) stops the widget with no visible error: it is logged at debug level, which the Console hides by default and the player itself leaves out from 5.2.5, so a clean console proves nothing. To turn on the player's logs, set localStorage apty_player_log_level = DEBUG in the page's Console, then reload with the Console's Verbose level on and look for the service that failed.",
 });
 
 /**

@@ -17434,6 +17434,109 @@
         "S-VALIDATION",
         "S-ANNOUNCE"
       ]
+    },
+    {
+      "id": "DV5-01",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "With dev mode on, the widget's Settings lists the active segments (those whose rule is true) by name. Where the list and the Agent's evaluation differ, the player's result is what decides.",
+      "decidedBy": "P",
+      "group": "Audience",
+      "status": "verified",
+      "ruleIds": ["DV5-01"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+          "path": "packages/apps/player/src/main-content-script/dev-mode/DevModeSection.tsx",
+          "from": 84,
+          "to": 89,
+          "what": "active segments by name",
+          "sha256": "f5b23a57afbf21041d83edc72e56b17df531cb2ea3b282496505c0cd499484d1",
+          "release": {
+            "path": "packages/apps/player/src/main-content-script/widget/settings/use-dev-mode-details.ts",
+            "from": 49,
+            "to": 54,
+            "sha256": "f5b23a57afbf21041d83edc72e56b17df531cb2ea3b282496505c0cd499484d1",
+            "note": "Same list, now shown as chips in Advanced settings."
+          }
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+          "path": "packages/apps/player/src/main-content-script/dev-mode/DevModeSection.tsx",
+          "from": 148,
+          "to": 164,
+          "what": "a line per name, else No segments connected",
+          "sha256": "493ec533e6f1cda9d59f33ff7f9c5df7bf4202bce1ab490537bb70a67fb2a177",
+          "release": {
+            "path": "packages/apps/player/src/main-content-script/widget/settings/ConnectedNames.tsx",
+            "from": 11,
+            "to": 29,
+            "sha256": "ea86234b9fab9746cb5a5fd22682cf62ae56d1dafba9ad85f7a74092f5f89b06",
+            "note": "A chip per name, else None."
+          }
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+          "path": "packages/apps/player/src/main-content-script/segment/segments.service.ts",
+          "from": 55,
+          "to": 55,
+          "what": "a segment is active when its rule is true",
+          "sha256": "4e7f9a1e5c3a5a93e7ce8c81ff7c083798b3c0d0182a3a3a6a6980de675ca090"
+        }
+      ],
+      "note": "",
+      "symptoms": [
+        "S-LIST",
+        "S-AUTO",
+        "S-LAUNCH",
+        "S-TOOLTIP",
+        "S-LAUNCHER",
+        "S-VALIDATION",
+        "S-ANNOUNCE",
+        "S-KC"
+      ]
+    },
+    {
+      "id": "DV5-02",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "With dev mode on, the widget's Settings lists by name the rules whose result is true. Where the list and the Agent's evaluation differ, the player's result is what decides.",
+      "decidedBy": "P",
+      "group": "Rules",
+      "status": "verified",
+      "ruleIds": ["DV5-02"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+          "path": "packages/apps/player/src/main-content-script/dev-mode/DevModeSection.tsx",
+          "from": 91,
+          "to": 96,
+          "what": "rules whose result is true, by name",
+          "sha256": "17281fdb1d61c1cab6d344c2f3bbd7ecb2cd94b6223cc10cf9749b4c8561e33d",
+          "release": {
+            "path": "packages/apps/player/src/main-content-script/widget/settings/use-dev-mode-details.ts",
+            "from": 56,
+            "to": 60,
+            "sha256": "960e9ff0e3b82c50e09c1ab1dab49d510ad09e8c2d090cb1546db076b8b7d703",
+            "note": "Same list, now shown as chips in Advanced settings."
+          }
+        }
+      ],
+      "note": "",
+      "symptoms": [
+        "S-LIST",
+        "S-AUTO",
+        "S-LAUNCH",
+        "S-TOOLTIP",
+        "S-LAUNCHER",
+        "S-VALIDATION",
+        "S-ANNOUNCE",
+        "S-KC"
+      ]
     }
   ],
   "examined": [

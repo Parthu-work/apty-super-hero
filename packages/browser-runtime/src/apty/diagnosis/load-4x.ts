@@ -1010,23 +1010,24 @@ function consoleFinding(input: Load4xInput): Finding {
   const release = clientVersionOf4x(input.evidence, input.page);
   const injected = input.page.mode === "injected";
   const logs = injected ? "before" : changedIn4x(release, PROD_LOGS_FROM);
+  // A row prints its reason only, so the steps are in it.
+  const steps =
+    logs === "before"
+      ? ""
+      : ` ${logs === "after" ? "To" : `On ${PROD_LOGS_FROM} or later, to`} see them, ${LOG_SWITCH}.`;
   return {
     ruleId: "LD4-D-15",
     condition: "D-15",
     group: "Platform",
     label: "A clean console proves nothing for the 4.x player",
     status: "unknown",
-    reason:
+    reason: `${
       logs === "before"
         ? `The 4.x player logs only in development builds, so ${SILENT_CONSOLE} (${injected ? "Injected mode has no production logs in any version" : `this page runs ${release}`}).`
         : logs === "after"
           ? `This page runs ${release}, whose production logs are off until they are switched on.`
-          : `This depends on the Client version${unknownRelease4x(release)}: before ${PROD_LOGS_FROM}, ${SILENT_CONSOLE}; from ${PROD_LOGS_FROM} the player has production logs that are off until they are switched on.`,
-    ...(logs === "before"
-      ? {}
-      : {
-          fix: `${logs === "after" ? "To" : `On ${PROD_LOGS_FROM} or later, to`} see them, ${LOG_SWITCH}.`,
-        }),
+          : `This depends on the Client version${unknownRelease4x(release)}: before ${PROD_LOGS_FROM}, ${SILENT_CONSOLE}; from ${PROD_LOGS_FROM} the player has production logs that are off until they are switched on.`
+    }${steps}`,
     subject: "console",
   };
 }

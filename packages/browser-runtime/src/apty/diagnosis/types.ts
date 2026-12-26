@@ -186,6 +186,10 @@ export interface RuleEvaluation {
   };
   /** From player 5.2.5: the rules whose pattern is invalid, each false on its own. */
   invalidRules?: string[];
+  /** The rules the player's dev-mode panel decides otherwise than the Agent, or that only it decides. */
+  player?: Record<string, { agent: rules.Tri; says: boolean }>;
+  /** The names the panel lists as connected, when it is open. */
+  connected?: { segments?: string[]; rules?: string[] };
 }
 
 export type RuleId =
@@ -358,7 +362,9 @@ export type RuleId =
   | "FL4-F4-95"
   | "LD4-COEX-01"
   | "LD5-COEX-01"
-  | "LD5-FRM5-01";
+  | "LD5-FRM5-01"
+  | "DV5-01"
+  | "DV5-02";
 
 export type GateId =
   | "data"

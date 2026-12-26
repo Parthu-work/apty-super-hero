@@ -23,7 +23,7 @@ import {
 import { policyClientRecord } from "../client-record.js";
 import {
   type AptyPageProbe,
-  devModeUserOnTab,
+  devModePanelOnTab,
   tabAptyPage,
 } from "../probes/tab-page.js";
 import {
@@ -101,7 +101,7 @@ export async function pageUserOf(
           .catch(() => undefined);
   if (value && isPathSafe(value)) return { value };
   // C-16: the player's own ID (or its fallback to it) shows in dev mode.
-  const dev = await devModeUserOnTab(tabId);
+  const dev = await devModePanelOnTab(tabId);
   return dev?.userId && isPathSafe(dev.userId)
     ? { value: dev.userId, devMode: true }
     : "absent";

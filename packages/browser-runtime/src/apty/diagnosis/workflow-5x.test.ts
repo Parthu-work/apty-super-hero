@@ -152,7 +152,7 @@ describe("5.x workflow rows (WP8, finished in phase1-4x)", () => {
     expect(row(out, "LD5-W5-06")?.reason).toMatch(
       /debug level, which the Console hides by default and the player itself leaves out from 5\.2\.5, so a clean console proves nothing/,
     );
-    expect(startUpLoggedAtDebug5x("x").fix).toContain(
+    expect(startUpLoggedAtDebug5x("x").reason).toContain(
       "apty_player_log_level = DEBUG",
     );
     expect(row(out, "LD5-W5-02")?.reason).toMatch(

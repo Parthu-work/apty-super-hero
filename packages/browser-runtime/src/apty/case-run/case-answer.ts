@@ -35,6 +35,7 @@ import {
   widgetPage4x,
   widgetPage5x,
 } from "../diagnosis/page-players.js";
+import { playerLists5x } from "../diagnosis/player-lists-5x.js";
 import { publish5x } from "../diagnosis/publish-5x.js";
 import {
   regexOutcomeOf,
@@ -454,6 +455,7 @@ export async function runCase5x(
       logs5x as CaseGroup<unknown>,
       otherApplications5x as CaseGroup<unknown>,
       pagePlayers5x as CaseGroup<unknown>,
+      playerLists5x as CaseGroup<unknown>,
     ],
     load: sources.load,
     itemIdOf: (evidence) => {
