@@ -22,8 +22,9 @@ extend-exclude = [
 
 [default]
 # Commit ids quoted in backticks (REVIEW.md's commit tables) are hex, not
-# words: "67ba3d0" read as "ba", "17e7ded" as "ded".
-extend-ignore-re = ["`[0-9a-f]{7,40}`"]
+# words: "67ba3d0" read as "ba", "17e7ded" as "ded". So is 53ba67b, the 4.x
+# release pin the cards print (releases.ts).
+extend-ignore-re = ["`[0-9a-f]{7,40}`", "\\b53ba67b\\b"]
 
 [default.extend-words]
 # The diagnosis router reads a kind word with one slip (router.ts
