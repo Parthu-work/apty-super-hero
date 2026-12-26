@@ -83,6 +83,7 @@ describe("elementWhere4x", () => {
       sameOriginAsTop: false,
       elements: { s: "not_visible" },
       onPath: { s: true },
+      built: { covered: true },
     });
     expect(
       elementWhere4x(page([empty, full], "extension"), "s", ["iframe"]),
@@ -166,7 +167,17 @@ describe("elementWhere4x", () => {
 describe("frameReach4x", () => {
   it("reaches cross-origin frames only with the Extension, and about: documents only with the injected player", () => {
     const cross = frame({ sameOriginAsTop: false, sameOriginAsParent: false });
-    expect(frameReach4x(cross, "extension").reach).toBe("reachable");
+    // downloads.service.ts:182-183, 280-281: the Admin build replaces <all_urls> with the tenant's list.
+    expect(frameReach4x(cross, "extension").reach).toBe("unknown");
+    expect(
+      frameReach4x({ ...cross, built: { covered: true } }, "extension").reach,
+    ).toBe("reachable");
+    expect(
+      frameReach4x(
+        { ...cross, built: { covered: false, fix: "add it" } },
+        "extension",
+      ),
+    ).toMatchObject({ reach: "unreachable", inferred: true, fix: "add it" });
     expect(frameReach4x(cross, "injected").reach).toBe("unreachable");
     expect(frameReach4x({ ...cross, snippet: true }, "injected").reach).toBe(
       "unknown",

@@ -94,7 +94,10 @@ export function decidingText(
   const traces = evaluation.traces[ruleId] ?? [];
   if (evaluation.invalid) {
     const name = evaluation.invalid.name ?? evaluation.invalid.id;
-    return `the pattern in rule "${name}" is invalid, so the player fails every rule in this pass`;
+    return `the pattern in rule "${name}" is invalid, so ${evaluation.invalid.releaseUnknown ? "a player before 5.2.5" : "the player"} fails every rule in this pass${evaluation.invalid.releaseUnknown ? " (5.2.5 and later fail only that rule)" : ""}`;
+  }
+  if (evaluation.invalidRules?.includes(ruleId)) {
+    return "its regular expression is invalid, so the player counts this rule as not met";
   }
   const deciding = traces.filter((t) =>
     result === "unknown" ? t.result === "unknown" : t.result === result,

@@ -119,7 +119,7 @@ function lookupsOf(
   return entries.flatMap((script) => {
     const parsed = parseScript(script.source, WRAPPERS[script.wrapper]);
     if (!parsed.ok) return [];
-    const { lookups } = staticFacts(parsed.body);
+    const { lookups } = staticFacts(parsed.body, script.version);
     return lookups.length > 0 ? [{ script, lookups }] : [];
   });
 }
@@ -914,7 +914,7 @@ function flowControlFindings(entries: ScriptEntry[]): Finding[] {
       const parsed = parseScript(script.source, WRAPPERS[script.wrapper]);
       if (!parsed.ok) return [];
       const calls = new Set(
-        staticFacts(parsed.body).apiCalls.map((c) => c.name),
+        staticFacts(parsed.body, script.version).apiCalls.map((c) => c.name),
       );
       const base = {
         ruleId: "FL4-D-09" as Finding["ruleId"],

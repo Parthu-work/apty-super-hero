@@ -1,3 +1,4 @@
+import { ASK_DAPTY_ERROR_REPLY } from "@apty/agent-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const settings = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
@@ -131,6 +132,79 @@ describe("diagnoseDaptyConversation", () => {
       status: "fail",
       reason: "aiAssistantOff",
     });
+  });
+
+  it("finds the chat turned off with no chat seen, and with none readable", () => {
+    const off = files((c) => {
+      (
+        c["app-data.json"] as {
+          config: { widgetConfig: Record<string, unknown> };
+        }
+      ).config.widgetConfig.features = { aiAssistant: false };
+    });
+    const unreadable: DaptyEvidence = {
+      ...daptyEvidenceFromCalls([], "client"),
+      connection: { ok: false, failure: "no_receiver", message: "no Client" },
+    };
+    for (const chat of [daptyEvidenceFromCalls([], "page"), unreadable]) {
+      const { verdict } = diagnoseDaptyConversation(chat, off);
+      expect(verdict.status).toBe("cause_found");
+      expect(verdict.causes.map((c) => c.ruleId)).toEqual(["DAP-01"]);
+      expect(verdict.causes[0]?.fix).toContain("saving republishes");
+    }
+  });
+
+  it("finds the chat turned off by a self-hosted player, whatever the settings say", () => {
+    const { verdict, gates } = diagnoseDaptyConversation(
+      daptyEvidenceFromCalls([], "page"),
+      files(),
+      undefined,
+      { selfHosted: true },
+    );
+    expect(verdict.causes[0]).toMatchObject({
+      ruleId: "DAP-01",
+      params: { variant: "selfHosted" },
+    });
+    expect(gates.find((g) => g.id === "chat-available")?.reason).toBe(
+      "aiAssistantSelfHosted",
+    );
+  });
+
+  it("does not take ai-service's fixed error reply for an answer", () => {
+    const result = diagnoseDaptyConversation(
+      chatWith({ responseBody: reply(ASK_DAPTY_ERROR_REPLY) }),
+      files(),
+    );
+    expect(result.gates.find((g) => g.id === "chat-answer")).toMatchObject({
+      status: "fail",
+      reason: "daptyGenericError",
+    });
+    expect(result.verdict.causes[0]).toMatchObject({
+      ruleId: "DAP-03",
+      params: { variant: "genericError" },
+    });
+  });
+
+  it("allows an http page when an environment URL has the same http origin, and not an https one", () => {
+    const originOf = (url: string) =>
+      diagnoseDaptyConversation(
+        chatWith({ status: undefined, failed: true }),
+        files((c) => {
+          const apps = c["app-urls.json"] as Array<{
+            environments: Array<{ urls: string[] }>;
+          }>;
+          for (const env of apps[0]?.environments ?? []) env.urls = [url];
+        }),
+        "http://crm.example.com:8080/leads",
+      );
+    expect(
+      originOf("http://crm.example.com:8080/*").gates.find(
+        (g) => g.id === "chat-origin",
+      )?.reason,
+    ).toBe("chatOriginAllowed");
+    const rejected = originOf("https://crm.example.com:8080/*");
+    expect(rejected.verdict.causes[0]?.ruleId).toBe("DAP-04");
+    expect(rejected.verdict.causes[0]?.fix).toContain("http:// or https://");
   });
 
   it("leaves the switch open when app-data.json was not read", () => {

@@ -121,11 +121,11 @@ export function ruleInputs4x(rule: Rec, page: PageFacts4x): RuleInputs4x {
       path,
     );
     if (where.kind === "frame") {
-      if (where.reach.reach === "unreachable") {
+      if (where.reach.reach === "unreachable" && !where.reach.inferred) {
         decided.push(
           `element ${label} is in ${placeText(where.place)}, where the player does not run`,
         );
-      } else if (where.reach.reach === "unknown") {
+      } else if (where.reach.reach !== "reachable") {
         open.push(
           `element ${label} (in ${placeText(where.place)}, where the player may not run)`,
         );

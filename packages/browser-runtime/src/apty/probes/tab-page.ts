@@ -21,7 +21,7 @@
  * Firefox Clients (`moz-extension://`, MV2) are out of scope (A-21): Hero is
  * a Chrome extension and probes only `chrome-extension://` IDs.
  */
-import type { AptyVersion } from "@apty/agent-core";
+import { type AptyVersion, clientRelease4x } from "@apty/agent-core";
 import { clientCandidates } from "./apty-clients.js";
 import {
   type ClientFrom,
@@ -70,7 +70,7 @@ export interface AptyPageConfig {
   appUrls?: unknown;
   /** 4.x: config.json's app-urls were longer than the probe keeps, so a match on them may differ from the player's (A-18). */
   appUrlsCut?: boolean;
-  /** The 5.x player's release, when the page shows it. */
+  /** The player's release, when the page shows it (5.x URLs, or 4.x `data-client-version`). */
   playerRelease?: PlayerRelease;
   /** Every player found when there is more than one (A12): the SE says which, or the IDs' shape decides. */
   players?: AptyPageConfig[];
@@ -224,6 +224,7 @@ function fourInjected(
     const usable = main.four.appUrlsValid !== false;
     const appUrls = parseAppUrls(main.four.appUrls);
     if (!contentURL || !tenantId || !usable) return "no-config";
+    const release = clientRelease4x(main.four.clientVersion);
     const differs =
       cache?.live === true &&
       ((cache.tenantKey !== undefined && cache.tenantKey !== tenantId) ||
@@ -238,6 +239,9 @@ function fourInjected(
       regExpUrlFlag: false,
       // Boolean(attribute), so "false" turns it on (D-24, injected.helpers.ts:352-354).
       isSelfHosted: Boolean(main.four.selfHosted),
+      ...(release
+        ? { playerRelease: { release, source: "client-attribute" as const } }
+        : {}),
       ...(appUrls ? { appUrls } : {}),
       ...(differs ? { configCacheDiffers: true } : {}),
     };

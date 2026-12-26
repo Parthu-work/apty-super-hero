@@ -12,6 +12,11 @@
  *   the extension ID of the probed `window-script.js` (5.x) or
  *   `window.var.js` (4.x). `player-config.json`'s `iframeLocalStorageURL`
  *   is deployment config, not the installed version, and is never read.
+ *   A 4.x Client's manifest version is its client version too: the Admin
+ *   build sets it (apty-assist `server/src/downloads/services/downloads.service.ts:171,184`,
+ *   `helpers/downloads-helpers.ts:160-166@bbb4cbc`), with a fourth part for
+ *   a rebuild.
+ * - 4.x Injected mode: `data-client-version` on `#letznav-script`.
  * - Otherwise: the SE gives the version shown on chrome://extensions.
  * The dev-mode panel shows no version (DevModeSection.tsx@3f3adba).
  */
@@ -19,6 +24,7 @@
 export type PlayerReleaseSource =
   | "injected-config"
   | "widget-script"
+  | "client-attribute"
   | "management"
   | "given";
 

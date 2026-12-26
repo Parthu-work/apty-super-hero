@@ -74,14 +74,26 @@ const KNOWN: KnownMessage[] = [
     fix: "Read that file's status code next; if one entry is malformed, fix it in Admin and publish.",
   },
   {
-    ruleId: "LOG-03",
+    // `widget-snippet.service.ts:74-81@3f3adba`: app-urls.json was read, and
+    // no environment pattern in it matches the page.
+    ruleId: "LOG-03a",
     reason: "noMatchingVersion",
     cardPageId: CARD_CDN,
-    pattern:
-      /No matching version found for the current URL|Failed to load widget snippet/i,
+    pattern: /No matching version found for the current URL/i,
     summary:
       "The injected loader found no environment for this URL: this is URL matching, not whitelisting.",
     fix: 'Check the environments\' URL patterns (ask "the widget is not appearing" here), and that the matching environment has a client version for Injected mode.',
+  },
+  {
+    // `widget-snippet.service.ts:27-30,82-84@3f3adba`: the fetch of
+    // app-urls.json, or its JSON.parse, threw before any pattern was tried.
+    ruleId: "LOG-03b",
+    reason: "snippetLoadFailed",
+    cardPageId: CARD_APP_URLS,
+    pattern: /Failed to load widget snippet/i,
+    summary:
+      "The injected loader could not read app-urls.json, so it never compared this URL with the environments: the request failed (network, proxy or the page's CSP), or the answer was not JSON.",
+    fix: "Look at the app-urls.json request in the Network tab, and at the read of app-urls.json and the Content Security Policy rows here; allow the content host in the page's connect-src and in the proxy, then reload.",
   },
 ];
 

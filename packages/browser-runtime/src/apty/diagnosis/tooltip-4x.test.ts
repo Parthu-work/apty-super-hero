@@ -207,7 +207,13 @@ describe("4.x tooltip rows (TP4)", () => {
     );
     expect(
       row(
-        run(framed, inFrame({ sameOriginAsTop: false }, "extension")),
+        run(
+          framed,
+          inFrame(
+            { sameOriginAsTop: false, built: { covered: true } },
+            "extension",
+          ),
+        ),
         "TP4-T4-03",
       )?.status,
     ).toBe("pass");

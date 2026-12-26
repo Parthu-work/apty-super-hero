@@ -30,6 +30,7 @@ import {
   text,
   texts,
 } from "./pack-kit.js";
+import type { PageFacts4x } from "./page-facts-4x.js";
 import type { ClientEvidence, RuleId } from "./types.js";
 
 const MATCH_PATTERN = /^(\*|https?):\/\/(\*|\*\.[^/*]+|[^/*]+)(\/.*)$/;
@@ -321,6 +322,47 @@ function ownPatterns(four: boolean, evidence: ClientEvidence): string[] {
     .flatMap((url) => asManifestUrl5x(url) ?? []);
 }
 
+const adminFix4x = (host: string) =>
+  `In 4.x Admin, General Settings → Cross Origin IFrame URLs → Manage, add ${host}, then choose “Rebuild & Push” and redeploy the Apty Client: the installed Client only runs in the URLs it was built with.`;
+
+const originPattern = (frameUrl: string | undefined): string => {
+  try {
+    const url = new URL(frameUrl ?? "");
+    return `${url.protocol}//${url.host}/*`;
+  } catch {
+    return "the frame's address";
+  }
+};
+
+/**
+ * ADM4-01 on each cross-origin frame the page read found: a tenant's 4.x
+ * Client matches only its applications' URLs and cross-origin iframe URLs
+ * (`downloads.service.ts:98-119,182-183,280-281@bbb4cbc`), not the
+ * `<all_urls>` of the development manifest. Left unset when the files do
+ * not hold the list.
+ */
+export function withFrameCoverage4x(
+  page: PageFacts4x,
+  evidence: ClientEvidence,
+): PageFacts4x {
+  if (!page.frames?.some((f) => !f.sameOriginAsTop)) return page;
+  const built = extensionPatterns4x(evidence);
+  if (built.kind !== "patterns") return page;
+  return {
+    ...page,
+    frames: page.frames.map((frame) => {
+      if (frame.sameOriginAsTop || !frame.url) return frame;
+      const { url } = frame;
+      return {
+        ...frame,
+        built: built.patterns.some((p) => matchPatternCovers(p, url))
+          ? { covered: true as const }
+          : { covered: false as const, fix: adminFix4x(originPattern(url)) },
+      };
+    }),
+  };
+}
+
 /** The frames no pattern covers. */
 const uncoveredFrames = (
   frames: readonly string[],
@@ -431,16 +473,9 @@ export function frameCoverageFinding(args: {
   const caveat = four
     ? "The Agent compares the published lists. The Client is also built from each application's root and pre-production URLs, its disabled environments and other applications' cross-origin iframe URLs, none of which is in the files, and leaves out Injected-mode applications; the installed Client may also be older."
     : "The Agent compares the published environment URLs. The Client also takes mobile applications' URLs, which app-urls.json does not list, and leaves out Injected-mode applications, which the files show only for this one; the installed Client may also be older.";
-  const host = (() => {
-    try {
-      const url = new URL(uncovered[0] ?? "");
-      return `${url.protocol}//${url.host}/*`;
-    } catch {
-      return "the frame's address";
-    }
-  })();
+  const host = originPattern(uncovered[0]);
   const fix = four
-    ? `In 4.x Admin, General Settings → Cross Origin IFrame URLs → Manage, add ${host}, then Downloads → Rebuild and redeploy the Apty Client: the installed Client only runs in the URLs it was built with.`
+    ? adminFix4x(host)
     : `In Admin, Application settings → Configuration → Environments, add ${host} to the environment's URLs (5.x has no separate cross-origin list: the Client is built from the environment URLs' hosts), then rebuild and redeploy the Apty Client.`;
   const evidence = [
     ...listed(uncovered).map(

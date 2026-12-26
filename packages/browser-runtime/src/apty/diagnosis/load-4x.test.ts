@@ -62,6 +62,26 @@ describe("4.x Load and Widget groups (WP9)", () => {
     }
   });
 
+  it("D-15: production logs exist from 4.29.12, in Extension mode only", () => {
+    const said = (page: PageFacts4x) =>
+      row(
+        run(undefined, { url: PAGE, baseTagPresent: true, ...page }),
+        "LD4-D-15",
+      );
+    const at = (
+      clientVersion: string,
+      mode: PageFacts4x["mode"] = "extension",
+    ) => said({ mode, snippet: { clientVersion } })?.reason;
+    expect(at("4.29.11")).toContain("logs only in development builds");
+    expect(at("4.29.12")).toContain("switched on");
+    expect(at("4.29.12", "injected")).toContain(
+      "Injected mode has no production logs",
+    );
+    expect(said({ mode: "extension" })?.reason).toContain(
+      "depends on the Client version",
+    );
+  });
+
   it("D-41: a flag given without a status replaces its default and reads as off", () => {
     const out = run((f) => {
       f["feature-flag.json"] = {
