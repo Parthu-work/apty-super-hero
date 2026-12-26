@@ -32,6 +32,16 @@ export const STEP_WAIT_TIME_FROM = "5.2.4";
  */
 export const SPLIT_WAIT_FROM = "5.2.5";
 
+/**
+ * The first 5.x player that evaluates each rule on its own
+ * (`Promise.allSettled`): a rule with an invalid pattern is false and the
+ * others still count
+ * (rc-5.2.5:packages/libs/client/rules-evaluation/src/evaluation/rule-evaluation.service.ts:115-128).
+ * rc-5.2.4 and 3f3adba use `Promise.all` at :109, so one such rule fails
+ * the whole pass there.
+ */
+export const RULES_ISOLATED_FROM = "5.2.5";
+
 /** How many times a 5.x split checks its rule, one second apart, from SPLIT_WAIT_FROM (`splitAttemptsOf`). */
 export function splitAttempts(waitForSplit: unknown): number {
   const seconds =

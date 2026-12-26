@@ -378,6 +378,9 @@ describe("4.x flow groups: auto-trigger and its history (WP9)", () => {
     expect(row(daily, "AT4-F4-21")?.reason).toContain(
       "will not auto-start again",
     );
+    const fix = daily.causes.find((c) => c.ruleId === "AT4-F4-21")?.fix;
+    expect(fix).toContain("private window or a fresh browser profile");
+    expect(fix).not.toMatch(/clear/i);
     const once = run("Create a lead", ["S-AUTO"], withTrigger(undefined), {
       ...basePage,
       persistentFractions: fractions(NOW - DAY),
@@ -1323,7 +1326,11 @@ describe("4.x steps inside frames (F4-30, F4-86, F4-87)", () => {
 
   it("CS-2626: a cross-origin frame fails for an injected player and passes for the Extension", () => {
     const crossOrigin = [
-      app({ sameOriginAsTop: false, sameOriginAsParent: false }),
+      app({
+        sameOriginAsTop: false,
+        sameOriginAsParent: false,
+        built: { covered: true },
+      }),
     ];
     const injected = run(
       "Create a lead",
@@ -1344,6 +1351,27 @@ describe("4.x steps inside frames (F4-30, F4-86, F4-87)", () => {
     );
     expect(stepRows(extension, "FL4-F4-87")[0]?.status).toBe("pass");
     expect(stepRows(extension, "FL4-F4-32")[0]?.status).toBe("pass");
+    const outside = run(
+      "Create a lead",
+      ["S-STEP"],
+      framed(),
+      pageWith(
+        [
+          app({
+            sameOriginAsTop: false,
+            built: { covered: false, fix: "Cross Origin IFrame URLs" },
+          }),
+        ],
+        { mode: "extension" },
+      ),
+    );
+    expect(stepRows(outside, "FL4-F4-87")[0]).toMatchObject({
+      reason: expect.stringContaining("no published one covers"),
+    });
+    expect(outside.causes.find((c) => c.ruleId === "FL4-F4-87")).toMatchObject({
+      kind: "candidate",
+      fix: "Cross Origin IFrame URLs",
+    });
     const unread = run(
       "Create a lead",
       ["S-STEP"],

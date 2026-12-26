@@ -284,7 +284,7 @@ function environmentStep(
       params: { envs: checked },
       summary:
         "No environment's URL pattern matches this page, so nothing from Apty loads here.",
-      fix: 'In Admin, add the exact host users open (with or without www) to the right environment\'s URLs, publish and reload. With the Console set to Verbose, "No active application found" confirms it.',
+      fix: `In Admin, add the exact host users open (with or without www) to the right environment's URLs, publish and reload. To see the player's own message, set localStorage apty_player_log_level = DEBUG in the page's Console and reload with the Console's Verbose level on: "No active application found" confirms it.`,
       evidence: [
         `environments checked: ${checked}`,
         "matching patterns: 0",

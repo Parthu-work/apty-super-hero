@@ -45,7 +45,12 @@ export interface AptyContentContext {
   /** The player's release, and where it was read (WP17 C-1); rules that changed between releases depend on it. */
   playerRelease?: {
     release: string;
-    from: "injected-config" | "widget-script" | "management" | "given";
+    from:
+      | "injected-config"
+      | "widget-script"
+      | "client-attribute"
+      | "management"
+      | "given";
   };
 }
 

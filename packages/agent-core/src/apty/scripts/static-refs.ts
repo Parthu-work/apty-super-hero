@@ -5,6 +5,7 @@
  * value it returns. Nothing is evaluated.
  */
 import type { Node } from "acorn";
+import type { AptyVersion } from "../content-source.js";
 import { childrenOf } from "./parse.js";
 
 type ReturnKind =
@@ -337,15 +338,13 @@ const GLOBAL_OBJECTS = new Set(["window", "globalThis", "self"]);
  * Names a script may use bare without them being the page's: more
  * built-ins, and what the player itself puts in scope (`$`, which both
  * players' Sval imports: apty-dap `sval-interpreter.ts:16-24`, apty-assist
- * `deserialize.helpers.ts:10-15`; `apty`, `letzNavApi` and the validators'
- * `field` and `context`, which are the wrapper's parameters).
+ * `deserialize.helpers.ts:10-15`; `apty` and the validators' `field`, which
+ * are the wrapper's parameters).
  */
 const SCOPE_NAMES = new Set([
   "$",
   "apty",
-  "letzNavApi",
   "field",
-  "context",
   "exports",
   "undefined",
   "NaN",
@@ -409,8 +408,20 @@ const SCOPE_NAMES = new Set([
 const INTERFACE_NAME =
   /^(?:HTML|SVG|DOM|XPath|Mutation|Intersection|Resize|Performance|Keyboard|Mouse|Pointer|Focus|Input|Touch|Wheel|Drag|Clipboard|Animation|Transition|Storage|Hash|PopState|Page|Uint|Int|Float|BigInt)|^[A-Z]\w*(?:Event|Element|Error|Array|List|Collection|Observer|Map)$/;
 
-const isBuiltIn = (name: string) =>
-  KNOWN_GLOBALS.has(name) || SCOPE_NAMES.has(name) || INTERFACE_NAME.test(name);
+/**
+ * In scope on 4.x only: `letzNavApi` for step and application scripts
+ * (letznav-api.helpers.ts:71-76@bbb4cbc) and the validators' `context`
+ * (element-helpers.ts:275@bbb4cbc). No player or client library source of
+ * apty-dap rc-5.2.5 names letzNavApi, and its validators get `field` alone
+ * (use-validators-executor.controller.ts:110-118).
+ */
+const SCOPE_NAMES_4X = new Set(["letzNavApi", "context"]);
+
+const isBuiltIn = (name: string, version: AptyVersion) =>
+  KNOWN_GLOBALS.has(name) ||
+  SCOPE_NAMES.has(name) ||
+  (version === "4.x" && SCOPE_NAMES_4X.has(name)) ||
+  INTERFACE_NAME.test(name);
 
 /** Where an identifier is a name, not a use of a variable: `a.name`, `{ name: v }`, a label. */
 function isNamePosition(
@@ -504,7 +515,10 @@ function declaredNames(body: Node): Set<string> {
 }
 
 /** The variables the script uses but never declares, that no page lacks. */
-function freeGlobals(body: Node): { names: string[]; guarded: string[] } {
+function freeGlobals(
+  body: Node,
+  version: AptyVersion,
+): { names: string[]; guarded: string[] } {
   const declared = declaredNames(body);
   const out = new Set<string>();
   // A typeof operand is read safely (`typeof module === 'undefined'`); the
@@ -537,7 +551,7 @@ function freeGlobals(body: Node): { names: string[]; guarded: string[] } {
       const name = n.name as string;
       if (
         !declared.has(name) &&
-        !isBuiltIn(name) &&
+        !isBuiltIn(name, version) &&
         out.size < MAX_WORLD_READS
       ) {
         out.add(name);
@@ -972,8 +986,11 @@ function propertyName(
 }
 
 /** The facts of the script whose own function is `body`. */
-export function staticFacts(body: Node): ScriptFacts {
-  const globals = freeGlobals(body);
+export function staticFacts(
+  body: Node,
+  version: AptyVersion = "4.x",
+): ScriptFacts {
+  const globals = freeGlobals(body, version);
   const facts: ScriptFacts = {
     returnsValue: false,
     awaits: false,

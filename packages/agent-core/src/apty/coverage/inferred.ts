@@ -36,11 +36,15 @@ export const INFERRED_CONDITIONS: ReadonlySet<string> = new Set([
  * Conditions with a verified part and an inferred part under one ID: the
  * check marks the inferred finding (`inferred: true`), and only that one is
  * a candidate. SCR-03/5x: a returned Promise's effect; SCR-14/4x: a result
- * that cannot be cloned for postMessage.
+ * that cannot be cloned for postMessage; F4-87: a cross-origin frame no
+ * published URL covers (the files leave out part of the Client's build list);
+ * SCR-25/5x: a 4.x API name read through window or after a typeof test.
  */
 export const PARTLY_INFERRED_CONDITIONS: ReadonlySet<string> = new Set([
+  "F4-87",
   "SCR-03/5x",
   "SCR-14/4x",
+  "SCR-25/5x",
 ]);
 
 /** Whether a finding that would be ✗ is reported as a candidate instead. */

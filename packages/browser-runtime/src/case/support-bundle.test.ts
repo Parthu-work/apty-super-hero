@@ -1,8 +1,12 @@
 import { newCase, siteKeyOf } from "@apty/agent-core";
 import { describe, expect, it } from "vitest";
 import { forgetCaseIds, rememberCaseIds } from "../apty/case-run/known-ids.js";
-import { supportFieldsFor } from "../apty/diagnosis/support-fields.js";
+import {
+  SUPPORT_FIELD_SETS,
+  supportFieldsFor,
+} from "../apty/diagnosis/support-fields.js";
 import type { DiagnosisResult } from "../apty/diagnosis/types.js";
+import { specFor } from "../apty/replay/catalogue.js";
 import { redactTextStrict } from "../runtime/redaction-mode.js";
 import {
   buildSupportBundle,
@@ -45,14 +49,14 @@ const RESULT = {
         summary: `KB says turn on ${CHUNK_WORD}`,
         fix: "",
         evidence: [
-          `workflows.json: {"sourceId":"wf-1001","owner":"${EMAIL}","token":"${TOKEN}","url":"https://crm.acme-corp.com/leads/4815162342?x=1"}`,
+          `workflow.json: {"sourceId":"wf-1001","owner":"${EMAIL}","token":"${TOKEN}","url":"https://crm.acme-corp.com/leads/4815162342?x=1"}`,
           `segment.json: ${"x".repeat(9000)}`,
         ],
       },
     ],
   },
   confidence: "likely",
-  files: [{ name: "workflows.json", status: "ok", httpStatus: 200 }],
+  files: [{ name: "workflow.json", status: "ok", httpStatus: 200 }],
   notChecked: [],
 } as unknown as DiagnosisResult;
 
@@ -102,7 +106,7 @@ describe("supportFieldsFor (KB-RAG K25, L2)", () => {
         "aptyVersion",
         "workflowId",
         "segmentIds",
-        "fileEntry:workflows.json",
+        "fileEntry:workflow.json",
       ]),
     );
     expect(supportFieldsFor("XYZ-01")).toEqual([
@@ -112,6 +116,22 @@ describe("supportFieldsFor (KB-RAG K25, L2)", () => {
       "browser",
       "pageOrigin",
     ]);
+  });
+
+  it("names only files its version publishes", () => {
+    const unknown = SUPPORT_FIELD_SETS.flatMap(({ rule, versions, fields }) =>
+      fields
+        .filter((f) => /^(?:fileEntry|statusCode):/.test(f))
+        .flatMap((f) =>
+          versions
+            .filter((v) => !specFor(v, f.slice(f.indexOf(":") + 1)))
+            .map((v) => `${rule} ${v} ${f}`),
+        ),
+    );
+    expect(unknown).toEqual([]);
+    expect(supportFieldsFor("C4X-01")).toEqual(
+      expect.arrayContaining(["fileEntry:flow.json", "statusCode:flow.json"]),
+    );
   });
 });
 
@@ -129,7 +149,7 @@ describe("buildSupportBundle", () => {
         pageOrigin: "https://customer-app",
         workflowId: "wf-1001",
         segmentIds: ["41", "42"],
-        "statusCode:workflows.json": 200,
+        "statusCode:workflow.json": 200,
       },
       finding: {
         ruleId: "CNV-03",
@@ -140,7 +160,7 @@ describe("buildSupportBundle", () => {
           },
         ],
       },
-      statusCodes: { "workflows.json": 200 },
+      statusCodes: { "workflow.json": 200 },
       browser: "Chrome 131",
       extensionVersion: "0.1.0",
     });
@@ -200,7 +220,7 @@ describe("buildSupportBundle", () => {
             ...RESULT.verdict.causes[0],
             evidence: Array.from(
               { length: 80 },
-              (_, i) => `workflows.json: ${i} ${"y".repeat(5000)}`,
+              (_, i) => `workflow.json: ${i} ${"y".repeat(5000)}`,
             ),
           },
         ],
@@ -215,9 +235,9 @@ describe("buildSupportBundle", () => {
   });
 
   it("leaves out a file the deny list names, and gives the same output every time", () => {
-    const denied = build({ denyList: ["workflows.json"] });
+    const denied = build({ denyList: ["workflow.json"] });
     expect(
-      denied.bundle.fileEntries.filter((e) => e.file === "workflows.json"),
+      denied.bundle.fileEntries.filter((e) => e.file === "workflow.json"),
     ).toEqual([]);
     expect(build().json).toBe(build().json);
   });
@@ -277,7 +297,7 @@ describe("the DOM Config block (KB-RAG K26 C4)", () => {
 describe("one site per bundle (KB-RAG K27, F4)", () => {
   it("leaves out a check that ran on another site than the case's", () => {
     const same = build({ resultSite: siteKeyOf("crm.acme-corp.com") });
-    expect(same.bundle.statusCodes).toEqual({ "workflows.json": 200 });
+    expect(same.bundle.statusCodes).toEqual({ "workflow.json": 200 });
     const other = build({
       resultSite: siteKeyOf("erp.other-customer.example"),
     });

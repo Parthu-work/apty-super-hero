@@ -10,6 +10,7 @@ import {
   type PageFacts5x,
   permalink5x,
   runWorkflow5x,
+  startUpLoggedAtDebug5x,
   workflow5x,
 } from "./workflow-5x";
 
@@ -139,10 +140,13 @@ describe("5.x workflow rows (WP8, finished in phase1-4x)", () => {
     ).toBeUndefined();
   });
 
-  it("C-10, C-17: start-up errors go to console.debug; the storage frame's per-site storage is not verified", () => {
+  it("C-10, C-17: start-up errors are left out of the console by default; the storage frame's per-site storage is not verified", () => {
     const out = run(["S-LIST"], undefined, undefined, { mode: "injected" });
     expect(row(out, "LD5-W5-06")?.reason).toMatch(
-      /console\.debug, which the browser's default console level hides, so a clean console proves nothing/,
+      /debug level, which the Console hides by default and the player itself leaves out from 5\.2\.5, so a clean console proves nothing/,
+    );
+    expect(startUpLoggedAtDebug5x("x").fix).toContain(
+      "apty_player_log_level = DEBUG",
     );
     expect(row(out, "LD5-W5-02")?.reason).toMatch(
       /may keep its storage per site \(browser behaviour, not verified\)/,
