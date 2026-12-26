@@ -23,6 +23,7 @@ import { isRec, labelOf, type Rec, records, text } from "./pack-kit.js";
 import { keptRows } from "./schema-causes.js";
 import { namedItem } from "./tooltip-5x.js";
 import type { LoadedFile, RuleId } from "./types.js";
+import { userIdentityFinding } from "./workflow-5x.js";
 
 /** @internal */
 export interface AnnouncementPage5x {
@@ -32,6 +33,8 @@ export interface AnnouncementPage5x {
   later?: readonly string[] | "unknown";
   /** A5-07: the Apty dialogs whose markers are on the page (an announcement by its test-id suffix). */
   openDialogs?: readonly OpenDialog[];
+  /** C-2: whether the page holds the external user ID app-data.json names. */
+  pageUser?: "found" | "absent";
 }
 
 /** @internal */
@@ -146,6 +149,19 @@ function acceptanceIds(
           if (id) ids.add(id);
         }
   return ids;
+}
+
+/** Whether what the reader sees was read and has no action that ends it: `ids` is its ending actions. */
+function neverEnds(
+  item: Rec,
+  popup: Rec | undefined,
+  ids: ReadonlySet<string> | undefined,
+  language: string,
+): boolean {
+  if (ids?.size !== 0) return false;
+  if (!popup) return isRec(localeRow(item, language)?.contentJSON);
+  const footer = isRec(popup.definition) ? popup.definition.footer : undefined;
+  return isRec(footer) && records(footer.customActions).length === 0;
 }
 
 const later = (a: string | undefined, b: unknown): string | undefined => {
@@ -315,12 +331,8 @@ function recurrenceFindings(
     (c) => c.id === sourceId,
   );
   const played = new Set(completions.flatMap((c) => text(c.actionID) ?? []));
-  const ids = acceptanceIds(
-    item,
-    popup,
-    played,
-    input.page.language ?? DEFAULT_LOCALE,
-  );
+  const language = input.page.language ?? DEFAULT_LOCALE;
+  const ids = acceptanceIds(item, popup, played, language);
   const known = json !== undefined && ids !== undefined;
   const last = known
     ? repeat
@@ -330,25 +342,35 @@ function recurrenceFindings(
   if (!repeat) {
     const label =
       "Shown until the user ends it once (Done or Dismiss); then never again";
-    if (!known) {
+    if (neverEnds(item, popup, ids, language)) {
       out.push({
         ...base,
-        label,
-        status: "unknown",
+        label: "No button ends it, so it shows again on every load",
+        status: "info",
         reason:
-          "The user's file was not read, so whether they already ended this announcement is not known; once they have, the player never shows it again.",
-      });
-    } else if (last) {
-      out.push({
-        ...base,
-        label,
-        status: "fail",
-        reason: `The user ended this announcement on ${last}, and a one-time announcement is never shown again after that.`,
-        fix: "To show it again, create a new announcement (the player keeps the user's record by the announcement's ID), or set this one to repeat.",
-        evidence: [`users/{userId}.json: ended ${last}`],
+          "A one-time announcement stops only once a Done or Dismiss action is recorded for the user, and this one has neither in the text shown here. To make it stop, add a Done or Dismiss button in Studio and publish.",
       });
     } else {
-      out.push({ ...base, label, status: "pass" });
+      if (!known) {
+        out.push({
+          ...base,
+          label,
+          status: "unknown",
+          reason:
+            "The user's file was not read, so whether they already ended this announcement is not known; once they have, the player never shows it again.",
+        });
+      } else if (last) {
+        out.push({
+          ...base,
+          label,
+          status: "fail",
+          reason: `The user ended this announcement on ${last}, and a one-time announcement is never shown again after that.`,
+          fix: "To show it again, create a new announcement (the player keeps the user's record by the announcement's ID), or set this one to repeat.",
+          evidence: [`users/{userId}.json: ended ${last}`],
+        });
+      } else {
+        out.push({ ...base, label, status: "pass" });
+      }
     }
     if (isRec(config.scheduleRange)) {
       out.push({
@@ -605,6 +627,8 @@ export function runAnnouncement5x(input: AnnouncementGroupInput): GroupOutput {
   const out: Finding[] = [text02];
   if (popup) out.push(layoutTextFinding(popup, input.page, subject));
   if (shown) {
+    const identity = userIdentityFinding(input);
+    if (identity) out.push(identity);
     out.push(
       laterFinding(input.page, text(item.sourceId) ?? "", subject),
       ...recurrenceFindings(input, item, popup, subject),
@@ -618,7 +642,7 @@ export function runAnnouncement5x(input: AnnouncementGroupInput): GroupOutput {
 export const announcement5x: CheckGroupPack<AnnouncementGroupInput> = {
   id: "announcement-5x",
   version: V,
-  groups: ["Item", "Audience", "Launch"],
+  groups: ["Item", "Audience", "Launch", "User history"],
   files: (version: AptyVersion, symptom: SymptomId) =>
     version === "5.x" && (symptom === "S-ANNOUNCE" || symptom === "S-LINK")
       ? ["app-data.json", "announcement.json", "popup.json", "segment.json"]

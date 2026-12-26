@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { orderGap, startStepOf, stepsGroup5x } from "./steps-5x.js";
+import {
+  orderGap,
+  startStepCandidates5x,
+  startStepOf,
+  stepsGroup5x,
+} from "./steps-5x.js";
 import type { ClientEvidence, LoadedFile } from "./types.js";
 
 const WORKFLOW = { id: "wf-1", sourceId: "src-1" };
@@ -146,5 +151,34 @@ describe("stepsGroup5x", () => {
       { ruleId: "LC5-01", params: { variant: "rulesFalse" } },
     ]);
     expect(none.causes[0]?.summary).toMatch(/none of its 2 entry points/);
+  });
+
+  it("counts an entry point's rule that rule.json does not hold as false (rule-engine-visibility-rule.service.ts:31-38)", () => {
+    const evidence: ClientEvidence = {
+      ...withSteps([
+        step(1),
+        step(2, {
+          stepType: "ATTACHED",
+          enableEntryPoint: true,
+          entryPointRuleId: "gone",
+        }),
+      ]),
+      ruleEval: {
+        pageUrl: "https://crm.example.com/",
+        results: { r2: true },
+        traces: {},
+        names: { r2: "On leads" },
+      },
+    };
+    const start = stepsGroup5x(evidence, WORKFLOW, "W").gates.find(
+      (g) => g.id === "start-step",
+    );
+    expect(start).toMatchObject({ status: "pass", reason: "startStepFirst" });
+    expect(start?.evidence).toEqual([
+      "rule gone is not in rule.json, so it is never true",
+    ]);
+    expect(
+      startStepCandidates5x(evidence, WORKFLOW).map((s) => s.order),
+    ).toEqual([1]);
   });
 });

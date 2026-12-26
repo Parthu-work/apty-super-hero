@@ -73,6 +73,7 @@ import {
   rememberChosenKind,
   runCase4x,
   runCase5x,
+  runWidgetPage,
 } from "../case-run/case-answer.js";
 import { caseIntake } from "../case-run/case-intake.js";
 import { rememberCaseIds } from "../case-run/known-ids.js";
@@ -315,7 +316,9 @@ export const NEXT_CHECK_TEXT: Record<NextCheck, string> = {
   nameStep:
     'Name the step that fails ("step 3"), with the page where it fails open in this tab.',
   checkTiming:
-    "Check that the element is there when the content runs (Apty retries once a second for 5 seconds), and that the item is published here and its segment matches.",
+    "Check that the element is there when the content runs (the player looks for it again after each change of the page), and that the item is published here and its segment matches.",
+  checkStepTiming:
+    "Check that the element is on the page when the step starts: the player looks for it once a second for the step's wait, then skips an optional step and shows any other as broken.",
   askDapty:
     "Open the widget's Ask Dapty chat on the page in this tab, ask the question again, then check again.",
   checkKb:
@@ -447,7 +450,9 @@ export function transcriptOf(
       .map((r) => `- ${r.name}: ${r.blockers.join(", ")}`) ?? []),
     ...(result.itemRules ? itemRulesText(result.itemRules) : []),
     ...(verdict.nextCheck
-      ? [`Next: ${NEXT_CHECK_TEXT[verdict.nextCheck]}`]
+      ? [
+          `Next: ${NEXT_CHECK_TEXT[verdict.nextCheck]}${verdict.stepWait ? ` The wait here is ${verdict.stepWait}.` : ""}`,
+        ]
       : []),
     ...(result.notChecked.length > 0
       ? [
@@ -966,6 +971,7 @@ export interface ResponderSources {
     injectedUrls?: PageFacts5x["injectedUrls"];
     routeMoved?: PageFacts5x["routeMoved"];
     frameUrls?: string[];
+    players?: PageFacts5x["players"];
   }>;
   /** SE flow WP8: the affected user's `users/{userId}.json`, read for a workflow that does not start by itself. */
   userFileOf?: (runContext: unknown) => Promise<LoadedFile | undefined>;
@@ -2586,6 +2592,33 @@ async function runCaseRoute(
 ): Promise<{ result: DiagnosisResult; transcript: string }> {
   const symptoms = intake.symptoms.filter((s) => CASE_SYMPTOMS.has(s));
   const filesOf = sources.filesOf;
+  const givenVersion = intake.fields.find((f) => f.field === "version")?.value;
+  const versionAt = (url: string | undefined) =>
+    givenVersion === "4.x" || givenVersion === "5.x"
+      ? givenVersion
+      : tabVersionOf(url).version;
+  if (
+    symptoms.length === 0 &&
+    filesOf &&
+    route.packId === "widget-not-visible"
+  ) {
+    const settled = await runRoute(route, sources, runContext, policy);
+    const pageUrl = await sources.pageUrlOf(runContext);
+    const version = settled.result.aptyVersion ?? versionAt(pageUrl);
+    if (version !== "4.x" && version !== "5.x") return settled;
+    const clientExtensionId = await sources.clientExtensionId();
+    const page = await runWidgetPage(version, {
+      load: (names) =>
+        filesOf(runContext, clientExtensionId, names, { fresh: false }),
+      readPage4x: async () =>
+        (await sources.page4xOf?.(runContext, { steps: [] })) ?? undefined,
+      readPage5x: async () => await sources.page5xOf?.(runContext),
+      ...(pageUrl ? { pageUrl } : {}),
+    }).catch(() => undefined);
+    return page
+      ? withCaseRun(settled, page, input, versionNotes, runContext, policy)
+      : settled;
+  }
   if (symptoms.length === 0 || !filesOf) {
     return runRoute(route, sources, runContext, policy);
   }
@@ -2596,9 +2629,7 @@ async function runCaseRoute(
         ? namesGivenIn(input)[0]
         : undefined;
   const pageUrl = await sources.pageUrlOf(runContext);
-  const given = intake.fields.find((f) => f.field === "version")?.value;
-  const version =
-    given === "4.x" || given === "5.x" ? given : tabVersionOf(pageUrl).version;
+  const version = versionAt(pageUrl);
   const clientExtensionId = await sources.clientExtensionId();
   const load = (names: readonly string[]) =>
     filesOf(runContext, clientExtensionId, names);
@@ -2674,6 +2705,7 @@ async function runCaseRoute(
         return { ...got, files: { ...got.files, [user.name]: user } };
       }
     : loadOnce;
+  const said = query ? input.replaceAll(query, " ") : input;
   const readOtherList = sources.otherListOf
     ? (applicationId: string, environmentId: string, file: string) =>
         sources.otherListOf?.(runContext, applicationId, environmentId, file) ??
@@ -2709,6 +2741,7 @@ async function runCaseRoute(
       ? await runCase4x(symptoms, query, {
           load: loadCase,
           ...(readOtherList ? { readOtherList } : {}),
+          said,
           readPage: async (request) =>
             (await sources.page4xOf?.(runContext, request)) ?? undefined,
           ...(pageUrl ? { pageUrl } : {}),
@@ -2724,6 +2757,7 @@ async function runCaseRoute(
       : await runCase5x(symptoms, query, settled.result, {
           load: loadCase,
           ...(readOtherList ? { readOtherList } : {}),
+          said,
           ...((await sources.page5xOf?.(runContext).catch(() => undefined)) ??
             {}),
           ...(sources.scriptLookupsOf
@@ -2764,6 +2798,19 @@ async function runCaseRoute(
           ...(previous ? { previous } : {}),
         });
   rememberCaseRows(conversation, key, caseRun.rows);
+  return withCaseRun(settled, caseRun, input, versionNotes, runContext, policy);
+}
+
+/** The check's own answer with the case beside it, kept as the conversation's last case. */
+function withCaseRun(
+  settled: { result: DiagnosisResult; transcript: string },
+  caseRun: CaseRunResult,
+  input: string,
+  versionNotes: readonly VersionNote[],
+  runContext: unknown,
+  policy: ReturnType<typeof currentValuePolicy>,
+): { result: DiagnosisResult; transcript: string } {
+  const conversation = conversationOf(runContext) ?? "";
   const shownCase = applyResultPrivacy(
     {
       ...(settled.result.rulesAsked ? withoutLeads(caseRun) : caseRun),

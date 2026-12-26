@@ -5,7 +5,9 @@
  * `DiagnosisResult`, so the chat, the case recorder and the transcript keep
  * working unchanged.
  */
+
 import {
+  type AptyVersion,
   CASE_SYMPTOMS,
   type CaseRunResult,
   type CheckGroup,
@@ -15,6 +17,11 @@ import {
 } from "@apty/agent-core";
 import { announcement5x } from "../diagnosis/announcement-5x.js";
 import { checklist5x } from "../diagnosis/checklist-5x.js";
+import {
+  environmentDiff4x,
+  environmentDiff5x,
+  withEnvironmentDiff,
+} from "../diagnosis/environment-diff.js";
 import { withFrameCoverage4x } from "../diagnosis/frame-coverage.js";
 import { withIgnoreDomRegex } from "../diagnosis/ignore-dom.js";
 import { kc5x } from "../diagnosis/kc-5x.js";
@@ -28,6 +35,12 @@ import {
 } from "../diagnosis/other-applications.js";
 import { jsonOf, records, resolveItems, text } from "../diagnosis/pack-kit.js";
 import type { PageFacts4x } from "../diagnosis/page-facts-4x.js";
+import {
+  pagePlayers5x,
+  widgetPage4x,
+  widgetPage5x,
+} from "../diagnosis/page-players.js";
+import { playerLists5x } from "../diagnosis/player-lists-5x.js";
 import { publish5x } from "../diagnosis/publish-5x.js";
 import {
   regexOutcomeOf,
@@ -86,6 +99,8 @@ type ReadOtherList = (
 export interface CaseRun4xSources {
   load(names: readonly string[]): Promise<ClientEvidence>;
   readOtherList?: ReadOtherList;
+  /** The SE's message, without the item's name. */
+  said?: string;
   readPage(request: Page4xRequest): Promise<Page4xRead | undefined>;
   pageUrl?: string;
   mode?: "extension" | "injected";
@@ -124,19 +139,33 @@ export async function runCase4x(
     symptoms: wanted,
     ...(query ? { query } : {}),
     ...(sources.step ? { step: sources.step } : {}),
-    groups: [...GROUPS_4X, otherApplications4x as CaseGroup<PageFacts4x>],
+    groups: [
+      ...GROUPS_4X,
+      otherApplications4x as CaseGroup<PageFacts4x>,
+      environmentDiff4x as CaseGroup<PageFacts4x>,
+    ],
     load: sources.load,
     itemIdOf: (evidence) => flowIdOf(evidence, query),
     prepare: async (evidence) =>
-      withOtherApplications(
-        await withValidatorRegex(
-          await withRegexOutcomes(evidence, sources.pageUrl),
+      withEnvironmentDiff(
+        await withOtherApplications(
+          await withValidatorRegex(
+            await withRegexOutcomes(evidence, sources.pageUrl),
+          ),
+          {
+            version: "4.x",
+            pageUrl: sources.pageUrl,
+            query,
+            symptoms,
+            ...(sources.readOtherList
+              ? { readList: sources.readOtherList }
+              : {}),
+          },
         ),
         {
           version: "4.x",
           pageUrl: sources.pageUrl,
-          query,
-          symptoms,
+          said: sources.said,
           ...(sources.readOtherList ? { readList: sources.readOtherList } : {}),
         },
       ),
@@ -179,6 +208,40 @@ export async function runCase4x(
     ...(sources.onRow ? { onRow: sources.onRow } : {}),
     ...(sources.previous ? { previous: sources.previous } : {}),
   });
+}
+
+/**
+ * Beside the widget check, which answers S-WIDGET on its own: what the
+ * page's players say (two of them, one only in a frame, the Client's own
+ * URL list). Undefined when nothing there is wrong.
+ */
+export async function runWidgetPage(
+  version: AptyVersion,
+  sources: {
+    load: CaseRun4xSources["load"];
+    readPage4x(): Promise<Page4xRead | undefined>;
+    readPage5x(): Promise<PageFacts5x | undefined>;
+    pageUrl?: string;
+  },
+): Promise<CaseRunResult | undefined> {
+  const symptoms: SymptomId[] = ["S-WIDGET"];
+  const base = { symptoms, load: sources.load, now: Date.now() };
+  const ran =
+    version === "4.x"
+      ? await runCase<PageFacts4x>({
+          ...base,
+          version,
+          groups: [widgetPage4x],
+          prepare: (evidence) => withRegexOutcomes(evidence, sources.pageUrl),
+          pageOf: async () => pageFacts4x(await sources.readPage4x()),
+        })
+      : await runCase<PageFacts5x>({
+          ...base,
+          version,
+          groups: [widgetPage5x],
+          pageOf: async () => (await sources.readPage5x()) ?? {},
+        });
+  return ran.issues.length + ran.candidates.length > 0 ? ran : undefined;
 }
 
 /** The rows of the conversation's last case, for "Changed since last check" on Re-check. */
@@ -330,6 +393,8 @@ export function packAsGroup(result: DiagnosisResult): CaseGroup<unknown> {
 export interface CaseRun5xSources {
   load(names: readonly string[]): Promise<ClientEvidence>;
   readOtherList?: ReadOtherList;
+  /** The SE's message, without the item's name. */
+  said?: string;
   prepare?(evidence: ClientEvidence): Promise<ClientEvidence>;
   pageUrl?: string;
   mode?: "extension" | "injected";
@@ -357,6 +422,8 @@ export interface CaseRun5xSources {
   injectedUrls?: PageFacts5x["injectedUrls"];
   /** ADM5-01: the page's cross-origin frames. */
   frameUrls?: string[];
+  /** COEX5-01, FRM5-01: the players on the page. */
+  players?: PageFacts5x["players"];
   /** SCR-22/5x: reads the state of the page's `iframe#aptyFrame`. */
   readSalesforceFrame?(): Promise<SalesforceFrame | undefined>;
   /** The probe's answer for the named tooltip's, launcher's or validation's own element. */
@@ -411,6 +478,9 @@ export async function runCase5x(
       theme5x as CaseGroup<unknown>,
       logs5x as CaseGroup<unknown>,
       otherApplications5x as CaseGroup<unknown>,
+      environmentDiff5x as CaseGroup<unknown>,
+      pagePlayers5x as CaseGroup<unknown>,
+      playerLists5x as CaseGroup<unknown>,
     ],
     load: sources.load,
     itemIdOf: (evidence) => {
@@ -424,17 +494,27 @@ export async function runCase5x(
         : undefined;
     },
     prepare: async (evidence) =>
-      withOtherApplications(
-        await withIgnoreDomRegex(
-          await withValidatorRegex(
-            sources.prepare ? await sources.prepare(evidence) : evidence,
+      withEnvironmentDiff(
+        await withOtherApplications(
+          await withIgnoreDomRegex(
+            await withValidatorRegex(
+              sources.prepare ? await sources.prepare(evidence) : evidence,
+            ),
           ),
+          {
+            version: "5.x",
+            pageUrl: sources.pageUrl,
+            query,
+            symptoms,
+            ...(sources.readOtherList
+              ? { readList: sources.readOtherList }
+              : {}),
+          },
         ),
         {
           version: "5.x",
           pageUrl: sources.pageUrl,
-          query,
-          symptoms,
+          said: sources.said,
           ...(sources.readOtherList ? { readList: sources.readOtherList } : {}),
         },
       ),
@@ -491,6 +571,7 @@ export async function runCase5x(
         ...(sources.csp ? { csp: sources.csp } : {}),
         ...(sources.injectedUrls ? { injectedUrls: sources.injectedUrls } : {}),
         ...(sources.frameUrls ? { frameUrls: sources.frameUrls } : {}),
+        ...(sources.players ? { players: sources.players } : {}),
         ...(sources.augmentation ? { augmentation: sources.augmentation } : {}),
         ...(sources.widgetPresent !== undefined
           ? { widgetPresent: sources.widgetPresent }

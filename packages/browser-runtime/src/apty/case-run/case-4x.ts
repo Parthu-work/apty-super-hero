@@ -31,7 +31,9 @@ import {
   texts,
 } from "../diagnosis/pack-kit.js";
 import type { PageFacts4x } from "../diagnosis/page-facts-4x.js";
+import { pagePlayers4x } from "../diagnosis/page-players.js";
 import { platform4x } from "../diagnosis/platform-4x.js";
+import { playerMarks4x } from "../diagnosis/player-marks-4x.js";
 import { routeChange4x } from "../diagnosis/route-change.js";
 import { ruleProbes4x } from "../diagnosis/rule-inputs-4x.js";
 import { keptRows } from "../diagnosis/schema-causes.js";
@@ -66,6 +68,8 @@ export const GROUPS_4X: readonly CaseGroup<PageFacts4x>[] = [
   activities4x,
   theme4x,
   userHistory4x,
+  pagePlayers4x,
+  playerMarks4x,
 ];
 
 /** The flow's ID when the query names exactly one flow in flow.json. */
@@ -259,6 +263,8 @@ export function pageFacts4x(
       : {}),
     ...(read.embeddedAppUrlsCut ? { embeddedAppUrlsCut: true } : {}),
     ...(read.frameUrls ? { frameUrls: read.frameUrls } : {}),
+    ...(read.markers ? { markers: read.markers } : {}),
+    ...(read.players ? { players: read.players } : {}),
     ...(read.snippet ? { snippet: read.snippet } : {}),
     ...(read.configValidTill !== undefined
       ? { configValidTill: read.configValidTill }

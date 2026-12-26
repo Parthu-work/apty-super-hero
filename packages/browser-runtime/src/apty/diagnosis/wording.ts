@@ -61,6 +61,23 @@ const APTY_DEAD = new RegExp(
 
 const SOME_PAGES =
   /\b(?:only )?(?:(?:shows?|works?|appears?|loads?|visible|comes?|runs?|opens?|displays?|plays?|there|is)\s+)(?:up\s+)?(?:only\s+)?(?:on|in|for) (?:only )?(?:one|some|certain|a few|the first|the main|the home|other|this) (?:page|url|screen|site|tab|module)s?\b[^.?!]{0,30}\b(?:not|n't|only|never)\b|\bone (?:page|url|screen) (?:but|and) not (?:on )?(?:another|the other|others)\b|\b(?:only|just) (?:shows?|works?|appears?|loads?|visible|comes?) (?:up )?(?:on|in) (?:one|some|certain|a few|the main|the home|the first)\b|\b(?:only|just) (?:on|in) (?:one|some|certain|a few) (?:page|url|screen|site|module)s?\b|\bsome (?:page|url|screen)s?\b[^.?!]{0,30}\b(?:but )?(?:not|n't)\b[^.?!]{0,20}\b(?:others?|all|every)\b|\bmissing (?:on|from) (?:one|some|certain|a few|another|other) (?:page|url|screen)s?\b|\b(?:not|n't)\b[^.?!]{0,20}\bon (?:every|all|the other|other|another|some|certain) (?:page|url|screen)s?\b/;
+const GONE_WORD =
+  "(?:\\b(?:not|never|no longer|gone|missing|disappear(?:s|ed)?|vanish(?:es|ed)?|stops?|stopped|only)\\b|n't\\b)";
+const MOVES_ON = `\\b(?:${[
+  "navigat(?:e|es|ed|ing|ion)",
+  "(?:url|address|route|page|screen|view) changes?",
+  "chang(?:e|es|ed|ing) (?:the )?(?:pages?|url|screens?|views?|route)",
+  "(?:go|goes|going|move|moves|moving|switch|switches|switching|through) to (?:another|the next|a different|the other) (?:page|screen|view|tab)",
+  "switch(?:es|ing)? (?:pages|screens|views|tabs)",
+].join("|")})\\b`;
+/** Content that shows on the first page of a visit and not after an in-page navigation. */
+const AFTER_MOVE = new RegExp(
+  [
+    `\\b(?:first|initial) (?:page |full )?(?:load|page|visit)\\b[^.?!]{0,60}${GONE_WORD}`,
+    `${GONE_WORD}[^.?!]{0,60}${MOVES_ON}`,
+    `${MOVES_ON}[^.?!]{0,60}${GONE_WORD}`,
+  ].join("|"),
+);
 const OVER_VISIBLE =
   /\b(?:visible|shown|showing|shows?(?: up)?|appears?|displayed|seen|pops up|available)\b[^.?!]{0,20}\b(?:to|for|by) (?:the )?(?:wrong|all|every|everyone|everybody|other|people who|users? who|users? that|anyone|too many|unintended|people outside)\b|\b(?:everyone|everybody|all users|wrong (?:users?|people|audience|group|role|department)|other (?:users?|teams?|departments?|roles?))\b[^.?!]{0,20}\b(?:can )?(?:sees?|gets?|receives?)\b|\bshould(?: not|n't) (?:see|be (?:visible|shown|seen|showing)|show|get|appear)\b|\bnot (?:supposed|meant|allowed) to (?:see|be|show|get)\b|\bwrong (?:audience|users?|people)\b/;
 const REPEATS =
@@ -148,6 +165,7 @@ export function wordedRoute(
   if (kind === "announcement" && REPEATS.test(wording)) return "REPEATS";
   if (kind && OVER_VISIBLE.test(wording)) return "OVER_VISIBLE";
   if (kind && SOME_PAGES.test(wording)) return "SOME_PAGES";
+  if (TOOL.has(kind) && AFTER_MOVE.test(wording)) return "SOME_PAGES";
   if (kind === "launcher" && CLICK_NOTHING.test(wording)) return "DOES_NOTHING";
   if (flow) {
     if (NOT_COMPLETED.test(wording)) return "NOT_COMPLETED";
@@ -185,6 +203,8 @@ export function wordedRoute(
 export function problemOnly(wording: string): RouteId | undefined {
   if (OVER_VISIBLE.test(wording)) return "OVER_VISIBLE";
   if (LATE.test(wording)) return "LATE";
+  if (AFTER_MOVE.test(wording) && !SITE_SUBJECT.test(wording))
+    return "SOME_PAGES";
   return undefined;
 }
 

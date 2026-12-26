@@ -81,6 +81,7 @@ import {
 } from "./shadow-4x.js";
 import { smartCanvasFindings } from "./smart-canvas-4x.js";
 import { startOf4x, startPageFinding4x } from "./start-page-4x.js";
+import { stepOptionFindings4x } from "./step-options-4x.js";
 import { stepTimingFinding4x, workflowWait4x } from "./step-watch-4x.js";
 import type { LoadedFile, RuleId } from "./types.js";
 import { flagOn } from "./widget-not-visible-4x.js";
@@ -1902,6 +1903,10 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
     },
   );
   if (support) out.push(support);
+
+  if (ctx.input.symptoms.includes("S-STEP")) {
+    out.push(...stepOptionFindings4x(evidence, ctx.id, steps, ctx.input.step));
+  }
 
   const autopilot = autopilotFinding(ctx, steps);
   if (autopilot) out.push(autopilot);

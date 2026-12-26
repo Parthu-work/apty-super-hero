@@ -2250,6 +2250,7 @@
       "severalMatches": "{{where}}: matches {{count}} elements ({{rendered}} rendered)",
       "notRendered": "{{where}}: matches one element, but it is not rendered",
       "outOfView": "{{where}}: matches one rendered element outside the visible part of the page",
+      "outOfViewHandled": "{{where}}: matches one rendered element outside the visible part of the page, which the step's own settings allow for",
       "oneMatch": "{{where}}: matches exactly one rendered element in view",
       "dynamicValue": "{{where}}: holds {{count}} generated-looking value(s), which often change after a reload",
       "languageBound": "{{where}}: reads {{what}}, which changes with the page's language, and this content has {{count}} languages",
@@ -2652,7 +2653,11 @@
       },
       "SEL-10": {
         "summary": "{{where}}: the selector matches one rendered element, but it is outside the visible part of the page.",
-        "fix": "Scroll the element into view first, or add a scroll before the step as the KB card describes."
+        "fix": "Scroll the element into view first."
+      },
+      "SEL-10-autoScrollOff": {
+        "summary": "{{where}}: the selector matches one rendered element, but it is outside the visible part of the page, and the step does not scroll to it.",
+        "fix": "In Studio, open the step's settings, turn on Auto scroll to balloon and publish. A scripted scroll before the step is needed only if the page scrolls in a way the browser cannot."
       },
       "SEL-11": {
         "summary": "{{where}}: the selector holds {{count}} generated-looking value(s), which often change after a reload.",
@@ -2704,7 +2709,7 @@
       },
       "DOM-03": {
         "summary": "{{count}} list(s) draw only the rows in view ({{drawn}} drawn now), so a target further down is not in the page until it is scrolled to.",
-        "fix": "Scroll the row into view before the step, as the KB card describes; a selector cannot find a row that is not drawn."
+        "fix": "Scroll the row into view before the step, as the KB card describes. The step's Auto scroll to balloon setting does not help here: the player scrolls only to an element it has found, and a row that is not drawn cannot be found."
       },
       "DOM-04": {
         "summary": "Some interactive elements are covered, zero-sized or outside the view where a click would land; {{overlays}} element(s) sit at a very high z-index.",
@@ -2953,7 +2958,8 @@
       "reloadAndRetest": "Reload the page and ask again: a selector holding a generated value often stops matching after a reload.",
       "playWorkflow": "Play the workflow once in this tab, so the Apty Client loads its steps, then ask again.",
       "nameStep": "Name the step that fails (“step 3”), with the page where it fails open in this tab.",
-      "checkTiming": "Check that the element is there when the content runs (Apty retries once a second for 5 seconds), and that the item is published here and its segment matches.",
+      "checkTiming": "Check that the element is there when the content runs (the player looks for it again after each change of the page), and that the item is published here and its segment matches.",
+      "checkStepTiming": "Check that the element is on the page when the step starts: the player looks for it once a second for the step's wait, then skips an optional step and shows any other as broken.",
       "askDapty": "Open the widget's Ask Dapty chat on the page in this tab, ask the question again, then check again.",
       "checkKb": "Check what this application's AI knowledge holds in Admin (documents and connected repositories), and whether it covers the question.",
       "clickAsUser": "Ask Dapty again as the user, on the page where the item's visibility rule should pass, and click the suggestion.",
@@ -3012,6 +3018,7 @@
     "evidence": "Evidence",
     "fix": "Fix",
     "nextCheck": "Next check",
+    "stepWait": "The wait here is {{wait}}.",
     "clientVersionAllow": "Let the Agent read the Apty Client's version",
     "clientVersionGranted": "The Agent can read the Apty Client's version: ask again to re-check.",
     "clientVersionRefused": "Not allowed: tell me the Apty Client's version shown on chrome://extensions.",

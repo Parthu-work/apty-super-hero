@@ -242,6 +242,22 @@ export function elementRow(
   condition: string,
   page: PageFacts4x,
 ): Finding {
+  return page.markers?.includes(elementKey(g))
+    ? {
+        ...at(g, condition, "Element"),
+        source: "page",
+        label: `The player itself found the ${g.noun}'s element on this page and marked it`,
+        status: "pass",
+        evidence: [`data-apty-${g.noun}-${String(g.item.id)} is on the page`],
+      }
+    : probedElementRow(g, condition, page);
+}
+
+function probedElementRow(
+  g: Item4x,
+  condition: string,
+  page: PageFacts4x,
+): Finding {
   const type = Number(g.item.elementIdentificationType);
   const kind =
     ELEMENT_TYPES[type] ?? `type ${String(g.item.elementIdentificationType)}`;

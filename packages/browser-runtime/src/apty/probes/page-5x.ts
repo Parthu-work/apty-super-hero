@@ -10,6 +10,11 @@ import { type ConfigHost, configHostsOf } from "../diagnosis/platform-5x.js";
 import { crossOriginFramesOnTab } from "./frame-urls.js";
 import { type PageBuiltIns, readBuiltInsInPage } from "./page-built-ins.js";
 import { cspMetaPoliciesInPage, type PageCsp, pageCspOf } from "./page-csp.js";
+import {
+  type PlayerOnPage,
+  playerConfigOf,
+  playersOf,
+} from "./page-players.js";
 import { presenceOnTab, tabAptyPage } from "./tab-page.js";
 
 function loadedAtInPage(): number {
@@ -171,6 +176,7 @@ export async function pageFacts5xOnTab(
   injectedUrls?: InjectedUrls5x;
   routeMoved?: ("path" | "search" | "hash")[];
   frameUrls?: string[];
+  players?: PlayerOnPage[];
 }> {
   if (tabId === undefined) return {};
   const [
@@ -249,8 +255,8 @@ export async function pageFacts5xOnTab(
       .catch(() => undefined),
     crossOriginFramesOnTab(tabId).catch(() => undefined),
   ]);
-  const config =
-    probe?.ok && probe.config.version === "5.x" ? probe.config : undefined;
+  const config = playerConfigOf(probe, "5.x");
+  const players = playersOf(probe);
   const mode = config?.mode;
   const configHosts =
     mode === "extension" && config ? configHostsOf(config) : [];
@@ -274,6 +280,7 @@ export async function pageFacts5xOnTab(
       : undefined;
   return {
     ...(frameUrls ? { frameUrls } : {}),
+    ...(players.length > 0 ? { players } : {}),
     ...(routeMoved ? { routeMoved } : {}),
     ...(csp ? { csp } : {}),
     ...(injectedUrls ? { injectedUrls } : {}),

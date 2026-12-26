@@ -8,6 +8,8 @@
 /** Conditions whose every ✗ rests on an inference: each is a candidate. */
 export const INFERRED_CONDITIONS: ReadonlySet<string> = new Set([
   "C-8",
+  "COEX4-01",
+  "COEX5-01",
   "C-17",
   "C-19",
   "CAP-07/5x",
