@@ -38,6 +38,7 @@ full commit-level history.
   - "It shows on first load but not after I navigate" is answered for tooltips, launchers, announcements and validations, not only workflows.
 - **Each rule cites its own KB card where one is known**; the rest cite their version's workflow card. `docs/development/kb-cards.json` lists them (ids and dates only), `npm run audit:kb-cards` checks it in preflight and CI, and `tooling/scripts/kb-refresh.mjs` is run by hand to find changed cards.
 - **The coverage audit compares every cited range with the release customers run**, and fails when the lines differ and the rule neither splits by release nor says why it stays the same.
+- **Fixed: "Read Apty's published files for the page" off now stops every read.** With the switch off, a question that needs the user (such as a workflow that does not start by itself), or a case with given IDs, still read files from the content host, the user's own history file included.
 
 ## 0.2.3 — 2026-12-18
 

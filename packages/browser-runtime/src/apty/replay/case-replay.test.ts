@@ -394,6 +394,52 @@ describe("createAptyFiles with a pinned context", () => {
   });
 });
 
+describe("with Settings' content file reads off", () => {
+  it("a pinned case's files are not requested, and the switch is the reason", async () => {
+    const { source, context, host } = await pinnedSource();
+    host.requested.length = 0;
+    const apty = createAptyFiles({
+      clientRecord: async () => "off",
+      cdnFallback: async () => false,
+      replay: () => ({ source, context }),
+    });
+    const read = await apty.files({ tabId: 1 }, undefined, ["workflow.json"]);
+    expect(read.connection).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("turned off in Settings"),
+    });
+    expect(host.requested).toEqual([]);
+  });
+
+  it("the case's own source requests nothing, so neither the page's user nor named IDs read a file", async () => {
+    const host = contentHost();
+    vi.stubGlobal("fetch", host.fetchImpl);
+    try {
+      setReplaySourceFactoryForTests((deps) => createReplaySource(deps));
+      const { source } = caseReplay("reads-off");
+      const ids = { tenantId: TENANT, applicationId: APP, contentURL: CDN };
+      const named = await source.resolveContext({ ...ids, environmentId: ENV });
+      if (!named.ok) throw new Error(named.detail);
+      host.requested.length = 0;
+
+      settings.value = { ...settings.value, aptyCdnFallback: false };
+      expect(await source.resolveContext(ids)).toMatchObject({ ok: false });
+      expect(
+        await source.fetchFile(named.context, "app-data.json"),
+      ).toMatchObject({ ok: false, failure: "reads_off" });
+      expect(host.requested).toEqual([]);
+
+      settings.value = { ...settings.value, aptyCdnFallback: true };
+      await source.fetchFile(named.context, "app-data.json");
+      expect(host.requested).toContain(
+        `${CDN}/tenant-${TENANT}/app-${APP}/app-data.json`,
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe("a pinned 4.x context", () => {
   it("is judged by the 4.x packs, not taken for 5.x because the Agent fetched it", async () => {
     const source = createReplaySource({
