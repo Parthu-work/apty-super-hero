@@ -2863,6 +2863,30 @@ describe("the case's files as the browser reads them (D-3 findings)", () => {
     expect(result.caseRun?.issues.map((c) => c.ruleId)).toContain("CTX5-W5-03");
   });
 
+  it("ENV5-01: reads another environment only when the message names it", async () => {
+    const otherListOf = vi.fn(async () => []);
+    const respond = createDiagnosisResponder({
+      filesOf: readsOf(capture() as Record<string, unknown>),
+      pageUrlOf: async () => PAGE,
+      intakeOf: async () => ready,
+      otherListOf,
+    });
+    const rows = async (said: string, conversationId: string) => {
+      const answer = await respond(said, {
+        runContext: { conversationId, tabId: 3 },
+      });
+      if (!isLocalAnswer(answer)) throw new Error("expected a local answer");
+      const result = ((await answer.final) ?? answer).result as DiagnosisResult;
+      return result.caseRun?.rows.filter((r) => r.ruleId === "ENV5-01") ?? [];
+    };
+    const problem = "My workflow 'Take a tour' is not visible in the widget";
+    expect(await rows(problem, "env-none")).toEqual([]);
+    expect(otherListOf).not.toHaveBeenCalled();
+    expect(
+      await rows(`${problem}, but it is in Production`, "env-named"),
+    ).toHaveLength(3);
+  });
+
   it.each([
     [
       "5.x",

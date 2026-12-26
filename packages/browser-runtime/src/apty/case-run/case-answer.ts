@@ -17,6 +17,11 @@ import {
 } from "@apty/agent-core";
 import { announcement5x } from "../diagnosis/announcement-5x.js";
 import { checklist5x } from "../diagnosis/checklist-5x.js";
+import {
+  environmentDiff4x,
+  environmentDiff5x,
+  withEnvironmentDiff,
+} from "../diagnosis/environment-diff.js";
 import { withFrameCoverage4x } from "../diagnosis/frame-coverage.js";
 import { withIgnoreDomRegex } from "../diagnosis/ignore-dom.js";
 import { kc5x } from "../diagnosis/kc-5x.js";
@@ -94,6 +99,8 @@ type ReadOtherList = (
 export interface CaseRun4xSources {
   load(names: readonly string[]): Promise<ClientEvidence>;
   readOtherList?: ReadOtherList;
+  /** The SE's message, without the item's name. */
+  said?: string;
   readPage(request: Page4xRequest): Promise<Page4xRead | undefined>;
   pageUrl?: string;
   mode?: "extension" | "injected";
@@ -132,19 +139,33 @@ export async function runCase4x(
     symptoms: wanted,
     ...(query ? { query } : {}),
     ...(sources.step ? { step: sources.step } : {}),
-    groups: [...GROUPS_4X, otherApplications4x as CaseGroup<PageFacts4x>],
+    groups: [
+      ...GROUPS_4X,
+      otherApplications4x as CaseGroup<PageFacts4x>,
+      environmentDiff4x as CaseGroup<PageFacts4x>,
+    ],
     load: sources.load,
     itemIdOf: (evidence) => flowIdOf(evidence, query),
     prepare: async (evidence) =>
-      withOtherApplications(
-        await withValidatorRegex(
-          await withRegexOutcomes(evidence, sources.pageUrl),
+      withEnvironmentDiff(
+        await withOtherApplications(
+          await withValidatorRegex(
+            await withRegexOutcomes(evidence, sources.pageUrl),
+          ),
+          {
+            version: "4.x",
+            pageUrl: sources.pageUrl,
+            query,
+            symptoms,
+            ...(sources.readOtherList
+              ? { readList: sources.readOtherList }
+              : {}),
+          },
         ),
         {
           version: "4.x",
           pageUrl: sources.pageUrl,
-          query,
-          symptoms,
+          said: sources.said,
           ...(sources.readOtherList ? { readList: sources.readOtherList } : {}),
         },
       ),
@@ -371,6 +392,8 @@ export function packAsGroup(result: DiagnosisResult): CaseGroup<unknown> {
 export interface CaseRun5xSources {
   load(names: readonly string[]): Promise<ClientEvidence>;
   readOtherList?: ReadOtherList;
+  /** The SE's message, without the item's name. */
+  said?: string;
   prepare?(evidence: ClientEvidence): Promise<ClientEvidence>;
   pageUrl?: string;
   mode?: "extension" | "injected";
@@ -454,6 +477,7 @@ export async function runCase5x(
       theme5x as CaseGroup<unknown>,
       logs5x as CaseGroup<unknown>,
       otherApplications5x as CaseGroup<unknown>,
+      environmentDiff5x as CaseGroup<unknown>,
       pagePlayers5x as CaseGroup<unknown>,
       playerLists5x as CaseGroup<unknown>,
     ],
@@ -469,17 +493,27 @@ export async function runCase5x(
         : undefined;
     },
     prepare: async (evidence) =>
-      withOtherApplications(
-        await withIgnoreDomRegex(
-          await withValidatorRegex(
-            sources.prepare ? await sources.prepare(evidence) : evidence,
+      withEnvironmentDiff(
+        await withOtherApplications(
+          await withIgnoreDomRegex(
+            await withValidatorRegex(
+              sources.prepare ? await sources.prepare(evidence) : evidence,
+            ),
           ),
+          {
+            version: "5.x",
+            pageUrl: sources.pageUrl,
+            query,
+            symptoms,
+            ...(sources.readOtherList
+              ? { readList: sources.readOtherList }
+              : {}),
+          },
         ),
         {
           version: "5.x",
           pageUrl: sources.pageUrl,
-          query,
-          symptoms,
+          said: sources.said,
           ...(sources.readOtherList ? { readList: sources.readOtherList } : {}),
         },
       ),

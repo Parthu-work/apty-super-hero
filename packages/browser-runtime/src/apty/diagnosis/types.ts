@@ -160,6 +160,24 @@ export interface ClientEvidence {
   ruleEval?: RuleEvaluation;
   /** A-10: more than one application matches the page (`other-applications.ts`). */
   otherApplications?: OtherApplications;
+  /** ENV4-01, ENV5-01: the environment the SE named beside the page's own (`environment-diff.ts`). */
+  environmentDiff?: EnvironmentDiff;
+}
+
+/** One file of two environments: item names, or for a script which side lacks it. */
+export interface EnvironmentFileDiff {
+  onlyHere: string[];
+  onlyOther: string[];
+  changed: string[];
+  script?: "none-here" | "none-there" | "different";
+}
+
+export interface EnvironmentDiff {
+  applicationId: string;
+  here: { id: string; name: string };
+  other: { id: string; name: string };
+  /** Undefined for a file not read in both. */
+  files: Record<string, EnvironmentFileDiff | undefined>;
 }
 
 /** The applications matching the page, in the player's order, and the second one's list when it was read. */
@@ -365,7 +383,9 @@ export type RuleId =
   | "LD5-FRM5-01"
   | "DV5-01"
   | "DV5-02"
-  | "DV4-01";
+  | "DV4-01"
+  | "ENV4-01"
+  | "ENV5-01";
 
 export type GateId =
   | "data"

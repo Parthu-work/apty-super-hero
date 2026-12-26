@@ -2700,6 +2700,7 @@ async function runCaseRoute(
         return { ...got, files: { ...got.files, [user.name]: user } };
       }
     : loadOnce;
+  const said = query ? input.replaceAll(query, " ") : input;
   const readOtherList = sources.otherListOf
     ? (applicationId: string, environmentId: string, file: string) =>
         sources.otherListOf?.(runContext, applicationId, environmentId, file) ??
@@ -2735,6 +2736,7 @@ async function runCaseRoute(
       ? await runCase4x(symptoms, query, {
           load: loadCase,
           ...(readOtherList ? { readOtherList } : {}),
+          said,
           readPage: async (request) =>
             (await sources.page4xOf?.(runContext, request)) ?? undefined,
           ...(pageUrl ? { pageUrl } : {}),
@@ -2750,6 +2752,7 @@ async function runCaseRoute(
       : await runCase5x(symptoms, query, settled.result, {
           load: loadCase,
           ...(readOtherList ? { readOtherList } : {}),
+          said,
           ...((await sources.page5xOf?.(runContext).catch(() => undefined)) ??
             {}),
           ...(sources.scriptLookupsOf

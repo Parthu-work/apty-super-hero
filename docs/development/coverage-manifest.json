@@ -17614,6 +17614,104 @@
       ],
       "note": "",
       "symptoms": ["S-TOOLTIP", "S-LAUNCHER", "S-VALIDATION", "S-STEP"]
+    },
+    {
+      "id": "ENV4-01",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "The SE names another environment of the same application: its segment script and announcements are compared with those of the page's environment; segments and rules are one set per application.",
+      "decidedBy": "F",
+      "group": "Context",
+      "status": "verified",
+      "ruleIds": ["ENV4-01"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+          "path": "player3.0/src/api/backend.ts",
+          "from": 286,
+          "to": 290,
+          "what": "the application-level path",
+          "sha256": "fe45047bbaca12b92d5cb5541dc4c95eb8420b99040f5b45ea74bddf597dbbcd"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+          "path": "player3.0/src/api/backend.ts",
+          "from": 307,
+          "to": 316,
+          "what": "the segment script is per environment",
+          "sha256": "9851099c04897a0f7a37d8b74b2b10b1ec619e3ac5d0d1347bb91cc90055a3aa"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+          "path": "player3.0/src/api/backend.ts",
+          "from": 445,
+          "to": 448,
+          "what": "segments.json is per application",
+          "sha256": "b94ea83dfcf98f5710de1bf7a790fe40ad106cdbe9aba4f1c62a77f280ab6aba"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+          "path": "player3.0/src/api/backend.ts",
+          "from": 469,
+          "to": 472,
+          "what": "rules.json is per application",
+          "sha256": "492f6b4f9d6471ff36c3f8c9b56a9b86ea786812aa4ef3822a16c4a02d482953"
+        }
+      ],
+      "note": "",
+      "symptoms": [
+        "S-LOCALE",
+        "S-ANNOUNCE",
+        "S-LIST",
+        "S-AUTO",
+        "S-TOOLTIP",
+        "S-LAUNCHER",
+        "S-VALIDATION"
+      ]
+    },
+    {
+      "id": "ENV5-01",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "The SE names another environment of the same application: its segments, rules and announcements are compared with those of the page's environment.",
+      "decidedBy": "F",
+      "group": "Context",
+      "status": "verified",
+      "ruleIds": ["ENV5-01"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+          "path": "packages/libs/shared/cdn-api/src/application-environment-files.ts",
+          "from": 167,
+          "to": 181,
+          "what": "announcements and segments are environment files",
+          "sha256": "f8289bf3240ba7e2153b075ec9bb4e097a280f0d81b32bcd424f3bc5a0563a37"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+          "path": "packages/libs/shared/cdn-api/src/application-environment-files.ts",
+          "from": 196,
+          "to": 196,
+          "what": "rules are an environment file",
+          "sha256": "9c9a0f3c135fb53d37c35bf958c3cf662eff571b87cb43f55d20321d6699509b"
+        }
+      ],
+      "note": "",
+      "symptoms": [
+        "S-LOCALE",
+        "S-ANNOUNCE",
+        "S-LIST",
+        "S-AUTO",
+        "S-TOOLTIP",
+        "S-LAUNCHER",
+        "S-VALIDATION"
+      ]
     }
   ],
   "examined": [

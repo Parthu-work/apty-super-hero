@@ -101,6 +101,8 @@ export const RULE_LABELS: Readonly<Record<string, string>> = {
   "DV4-01": "Elements the player itself marked on the page",
   "DV5-01": "Segments the dev-mode panel lists against the Agent results",
   "DV5-02": "Rules the dev-mode panel lists against the Agent results",
+  "ENV4-01": "This page and the other environment you named",
+  "ENV5-01": "This page and the other environment you named",
   "FL4-D-04": "Segment keys read from the application's session",
   "FL4-D-06": "Window-variable reads in rules through window.var.js",
   "FL4-D-09": "Flow control in the step's script",
