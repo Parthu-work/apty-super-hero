@@ -1170,7 +1170,7 @@
       "id": "D-10",
       "aliases": [],
       "version": "4.x",
-      "condition": "4.x custom-js.js runs once per frame per page load in Sval with letzNavApi; page globals are invisible in extension mode; it is also fetched as the SSO token probe.",
+      "condition": "4.x custom-js.js runs once per frame per page load in Sval with letzNavApi; page globals are invisible in extension mode; it is also fetched as the SSO token probe. Injected with the isolation bundle, document in it is the player's own frame's and window.parent.document the page's.",
       "decidedBy": "F+E",
       "group": "Scripts",
       "status": "verified",
@@ -1232,6 +1232,15 @@
             "gate": "mayHaveWidgetSso",
             "note": "No release has the SSO helpers."
           }
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/isolation.helpers.ts",
+          "from": 137,
+          "to": 137,
+          "what": "windowObject is window.parent with the isolation bundle; custom-js.js's bare document is not",
+          "sha256": "35801075029c23fe81cfcc32d09306f0aa2b80073c1c68150162e9562622bbb7"
         }
       ],
       "note": "The §11(C) citation script-execution.effects.ts:79-87,103 is wrong because the file has 52 lines; the broadcast is at :25-33,48-49. That page globals are invisible is inferred."
@@ -6624,7 +6633,7 @@
       "id": "SCR-01/4x",
       "aliases": [],
       "version": "4.x",
-      "condition": "A 4.x script file (segment-js.js, custom-js.js, custom-css.css) is empty or is the {\"status\":404} JSON or an error page; the player blanks only the exact 404 JSON for JS files and runs anything else as code.",
+      "condition": "A 4.x script file (segment-js.js, custom-js.js, custom-css.css) is empty or is the {\"status\":404} JSON or an error page. The Extension player blanks only the exact 404 JSON, for JS files; the injected player does not, and runs it as code; both run anything else as code.",
       "decidedBy": "F",
       "group": "Scripts",
       "status": "verified",
@@ -6647,6 +6656,15 @@
           "to": 34,
           "what": "EXECUTE_ADVANCED_JS treats a non-JSON body as published code and runs it",
           "sha256": "468303f83066d594fcdaf6fa1d8a470d6e5dd1a9602676e148cfe3ce6205910a"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/api/requests/send-request.ts",
+          "from": 84,
+          "to": 90,
+          "what": "the injected fetch hands the body on with no such test",
+          "sha256": "1e9021655cc45181a520067355815bb000e04bccd9da82ab34c127fb2e82db7c"
         }
       ],
       "note": ""
@@ -6655,7 +6673,7 @@
       "id": "SCR-02/4x",
       "aliases": [],
       "version": "4.x",
-      "condition": "Each 4.x script parses with the wrapper the player uses (Sval function body, 'use strict' letzNavApi wrapper, new Function body, async CREATE_SEGMENT_SCRIPT wrapper, validator field/context).",
+      "condition": "Each 4.x script parses with the wrapper the player uses (Sval function body, for custom-js.js in every release, 'use strict' letzNavApi wrapper, new Function body, async CREATE_SEGMENT_SCRIPT wrapper, validator field/context).",
       "decidedBy": "F",
       "group": "Scripts",
       "status": "verified",
@@ -8794,7 +8812,7 @@
       "condition": "A script with no return gives a no-result value: element lookup -> not found, validator -> invalid, DOM_CHANGE -> nothing merged, rule customScript -> false.",
       "decidedBy": "F",
       "group": "Scripts",
-      "status": "verified",
+      "status": "inferred",
       "ruleIds": ["SCR-04"],
       "ranges": [
         {
@@ -8843,7 +8861,7 @@
           "sha256": "8fa670cb2a1b6dae625d8673da127e2e7fb799ee6613d3f276ef6b7623d55041"
         }
       ],
-      "note": ""
+      "note": "The player skips a DOM_CHANGE result of null without a word (bindings :158-169), so a script that only ever returns nothing or null is reported; whether it means to is not in the file, so that row is a candidate."
     },
     {
       "id": "SCR-05/5x",
@@ -8852,7 +8870,7 @@
       "condition": "A script uses apty.* where the player passes no apty: rule customScript (every frame) and APPLICATION_LOAD in iframes; apty is undefined there and the script throws a TypeError.",
       "decidedBy": "F",
       "group": "Scripts",
-      "status": "verified",
+      "status": "inferred",
       "ruleIds": ["SCR-05"],
       "ranges": [
         {
@@ -8892,7 +8910,7 @@
           "sha256": "2e8b243a0c29af4c44f7b71dd78c6c9c16e17a796d23f233d4d00fd278f87a2a"
         }
       ],
-      "note": ""
+      "note": "The load scripts run in every mode. That one using apty with no test of window.top or of apty fails in the page's iframes is read from its text, so that row is a candidate."
     },
     {
       "id": "SCR-06/5x",
@@ -9256,7 +9274,7 @@
       "id": "SCR-23/5x",
       "aliases": [],
       "version": "5.x",
-      "condition": "A 5.x rule, click, announcement or application script still running after 5 s is abandoned: the player reads its result as null (rule false, no augmentation). A literal setTimeout of 5000 ms or more in a script that awaits is reported, inferred from the text. A script that awaits inside a loop and uses setTimeout (polling until the page is ready) is reported too, inferred: how long it runs depends on the page. A loop with a literal bound (for, while or for-of over an array literal) is timed as its passes times its literal setTimeout delay and reported at 5 s or more; an open while loop that awaits is a poll.",
+      "condition": "A 5.x click, announcement or application script still running after 5 s is abandoned: the player reads its result as null. A rule script has less: its answer must arrive within 500 ms, and the player asks 15 times, 1 s apart, running the script anew each time; with none in time the rule is not met from 5.2.5, and before it no rule of that pass gets a new result. A literal setTimeout at or over the limit in a script that awaits is reported, inferred from the text. A script that awaits inside a loop and uses setTimeout (polling until the page is ready) is reported too, inferred: how long it runs depends on the page. A loop with a literal bound (for, while or for-of over an array literal) is timed as its passes times its literal setTimeout delay; an open while loop that awaits is a poll.",
       "decidedBy": "F",
       "group": "Scripts",
       "status": "inferred",
@@ -9279,6 +9297,49 @@
           "to": 262,
           "what": "Rule scripts go through ScriptRunner.run",
           "sha256": "c2148fb51328e0be9a55c0d45ddec74a9f4675a4786a4f4ef7cd2e866e5f2c73"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/tool-items/rule-engine/player-rule-evaluation.bindings.ts",
+          "from": 38,
+          "to": 38,
+          "what": "15 tries of 500 ms, 1000 ms apart, for the rule engine's element and script calls",
+          "sha256": "68bab3d9231cab38f5787d30b1da305da43fd8d193c22d44a8815ce07680a122"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/tool-items/rule-engine/player-rule-evaluation.bindings.ts",
+          "from": 98,
+          "to": 102,
+          "what": "executeScript of a rule uses that retry",
+          "sha256": "ff32d795e42ab52d641c2eacadf1029257fc41ebb0bf4f4014b787065d6fc79c"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/messaging/src/chrome-window-transport.ts",
+          "from": 60,
+          "to": 102,
+          "what": "each try is a new request; the last one throws \"Operation failed after 15 attempts\"",
+          "sha256": "557cbe16ac4b3f4530f5d68efd216e31cf259d6030325675ab59fd7f9e30b36c"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/rules-evaluation/src/evaluation/rule-evaluation.service.ts",
+          "from": 109,
+          "to": 114,
+          "what": "Promise.all: one rule that throws leaves the pass with no results",
+          "sha256": "e6febf9d8202c256622f83d3da9dac93b9a97be9fe232ab8cf0b67fcac6a14cb",
+          "release": {
+            "from": 116,
+            "to": 128,
+            "sha256": "e41f37425aaf7268b14ad1202936ac6ae84b78a0ae4306f056e6a1c988f31279",
+            "gate": "RULE_FAILS_ALONE_FROM",
+            "note": "From 5.2.5 allSettled: only that rule is read as not met."
+          }
         }
       ]
     },
@@ -9467,6 +9528,62 @@
         }
       ],
       "note": "The user-tracking cache is at :105-150 (the inventory cited :109-142)."
+    },
+    {
+      "id": "SCR-26/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A 5.x rule script is true if any frame's answer is, but only once the top frame and every ready iframe have answered: one that fails makes it false, and one silent for 500 ms uses up the rule's 15 tries. Reported when an iframe did not answer the Agent, which says nothing certain about the player's own iframe script.",
+      "decidedBy": "F+P",
+      "group": "Scripts",
+      "status": "inferred",
+      "ruleIds": ["SCR-26"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-content-script/src/main/messaging/ipc.service.ts",
+          "from": 253,
+          "to": 266,
+          "what": "Promise.all over the frames in a try whose catch returns false; some(Boolean)",
+          "sha256": "0cdcdf1a720914806ab459eab0efdff3931d3618cd695d69d0d918b623a25d4e"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-content-script/src/iframe/messaging/ipc.service.ts",
+          "from": 188,
+          "to": 199,
+          "what": "each iframe does the same for its own child frames",
+          "sha256": "f9ef1d019a704acf479dd7060cc25a5f717113faf3cc8bc97ec42a7b9564040e"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/tool-items/rule-engine/player-rule-evaluation.bindings.ts",
+          "from": 98,
+          "to": 102,
+          "what": "the rule's call: 15 tries of 500 ms",
+          "sha256": "ff32d795e42ab52d641c2eacadf1029257fc41ebb0bf4f4014b787065d6fc79c"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/rules-evaluation/src/evaluation/rule-evaluation.service.ts",
+          "from": 109,
+          "to": 114,
+          "what": "Promise.all: one rule that throws leaves the pass with no results",
+          "sha256": "e6febf9d8202c256622f83d3da9dac93b9a97be9fe232ab8cf0b67fcac6a14cb",
+          "release": {
+            "from": 116,
+            "to": 128,
+            "sha256": "e41f37425aaf7268b14ad1202936ac6ae84b78a0ae4306f056e6a1c988f31279",
+            "gate": "RULE_FAILS_ALONE_FROM",
+            "note": "From 5.2.5 allSettled: only that rule is read as not met."
+          }
+        }
+      ],
+      "note": ""
     },
     {
       "id": "W5-01",

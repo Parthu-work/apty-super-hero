@@ -172,6 +172,7 @@ export function page4xRequest(
   evidence: ClientEvidence,
   flowId: string | undefined,
   items: Page4xRequest["steps"] = [],
+  query?: string,
 ): Page4xRequest {
   const appData = jsonOf(evidence, "app-data.json");
   const baseTag = text(
@@ -181,8 +182,8 @@ export function page4xRequest(
     )?.baseTag,
   );
   const steps = flowId ? records(jsonOf(evidence, flowStepsFile(flowId))) : [];
-  const lookups = scriptLookupRefs("4.x", evidence);
-  const worldReads = scriptWorldReadRequest("4.x", evidence);
+  const lookups = scriptLookupRefs("4.x", evidence, query);
+  const worldReads = scriptWorldReadRequest("4.x", evidence, query);
   const shadowSteps = steps.flatMap(shadowStep4x);
   return {
     ...(hasIgnoreConditions4x(evidence) ? { ignoreChain: true as const } : {}),
@@ -205,7 +206,7 @@ export function page4xRequest(
       )
       .concat(items)
       // Last, so the 200-item page read never drops a step for them.
-      .concat(scriptFrameItems4x(evidence)),
+      .concat(scriptFrameItems4x(evidence, query)),
   };
 }
 

@@ -2589,7 +2589,12 @@ async function runCaseRoute(
   if (symptoms.length === 0 || !filesOf) {
     return runRoute(route, sources, runContext, policy);
   }
-  const query = "query" in route ? route.query : undefined;
+  const query =
+    "query" in route
+      ? route.query
+      : symptoms.includes("S-SCRIPT")
+        ? namesGivenIn(input)[0]
+        : undefined;
   const pageUrl = await sources.pageUrlOf(runContext);
   const given = intake.fields.find((f) => f.field === "version")?.value;
   const version =

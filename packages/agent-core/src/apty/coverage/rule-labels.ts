@@ -302,6 +302,7 @@ export const RULE_LABELS: Readonly<Record<string, string>> = {
   "SCR-23": "Scripts the 5.x player stops waiting for",
   "SCR-24": "Element scripts returning something other than one element",
   "SCR-25": "4.x scripting API in a 5.x script",
+  "SCR-26": "Rule script answers from every frame",
   "SEL-00": "The element's identification type and selector setup",
   "SEL-01": "The element record in the published file",
   "SEL-02": "The selector field of the active identification type",

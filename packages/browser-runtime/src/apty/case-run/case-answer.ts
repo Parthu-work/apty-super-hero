@@ -147,6 +147,7 @@ export async function runCase4x(
         evidence,
         flowId,
         toolElements4x(evidence, wanted, query),
+        query,
       );
       const read = async (r: Page4xRequest) =>
         withFrameCoverage4x(
@@ -447,8 +448,8 @@ export async function runCase5x(
         ...(sources.language ? { language: sources.language } : {}),
         ...(sources.htmlLang ? { htmlLang: sources.htmlLang } : {}),
       }).code;
-      const refs = scriptLookupRefs("5.x", evidence);
-      const scripts = scriptWorldReadRequest("5.x", evidence);
+      const refs = scriptLookupRefs("5.x", evidence, query);
+      const scripts = scriptWorldReadRequest("5.x", evidence, query);
       const world = {
         ...scripts,
         main: [...scripts.main, ...userSessionReads(evidence)],

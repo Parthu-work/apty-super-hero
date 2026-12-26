@@ -9,12 +9,13 @@ import {
   type AptyVersion,
   type Change4x,
   changedIn4x,
+  changedIn5x,
   clientRelease4x,
-  groupsForVersion,
   type InventoryFile,
   inventory,
   NONCE_FROM,
   parseScript,
+  RULE_FAILS_ALONE_FROM,
   type ScriptEntry,
   type ScriptKind,
   type SelectorRef,
@@ -23,6 +24,7 @@ import {
   type SymptomId,
   scriptVerdicts,
   staticFacts,
+  TOOL_SCRIPT_FILES,
   WRAPPERS,
 } from "@apty/agent-core";
 import { cardOf } from "../diagnosis/cards.js";
@@ -40,7 +42,8 @@ import {
   framePath4x,
   placeText,
 } from "../diagnosis/element-frames-4x.js";
-import { records } from "../diagnosis/pack-kit.js";
+import { namedItem4x } from "../diagnosis/item-gates-4x.js";
+import { records, resolveItems } from "../diagnosis/pack-kit.js";
 import {
   asksClient,
   clientVersionOf4x,
@@ -74,12 +77,35 @@ const STEP_SYMPTOMS = new Set<SymptomId>(["S-LAUNCH", "S-STEP"]);
 /** application-script.json's scripts, read by their own group. */
 const APPLICATION_SCRIPTS = new Set<ScriptKind>(["augmentation", "load"]);
 
-function filesOf(evidence: GroupInputBase["evidence"]): InventoryFile[] {
+/** The tooltip, launcher or validation the SE named, alone in its file; none when the name fits no item or several. */
+function namedAlone(
+  version: AptyVersion,
+  json: unknown,
+  query: string | undefined,
+): unknown[] {
+  if (!query) return [];
+  const items = records(json);
+  if (version === "4.x") {
+    const item = namedItem4x(items, query);
+    return item ? [item] : [];
+  }
+  const found = resolveItems(items, query);
+  return found.length === 1 ? found : [];
+}
+
+function filesOf(
+  version: AptyVersion,
+  { evidence, query }: Pick<GroupInputBase, "evidence" | "query">,
+): InventoryFile[] {
   return Object.values(evidence.files)
     .filter((f) => f.status === "ok" || f.status === "empty")
     .map((f) => ({
       name: f.name,
-      ...(f.json !== undefined ? { json: f.json } : {}),
+      ...(TOOL_SCRIPT_FILES.includes(f.name)
+        ? { json: namedAlone(version, f.json, query) }
+        : f.json !== undefined
+          ? { json: f.json }
+          : {}),
       ...(f.text !== undefined ? { text: f.text } : {}),
     }));
 }
@@ -91,7 +117,7 @@ function scriptFindings(
 ): Finding[] {
   const unread =
     version === "4.x" ? segmentResultUnread(input.evidence) : undefined;
-  return inventoryFor(version, filesOf(input.evidence), input.page)
+  return inventoryFor(version, input)
     .filter((script) => keep(script.kind))
     .flatMap((script) =>
       scriptVerdicts(script).map((verdict): Finding => {
@@ -142,11 +168,12 @@ function lookupsOf(
 export function scriptWorldReadRequest(
   version: AptyVersion,
   evidence: GroupInputBase["evidence"],
+  query?: string,
 ): WorldReadRequest {
   return worldReadRequest(
     version,
     evidence,
-    inventory(version, filesOf(evidence)),
+    inventory(version, filesOf(version, { evidence, query })),
   );
 }
 
@@ -157,11 +184,7 @@ function worldFindings(
   keep: (kind: ScriptKind) => boolean,
   withSegmentsAndRules: boolean,
 ): Finding[] {
-  const entries = inventoryFor(
-    version,
-    filesOf(input.evidence),
-    input.page,
-  ).filter((s) => keep(s.kind));
+  const entries = inventoryFor(version, input).filter((s) => keep(s.kind));
   return worldReadRows(version, input, entries, withSegmentsAndRules);
 }
 
@@ -169,9 +192,12 @@ function worldFindings(
 export function scriptLookupRefs(
   version: AptyVersion,
   evidence: GroupInputBase["evidence"],
+  query?: string,
 ): SelectorRef[] {
   const refs = new Map<string, SelectorRef>();
-  for (const { lookups } of lookupsOf(inventory(version, filesOf(evidence)))) {
+  for (const { lookups } of lookupsOf(
+    inventory(version, filesOf(version, { evidence, query })),
+  )) {
     for (const ref of lookups) {
       if (refs.size < MAX_CASE_LOOKUPS) refs.set(lookupKey(ref), ref);
     }
@@ -179,7 +205,7 @@ export function scriptLookupRefs(
   return [...refs.values()];
 }
 
-/** The 4.x step an element or step script belongs to. */
+/** The 4.x step, tooltip, launcher or validation an element or step script belongs to. */
 function stepOf4x(
   script: ScriptEntry,
   files: readonly InventoryFile[],
@@ -246,8 +272,9 @@ const frameItemId = (script: ScriptEntry, index: number) =>
 /** SCR-08/4x: the lookups of element and step scripts whose step is in a frame, to look for in that frame. */
 export function scriptFrameItems4x(
   evidence: GroupInputBase["evidence"],
+  query?: string,
 ): FrameStep4x[] {
-  const files = filesOf(evidence);
+  const files = filesOf("4.x", { evidence, query });
   return lookupsOf(inventory("4.x", files))
     .flatMap(({ script, lookups }) => {
       const framePath = scriptFramePath4x(script, files);
@@ -289,9 +316,9 @@ function lookupFindings(
   const seen = page?.lookups;
   if (!seen) return [];
   const condition = `SCR-08/${version === "4.x" ? "4x" : "5x"}`;
-  const files = filesOf(input.evidence);
+  const files = filesOf(version, input);
   return lookupsOf(
-    inventoryFor(version, files, page).filter((s) => keep(s.kind)),
+    inventoryFor(version, input).filter((s) => keep(s.kind)),
   ).flatMap(({ script, lookups }): Finding[] => {
     const subject = `${script.owner} → ${script.field}`;
     const base = {
@@ -330,12 +357,20 @@ function lookupFindings(
     }
     const framePath = version === "4.x" ? scriptFramePath4x(script, files) : [];
     // The 5.x player runs a rule script in the top frame and in every iframe,
-    // true if any frame's is (ipc.service.ts:256, iframe ipc.service.ts:191),
-    // and sends an element script to every iframe too
-    // (filter-iframe-tool-items.ts:82-89@719b998a).
-    const everyFrame =
+    // true if any frame's is once all have answered (ipc.service.ts:253-266,
+    // iframe ipc.service.ts:188-199@3f3adba), and sends an element script to
+    // every iframe too (filter-iframe-tool-items.ts:82-89@719b998a). Both
+    // players run a load script once in each frame (iframe
+    // ipc.service.ts:376-378@3f3adba; 4.x script-execution.service.ts:14-21@bbb4cbc).
+    const needsAll =
       version === "5.x" &&
       (script.kind === "rule" || script.kind === "element");
+    const everyFrame =
+      needsAll || script.kind === "load" || script.kind === "app";
+    const kind =
+      script.kind === "load" || script.kind === "app"
+        ? "application"
+        : script.kind;
     // The 4.x player runs rule scripts in the top window and a floating or
     // unframed step's scripts in the top frame; other scripts' frames are not traced.
     const topOnly4x =
@@ -343,7 +378,21 @@ function lookupFindings(
       (script.kind === "rule" ||
         script.kind === "element" ||
         script.kind === "step");
+    const silent =
+      script.version === "5.x" && script.kind === "rule"
+        ? Math.max(
+            0,
+            ...lookups.map((ref) => {
+              const read = seen[lookupKey(ref)];
+              return read?.state === "found" ? (read.inFrames?.unread ?? 0) : 0;
+            }),
+          )
+        : 0;
     const out: Finding[] = [];
+    const frameRows: Finding[] =
+      silent > 0
+        ? [silentFrameFinding(script, silent, input.evidence.playerRelease)]
+        : [];
     let unchecked = 0;
     lookups.forEach((ref, index) => {
       const which = `lookup ${index + 1} of ${lookups.length} (${LOOKUP_KIND[ref.how]})`;
@@ -411,7 +460,7 @@ function lookupFindings(
             row(
               "unknown",
               `finds ${top} in the top frame and a visible match only in a cross-origin iframe`,
-              `the injected player runs this ${script.kind} script only in frames where its own script is loaded, and a cross-origin iframe has it only if that iframe's page carries the Apty snippet, so whether the player sees that match is not known.`,
+              `the injected player runs this ${kind} script only in frames where its own script is loaded, and a cross-origin iframe has it only if that iframe's page carries the Apty snippet, so whether the player sees that match is not known.`,
             ),
           );
           return;
@@ -422,13 +471,13 @@ function lookupFindings(
             ? row(
                 "unknown",
                 `finds ${top} in the top frame or any iframe`,
-                `the player runs this ${script.kind} script in the top frame and in every iframe, and no frame of the page has a visible match for element ${which} now, so the script likely finds no usable element here. The player does not check a script's lookups itself, so this is a lead, not a decided cause.`,
+                `the player runs this ${kind} script in the top frame and in every iframe, and no frame of the page has a visible match for element ${which} now, so the script likely finds no usable element here. The player does not check a script's lookups itself, so this is a lead, not a decided cause.`,
                 tryIt,
               )
             : row(
                 "unknown",
                 `finds ${top} in the top frame`,
-                `the player also runs this ${script.kind} script in every iframe and uses what any frame finds; ${frames ? `${frames.unread} of the page's iframes did not answer` : "only the page's top frame was read"}, so this is not a lead.`,
+                `the player also runs this ${kind} script in every iframe${needsAll ? ", and a match in any of them counts only once every iframe has answered" : ""}; ${frames ? `${frames.unread} of the page's iframes did not answer` : "only the page's top frame was read"}, so this is not a lead.`,
               ),
         );
         return;
@@ -465,9 +514,10 @@ function lookupFindings(
         ),
       );
     });
-    if (out.length > 0) return out;
+    if (out.length > 0) return [...out, ...frameRows];
     if (unchecked > 0) {
       return [
+        ...frameRows,
         {
           ...base,
           label: `${subject}: ${unchecked} of its ${lookups.length} element lookups ${unchecked === 1 ? "was" : "were"} not checked`,
@@ -487,8 +537,36 @@ function lookupFindings(
         status: "pass",
         subject: `${script.id}:SCR-08`,
       },
+      ...frameRows,
     ];
   });
+}
+
+/**
+ * SCR-26/5x: the player asks the top frame and every ready iframe for a rule
+ * script's answer and needs them all: one that fails makes the answer false
+ * (`Promise.all` in a try, ipc.service.ts:253-266@3f3adba), and one that is
+ * silent for 500 ms uses up the 15 tries (SCR-23). An iframe that did not
+ * answer the Agent may answer the player, so this is a candidate.
+ */
+function silentFrameFinding(
+  script: ScriptEntry,
+  silent: number,
+  release: string | undefined,
+): Finding {
+  const change = changedIn5x(release, RULE_FAILS_ALONE_FROM);
+  return {
+    ruleId: "SCR-26",
+    condition: "SCR-26/5x",
+    group: "Scripts",
+    label: `${script.owner} → ${script.field}: needs an answer from every iframe, and ${silent} did not answer the Agent`,
+    status: "unknown",
+    candidate: true,
+    reason: `The player runs this rule script in the top page and in every iframe it runs in, and needs an answer from all of them: if one fails, the rule reads false even where another frame finds what it looks for; if one stays silent, the player gives up after 15 tries and ${change === "after" ? "the rule is not met" : change === "before" ? "no rule on the page gets a new result" : `the rule is not met (before player ${RULE_FAILS_ALONE_FROM}, no rule on the page gets a new result)`}. ${silent} of the page's iframes did not answer the Agent; whether they answer the player is not known.`,
+    fix: "Look in the page's console for a rule that could not be evaluated or an operation that failed after 15 attempts; if it is there, replace the script with a condition the player reads without the iframes, such as an element or window variable, and publish.",
+    evidence: [`${script.file}: ${script.field}`],
+    subject: `${script.id}:SCR-26`,
+  };
 }
 
 /** SCR-08/4x: one lookup of a framed step's script, in the frame the step's path leads to. */
@@ -546,10 +624,13 @@ function runScripts(
   version: AptyVersion,
   input: GroupInputBase & { page?: PageFacts4x | unknown },
 ): GroupOutput {
+  // The validation check reads its own validators.
+  const ownRows = input.symptoms.includes("S-VALIDATION");
   const findings = scriptFindings(
     version,
     input,
-    (kind) => !APPLICATION_SCRIPTS.has(kind),
+    (kind) =>
+      !APPLICATION_SCRIPTS.has(kind) && !(ownRows && kind === "validator"),
   );
   return collectCited(version, [
     ...findings,
@@ -970,24 +1051,23 @@ function stepWorld4x(page: unknown): StepWorld4x {
 /** The player's scripts for this page, each in the world it runs in. */
 const inventoryFor = (
   version: AptyVersion,
-  files: readonly InventoryFile[],
-  page: unknown,
+  input: Pick<GroupInputBase, "evidence" | "query"> & { page?: unknown },
 ) =>
   inventory(
     version,
-    files,
-    (page as PageFacts4x | PageFacts5x | undefined)?.mode,
-    stepWorld4x(page),
+    filesOf(version, input),
+    (input.page as PageFacts4x | PageFacts5x | undefined)?.mode,
+    stepWorld4x(input.page),
     version === "4.x"
       ? clientRelease4x(
-          (page as PageFacts4x | undefined)?.snippet?.clientVersion,
+          (input.page as PageFacts4x | undefined)?.snippet?.clientVersion,
         )
-      : undefined,
+      : input.evidence.playerRelease,
   );
 
 const scripts4xOf = (
   input: GroupInputBase & { page?: PageFacts4x | unknown },
-) => inventoryFor("4.x", filesOf(input.evidence), input.page);
+) => inventoryFor("4.x", input);
 
 /**
  * SCR-12: the page CSP stops what a 4.x script type needs (apty-assist
@@ -1126,6 +1206,7 @@ export const scripts5x: CheckGroupPack<
       ? []
       : [
           "rule.json",
+          ...(symptom === "S-SCRIPT" ? TOOL_SCRIPT_FILES : []),
           ...(STEP_SYMPTOMS.has(symptom) && context?.itemId
             ? [`workflow-${context.itemId}.json`]
             : []),
@@ -1147,6 +1228,8 @@ export const scripts4x: CheckGroupPack<
           "segment-js.js",
           "custom-css.css",
           "activities.json",
+          "custom-js.js",
+          ...(symptom === "S-SCRIPT" ? TOOL_SCRIPT_FILES : []),
           ...(STEP_SYMPTOMS.has(symptom) && context?.itemId
             ? [flowStepsFile(context.itemId)]
             : []),
@@ -1157,7 +1240,7 @@ export const scripts4x: CheckGroupPack<
 /**
  * The 5.x application scripts (application-script.json): DOM_CHANGE
  * scripts, whose results the player merges into window.aptyAugmentation
- * (SCR-14/5x), and APPLICATION_LOAD scripts. They run for the application,
+ * (SCR-04/5x, SCR-14/5x), and APPLICATION_LOAD scripts. They run for the application,
  * not per rule, so they are read as their own group beside the rule scripts.
  * In Extension mode their window writes stay in the isolated world (SCR-07/5x).
  */
@@ -1192,7 +1275,7 @@ export const applicationScripts5x: CheckGroupPack<
 };
 
 /** The DOM_CHANGE script findings that matter only through the keys the script sets. */
-const DOM_CHANGE_LEADS = new Set(["SCR-14", "SCR-08"]);
+const DOM_CHANGE_LEADS = new Set(["SCR-04", "SCR-14", "SCR-08"]);
 
 const isDomChangeLead = (f: Finding): boolean =>
   DOM_CHANGE_LEADS.has(f.ruleId) &&
