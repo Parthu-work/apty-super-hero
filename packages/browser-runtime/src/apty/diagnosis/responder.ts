@@ -2723,6 +2723,24 @@ async function streamedWhenSlow(
 ): Answering {
   const conversation = conversationOf(options.runContext);
   const channel = createRowChannel();
+  let shown: ChecklistRow[] = [];
+  const show = (row: ChecklistRow) => {
+    shown = withRow(shown, row);
+    channel.push(row);
+  };
+  // Owner U-1: what the live checklist showed stays above the result.
+  const withShown = <T>(output: T): T => {
+    const { checklist } = output as { checklist?: ChecklistRow[] };
+    return checklist
+      ? {
+          ...output,
+          checklist: checklist.reduce(
+            withRow,
+            keptChecklist(shown, currentValuePolicy()),
+          ),
+        }
+      : output;
+  };
   let unwatch = () => {};
   let timer: ReturnType<typeof setTimeout> | undefined;
   let onSlow: (lookup: ItemLookup) => void = () => {};
@@ -2730,9 +2748,9 @@ async function streamedWhenSlow(
     onSlow = resolve;
   });
   const answering = respond(input, options, (lookup) => {
-    channel.push(contextRow(lookup.intake));
+    show(contextRow(lookup.intake));
     unwatch = watchCaseFetches(conversation, (event) =>
-      channel.push(loadRow(event, intakeVersionOf(lookup.intake) ?? "unknown")),
+      show(loadRow(event, intakeVersionOf(lookup.intake) ?? "unknown")),
     );
     timer = setTimeout(() => onSlow(lookup), SLOW_LOOKUP_MS);
   }).finally(() => {
@@ -2754,7 +2772,8 @@ async function streamedWhenSlow(
   const final = answered
     .then(async (answer) => {
       for await (const row of answer.progress ?? []) channel.push(row);
-      return settledAnswer(answer);
+      const settled = await settledAnswer(answer);
+      return { ...settled, result: withShown(settled.result) };
     })
     .finally(() => channel.close());
   return {
@@ -2772,6 +2791,7 @@ async function streamedWhenSlow(
     final,
     after: answered
       .then((answer) => (answer.final ? answer.after : undefined))
+      .then((extra) => extra && withShown(extra))
       .catch(() => undefined),
   };
 }
