@@ -724,7 +724,7 @@ const LOST =
 /** What the migration itself left out: "the migration skipped …", its report, "9 launchers are missing", "items are missing". */
 const MIGRATION_LEFT_OUT = new RegExp(
   "\\bmigration (?:report|tool|job|run|log)s?\\b|" +
-    "\\bmigration (?:\\w+ )?(?:skip|miss|drop|los[et]|left|leave|omit|exclud|ignor)|" +
+    "\\bmigration (?:\\w+ )?(?:skip|miss|drop|los[et]|left|leave|omit|exclud\\w|ignor\\w)|" +
     `\\b(?:\\d+|some|several|many|most|half|a few|dozens|all)(?: of)?(?: (?:the|our|my|these))?(?: \\w+)? (?:${KIND_NOUN}|items?)s?\\b[^.?!]{0,30}\\b${LOST}\\b|` +
     `\\bitems (?:are |were |went |have |got )?${LOST}\\b`,
 );
