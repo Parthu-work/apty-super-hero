@@ -245,6 +245,7 @@ import {
   routesFor,
   type SymptomRoute,
   saysItsName,
+  saysKind,
   symptomOfKind,
   tidied,
   topicHintedIn,
@@ -1408,23 +1409,32 @@ const WORKFLOW_ONLY: ReadonlySet<SymptomId> = new Set([
   "S-STEP",
 ]);
 
-const KIND_SYMPTOMS: ReadonlySet<SymptomId> = new Set(
-  (Object.keys(KINDS) as ContentKind[]).map(symptomOfKind),
+const KIND_OF_SYMPTOM: ReadonlyMap<SymptomId, ContentKind> = new Map(
+  (Object.keys(KINDS) as ContentKind[]).map((kind) => [
+    symptomOfKind(kind),
+    kind,
+  ]),
 );
 
 /** The words may read as a workflow's ("the Owner help icon is floating"); once the item is known, its kind decides. */
 function symptomsOfItem(
   symptoms: readonly SymptomId[],
   kind: ContentKind | undefined,
+  /** The message without the item's name, which may hold another kind's word. */
+  words: string,
 ): SymptomId[] {
   if (!kind || kind === "workflow") return [...symptoms];
   const own = symptomOfKind(kind);
   // "The tooltip/launcher": both kinds are named, so both are checked.
   const bothNamed = symptoms.includes(own);
-  const others = (s: SymptomId) =>
-    WORKFLOW_ONLY.has(s) ||
-    (KIND_SYMPTOMS.has(s) && !bothNamed) ||
-    (s === "S-ONBOARD" && kind !== "checklist");
+  const others = (s: SymptomId) => {
+    const named = KIND_OF_SYMPTOM.get(s);
+    return (
+      WORKFLOW_ONLY.has(s) ||
+      (named !== undefined && !(bothNamed && saysKind(words, named))) ||
+      (s === "S-ONBOARD" && kind !== "checklist")
+    );
+  };
   return [...new Set(symptoms.map((s) => (others(s) ? own : s)))];
 }
 
@@ -1443,6 +1453,7 @@ function intakeSymptoms(
   const named = symptomsOfItem(
     checksFor(input, chosen).map((found) => found.symptom),
     grounded,
+    withoutName(input, "query" in route ? route.query : undefined),
   ).filter((symptom) => ENABLED_SYMPTOMS.has(symptom));
   if (named.length > 0) return named;
   if (
@@ -2729,7 +2740,11 @@ function answerQuestion(given: ResponderSources): LocalResponder {
       }
       route = identified.route;
       if (intake && "kind" in route) {
-        const own = symptomsOfItem(intake.symptoms, route.kind);
+        const own = symptomsOfItem(
+          intake.symptoms,
+          route.kind,
+          withoutName(input, route.typed ?? route.query),
+        );
         intake = { ...intake, symptoms: own };
       }
     }
