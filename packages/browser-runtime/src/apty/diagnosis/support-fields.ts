@@ -135,6 +135,10 @@ const BY_FAMILY: Record<string, Family> = {
   LO5: itemIn("application-locales.json"),
   LOAD: APPLICATION,
   ON4: itemIn("onboarding.json"),
+  OVR: {
+    "4.x": itemIn("segments.json", "rules.json", "flow.json"),
+    "5.x": itemIn("segment.json", "rule.json", "workflow.json"),
+  },
   SCH: ANY_ITEM,
   SCR: {
     "4.x": itemIn(
