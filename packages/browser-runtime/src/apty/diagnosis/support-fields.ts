@@ -125,6 +125,8 @@ const BY_FAMILY: Record<string, Family> = {
   FR4: itemIn("form.json"),
   KC4: itemIn("knowledge-content.json"),
   KC5: itemIn("knowledge-content.json"),
+  LAY4: itemIn("tenant-config.json"),
+  LAY5: ANY_ITEM,
   LC5: itemIn("workflow.json", STEPS_5X),
   LD4: APPLICATION,
   LD5: APPLICATION,
@@ -135,6 +137,14 @@ const BY_FAMILY: Record<string, Family> = {
   LO5: itemIn("application-locales.json"),
   LOAD: APPLICATION,
   ON4: itemIn("onboarding.json"),
+  OVR: {
+    "4.x": itemIn("segments.json", "rules.json", "flow.json"),
+    "5.x": itemIn("segment.json", "rule.json", "workflow.json"),
+  },
+  REL4: itemIn("segments.json", "launcher.json", STEPS_4X),
+  REL5: itemIn("rule.json", "application-locales.json", STEPS_5X),
+  SB4: itemIn(STEPS_4X, "flow.json", "segments.json"),
+  SB5: itemIn(STEPS_5X, "workflow.json", "segment.json"),
   SCH: ANY_ITEM,
   SCR: {
     "4.x": itemIn(
