@@ -13,6 +13,7 @@ const RUNTIME = join(ROOT, "packages/browser-runtime");
 
 const ENTRY = `
 export { createDiagnosisResponder, createGuideResponder } from "./src/apty/diagnosis/responder.ts";
+export { withSchemaDrops } from "./src/apty/diagnosis/schema-drops.ts";
 export { withRuleResults } from "./src/apty/diagnosis/rule-results.ts";
 export { answerRegexRequest } from "./src/apty/regex/answer.ts";
 export { daptyEvidenceFromCalls } from "./src/apty/diagnosis/dapty-parse.ts";
@@ -209,19 +210,17 @@ function sourcesOf(core, world) {
     elementProbeOf: () => probeOf(world),
     domHealthOf: async () => undefined,
     filesOf: async (_context, _id, names) =>
-      world.hostUnreachable
-        ? {
-            ...base,
-            files: Object.fromEntries(
-              names.map((name) => [name, { name, status: "failed" }]),
-            ),
-          }
-        : {
-            ...base,
-            files: Object.fromEntries(
-              names.map((name) => [name, served(name, world.files[name])]),
-            ),
-          },
+      core.withSchemaDrops({
+        ...base,
+        files: Object.fromEntries(
+          names.map((name) => [
+            name,
+            world.hostUnreachable
+              ? { name, status: "failed" }
+              : served(name, world.files[name]),
+          ]),
+        ),
+      }),
     otherListOf: async () => undefined,
     page5xOf: async () => ({
       mode: "extension",

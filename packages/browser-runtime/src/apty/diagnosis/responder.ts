@@ -246,6 +246,7 @@ import {
 } from "./router.js";
 import { withRuleRegistry } from "./rule-registry.js";
 import { withRuleResults } from "./rule-results.js";
+import { withSchemaDrops } from "./schema-drops.js";
 import { withStepPages5x } from "./step-pages-5x.js";
 import { withStepPlay5x } from "./step-play-5x.js";
 import { withStepWatch5x } from "./step-watch-5x.js";
@@ -1662,14 +1663,15 @@ function readingOncePerPass(sources: ResponderSources): ResponderSources {
       if (first.length === 0) return cached;
       const read = await readFirst(first);
       const envId = read.envId ?? cached.envId;
-      return {
+      // One half alone may not tell the player's version, which the drops need.
+      return withSchemaDrops({
         ...read,
         ...(envId ? { envId } : {}),
         files: { ...cached.files, ...read.files },
         observedNames: [
           ...new Set([...read.observedNames, ...cached.observedNames]),
         ],
-      };
+      });
     },
   };
 }
@@ -2030,6 +2032,9 @@ function rememberIntakeIds(intake: Intake): void {
   );
 }
 
+const severalKinds = (routes: readonly Route[]): boolean =>
+  new Set(routes.flatMap((r) => ("kind" in r ? [r.kind] : []))).size > 1;
+
 /**
  * Ask-first, first pass: the intake card with the words' kind, or the kind
  * left to the published content, and no content file read. Run checks
@@ -2165,17 +2170,19 @@ export function createDiagnosisResponder(
       !requested && asksAboutDapty(input)
         ? { packId: "dapty-conversation" }
         : undefined;
-    let found: CheckRoute | undefined =
-      requested ??
-      daptyRoute ??
-      routeSymptom(input) ??
-      routeSymptoms(input)[0]?.route;
+    const decided = requested ?? daptyRoute ?? routeSymptom(input);
+    const guesses = decided ? [] : routeSymptoms(input).map((r) => r.route);
+    let found: CheckRoute | undefined = decided ?? guesses[0];
     // The item is looked up in the published content before the words
     // decide it: a name with no kind word, a typo or a name the patterns
     // miss still picks its kind's check, on 4.x and 5.x alike. Only a
     // message with an Apty subject is looked up, and with ask-first on, not
     // before Run checks (ORG_POLICY.md `aptyAskFirst`).
-    const wordKind = found && "kind" in found ? found.kind : undefined;
+    // Words that fit two kinds ("popup") decide none: the content does.
+    const wordKind =
+      found && "kind" in found && !severalKinds(guesses)
+        ? found.kind
+        : undefined;
     let named: NamedItem[] | undefined;
     const answered =
       !picked && request?.item && isContentKind(request.kind)
@@ -2215,7 +2222,7 @@ export function createDiagnosisResponder(
     } else if (
       !daptyRoute &&
       !picked &&
-      wantsItem(input, found) &&
+      (severalKinds(guesses) || wantsItem(input, found)) &&
       mayNameItem(input, found)
     ) {
       const held =

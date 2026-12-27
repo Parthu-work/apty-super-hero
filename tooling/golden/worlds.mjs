@@ -186,8 +186,21 @@ const element5x = (n, cssSelector) => ({
   },
   id: id("d", n),
 });
-const tool = (n, name) => ({
+const SCREENSHOT = {
+  pixelRatio: 1,
+  screenDimension: { screenWidth: 1280, screenHeight: 720 },
+  elementRect: { top: 40, left: 40, width: 120, height: 32 },
+};
+/** What the player's schema requires of every tool: without one of these it drops the item. */
+const tool = (n, name, toolType, extra = {}) => ({
   ...stamp,
+  toolType,
+  applicationId: APP,
+  themeId: null,
+  order: null,
+  publish: [],
+  checkoutVersionId: null,
+  checkoutVersionNumber: null,
   id: id("9", n),
   sourceId: id("f", n),
   segmentIds: [],
@@ -199,6 +212,7 @@ const tool = (n, name) => ({
   isAiRecommended: false,
   name,
   locales: [{ locale: "en", contentHTML: "<p>Help</p>" }],
+  ...extra,
 });
 const workflow5x = (n, name) => ({
   ...stamp,
@@ -382,11 +396,9 @@ export function world5x() {
       [STEPS_FILE]: [step5x(1, 1, "#new"), step5x(2, 2, "#save")],
       "tooltip.json": [
         {
-          ...tool(1, "Owner help"),
+          ...tool(1, "Owner help", "TOOLTIP"),
+          screenshotConfig: SCREENSHOT,
           type: "ICON",
-          toolType: "TOOLTIP",
-          applicationId: APP,
-          themeId: null,
           autoPosition: true,
           distance: 8,
           position: 0,
@@ -397,16 +409,16 @@ export function world5x() {
       ],
       "launcher.json": [
         {
-          ...tool(2, "Start the tour"),
+          ...tool(2, "Start the tour", "LAUNCHER"),
+          screenshotConfig: SCREENSHOT,
           type: "ICON",
-          toolType: "LAUNCHER",
-          applicationId: APP,
           launcherAction: {
             launcherType: "WORKFLOW_STEP",
             toolId: id("c", 1),
-            stepId: null,
+            stepId: id("3", 1),
           },
-          themeId: null,
+          knowledgeContentId: null,
+          workflowStepId: null,
           autoPosition: true,
           distance: 8,
           position: 0,
@@ -415,7 +427,8 @@ export function world5x() {
       ],
       "validation.json": [
         {
-          ...tool(3, "Email check"),
+          ...tool(3, "Email check", "VALIDATION"),
+          screenshotConfig: SCREENSHOT,
           locales: [
             {
               locale: "en",
@@ -424,9 +437,6 @@ export function world5x() {
               regexValidatorMessage: "Enter a valid email",
             },
           ],
-          toolType: "VALIDATION",
-          applicationId: APP,
-          themeId: null,
           autoPosition: true,
           distance: 8,
           position: 0,
@@ -443,10 +453,24 @@ export function world5x() {
           element: element5x(13, "#email"),
         },
       ],
-      "announcement.json": [tool(4, "Quarter close")],
+      "announcement.json": [
+        tool(4, "Quarter close", "ANNOUNCEMENT", {
+          popupSourceId: null,
+          recurrenceConfig: { summary: "", type: "NONE" },
+          locales: [
+            {
+              locale: "en",
+              name: "Quarter close",
+              contentHTML: "<p>Help</p>",
+              contentJSON: { rows: [], x: 0, y: 0, width: 0, height: 0 },
+            },
+          ],
+        }),
+      ],
       "checklist.json": [
         {
-          ...tool(5, undefined),
+          ...tool(5, undefined, "CHECKLIST"),
+          enableSuccessMessage: false,
           locales: [
             { locale: "en", name: "Getting started", successMessage: "" },
           ],
@@ -455,19 +479,45 @@ export function world5x() {
       ],
       "knowledge-content.json": [
         {
-          ...tool(6, undefined),
+          ...tool(6, undefined, "KNOWLEDGE_CONTENT"),
+          contentURL: "",
+          description: null,
+          altText: null,
           locales: [{ locale: "en", name: "Sales playbook" }],
           hideFromWidget: false,
           type: "LINK",
         },
       ],
       "locales/en.json": { done: "Done" },
-      "theme.json": [{ ...stamp, id: id("7", 1), name: "Default" }],
+      "theme.json": [
+        {
+          ...stamp,
+          id: id("7", 1),
+          name: "Default",
+          ...Object.fromEntries(
+            [
+              "dialog",
+              "workflow",
+              "validation",
+              "tooltip",
+              "launcher",
+              "widget",
+              "palette",
+              "typography",
+              "button",
+            ].map((part) => [part, {}]),
+          ),
+          customCSS: null,
+        },
+      ],
       "application-locales.json": [
         {
           ...stamp,
           id: id("8", 1),
+          name: "English",
           localeCode: "en",
+          resources: {},
+          isRTL: false,
           enabled: true,
           isDefault: true,
         },

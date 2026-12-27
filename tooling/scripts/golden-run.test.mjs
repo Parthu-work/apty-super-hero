@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { CASES } from "../golden/cases.mjs";
+import { loadEngine } from "../golden/engine.mjs";
 import { scoreAnswer, summarize, worstOf } from "../golden/score.mjs";
 import { runGolden, tableOf, worldOf } from "./golden-run.mjs";
 
@@ -47,6 +48,32 @@ describe("the golden cases", () => {
         if (rule) assert.ok(RULE_LABELS.includes(`"${rule}"`), `${id} ${rule}`);
       }
     }
+  });
+
+  it("are about items the player keeps, but where the drop is the fault", async () => {
+    const { withSchemaDrops } = await loadEngine();
+    const dropped = ready.flatMap((c) => {
+      const world = worldOf(c);
+      const read = withSchemaDrops({
+        connection: { ok: true },
+        observedNames: Object.keys(world.files),
+        replayVersion: world.version,
+        files: Object.fromEntries(
+          Object.entries(world.files)
+            .filter(([, json]) => typeof json === "object" && !json.$status)
+            .map(([name, json]) => [name, { name, status: "ok", json }]),
+        ),
+      });
+      return Object.values(read.files).some(
+        (f) => f.dropped || f.wholeFileRejected,
+      )
+        ? [c.id]
+        : [];
+    });
+    assert.deepEqual(dropped, [
+      "4x-flow-without-steps",
+      "4x-onboarding-no-items",
+    ]);
   });
 
   it("name no host but the reserved example ones and Apty's public AI host", () => {

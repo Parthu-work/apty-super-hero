@@ -20,6 +20,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { WhichItemOutput } from "./item-identity.js";
 import { kindFiles, type Version } from "./named-item.js";
 import { createDiagnosisResponder, itemOfModel } from "./responder.js";
+import { withSchemaDrops } from "./schema-drops.js";
 import type {
   ClientEvidence,
   ContentKind,
@@ -321,6 +322,82 @@ describe.each(VERSIONS)("the item of a message, %s", (version) => {
     );
     // Asked for once more in the case, and not again after that.
     expect(reads.filter((o) => o === undefined)).toHaveLength(2);
+  });
+
+  it("still names the item the player drops when its file is read a second time", async () => {
+    const { file } = kindFiles(version, "announcement");
+    const published = evidenceOf(version);
+    // No text in any language: the player drops the row on both versions.
+    const files = {
+      ...published.files,
+      [file]: {
+        ...published.files[file],
+        json: [
+          { sourceId: "900", id: 900, name: "Policy update 2027", locales: [] },
+        ],
+      } as LoadedFile,
+    };
+    const filesOf = async (
+      _context: unknown,
+      _id: unknown,
+      names: readonly string[],
+    ): Promise<ClientEvidence> =>
+      withSchemaDrops({
+        ...published,
+        // The version is told from the files of this one read.
+        observedNames: names.filter((name) => name !== file),
+        files: Object.fromEntries(
+          names.flatMap((name) => {
+            const read = files[name];
+            return read ? [[name, read]] : [];
+          }),
+        ),
+      });
+    const got = await ask(
+      "the announcement 'Policy update 2027' is not showing",
+      version,
+      { more: { filesOf } },
+    );
+    expect(
+      [
+        ...(got.result?.verdict.causes ?? []),
+        ...(got.result?.caseRun?.issues ?? []),
+      ].map((c) => c.summary),
+    ).toContainEqual(expect.stringMatching(/^Dropped by the player/));
+  });
+
+  it.each([
+    ["New hire setup", "workflow"],
+    ["Policy update 2027", "announcement"],
+  ])("lets the content say what the '%s' popup is after Run checks", async (name, kind) => {
+    let ready = false;
+    const more = {
+      askFirstOf: async () => true,
+      intakeOf: async (
+        _context: unknown,
+        { symptoms }: { symptoms: Intake["symptoms"] },
+      ) =>
+        ({
+          symptoms,
+          groups: [],
+          fields: ready ? [{ field: "version", value: version }] : [],
+          missing: [],
+          openPage: false,
+          userCopyStep: false,
+          askFirst: !ready,
+          ready,
+        }) as unknown as Intake,
+    };
+    const text = `the '${name}' popup keeps showing`;
+    const card = await ask(text, version, { more });
+    expect(card.tool).toBe("case_intake");
+    expect(card.filesOf).not.toHaveBeenCalled();
+    ready = true;
+    const got = await ask(text, version, {
+      more,
+      ...(card.runCheck ? { runCheck: card.runCheck as RunCheckRequest } : {}),
+    });
+    expect(got.result?.subject).toMatchObject({ kind, query: name });
   });
 
   it("reads no content file before Run checks with ask-first on", async () => {
