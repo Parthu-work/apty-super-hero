@@ -177,6 +177,10 @@ const OWN_READ_WHY: Record<string, readonly [failure: string, why: string]> = {
     "no_tab",
     `no page is open for this chat. Open the page where it fails and ask again. ${GIVE_IDS}, to check without the page.`,
   ],
+  "tab-closed": [
+    "no_tab",
+    `the page this question was about is closed. Open it and ask again. ${GIVE_IDS}, to check without the page.`,
+  ],
   "no-apty": [
     "no_apty_on_page",
     "this page doesn't show Apty. Give the version, tenant, application, environment and content host (or paste the URL of a content file the player requested), or open a page where Apty runs.",

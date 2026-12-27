@@ -3197,7 +3197,7 @@
       "agent": "published file, fetched by the Agent",
       "capture": "page capture"
     },
-    "getFiles": "No Apty file could be read. The files can still be read from this page:",
+    "getFiles": "No Apty file could be read. The files can still be read another way:",
     "getFiles4x": "No Apty file could be read. A 4.x tenant's files can still be read:",
     "capturing": "Capturing the page's network while it reloads…",
     "captureNone": "The page made no Apty content call. In Extension mode the 4.x Client makes them: save a HAR from its service worker.",

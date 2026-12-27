@@ -29,7 +29,6 @@ import {
   isRec,
   jsonOf,
   listKnown,
-  notThere,
   type Rec,
   records,
   text,

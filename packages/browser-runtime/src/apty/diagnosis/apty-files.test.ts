@@ -331,6 +331,7 @@ describe("the Client record setting (SE flow WP3)", () => {
       ["page-blocked", "page_blocked", "policy keeps extensions off"],
       ["page-error", "page_error", "the site itself did not load"],
       ["not-readable", "page_unreadable", "site access"],
+      ["tab-closed", "no_tab", "is closed. Open it and ask again"],
     ] as const) {
       expect(
         await failureOf({ tabId: 1 }, { cdn: () => listFails(reason) }),
