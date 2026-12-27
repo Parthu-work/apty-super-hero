@@ -1401,9 +1401,11 @@ function symptomsOfItem(
 ): SymptomId[] {
   if (!kind || kind === "workflow") return [...symptoms];
   const own = symptomOfKind(kind);
+  // "The tooltip/launcher": both kinds are named, so both are checked.
+  const bothNamed = symptoms.includes(own);
   const others = (s: SymptomId) =>
     WORKFLOW_ONLY.has(s) ||
-    KIND_SYMPTOMS.has(s) ||
+    (KIND_SYMPTOMS.has(s) && !bothNamed) ||
     (s === "S-ONBOARD" && kind !== "checklist");
   return [...new Set(symptoms.map((s) => (others(s) ? own : s)))];
 }
