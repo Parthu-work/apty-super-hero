@@ -36,7 +36,6 @@ const THEMED: readonly ContentKind[] = [
   "workflow",
 ];
 const MOST_THEMES = 3;
-const MOST_SELECTORS = 3;
 
 const row = (ruleId: RuleId, subject: string) => ({
   ruleId,
@@ -241,15 +240,32 @@ function validationIcon(
 
 const APTY_SELECTOR = /letznav|apty|#ln-|\bln-/i;
 
-/** The selectors of a style sheet that do not name anything of Apty's. @internal */
-export function pageSelectors(css: string): string[] {
+/** Element names that may be shown; custom-css.css text itself never leaves this file (A8). */
+const PLAIN_TAGS: ReadonlySet<string> = new Set(
+  "a body button div footer form header html iframe img input label li main nav p section select span svg table td textarea th tr ul".split(
+    " ",
+  ),
+);
+
+/** How many selectors of a style sheet name nothing of Apty's, and the plain element names in them. @internal */
+export function pageRules(css: string): { count: number; tags: string[] } {
   const rules = css.replace(/\/\*[\s\S]*?\*\//g, " ");
-  return [...rules.matchAll(/(@[^{};]*|[^{}@;]+)\{/g)]
+  const loose = [...rules.matchAll(/(@[^{};]*|[^{}@;]+)\{/g)]
     .flatMap(([, list = ""]) => (list.startsWith("@") ? [] : list.split(",")))
     .map((s) => s.trim())
     .filter(
       (s) => s && !APTY_SELECTOR.test(s) && !/^(?:from|to|\d+%)$/.test(s),
     );
+  const names = loose.flatMap((s) =>
+    s
+      .replace(/\[[^\]]*\]|"[^"]*"|'[^']*'|[.#:][\w-]+/g, " ")
+      .toLowerCase()
+      .split(/[^a-z\d]+/),
+  );
+  return {
+    count: new Set(loose).size,
+    tags: [...new Set(names.filter((n) => PLAIN_TAGS.has(n)))].sort(),
+  };
 }
 
 /** custom-css.css goes into the page's `<head>` as written, so its rules apply to the page too. */
@@ -270,17 +286,16 @@ function cssOnPage(input: GroupInputBase): Finding[] {
       },
     ];
   }
-  const loose = [...new Set(pageSelectors(css))];
-  if (loose.length === 0) return [{ ...base, status: "pass" }];
-  const shown = loose.slice(0, MOST_SELECTORS).map((s) => `"${s}"`);
-  const more = loose.length - shown.length;
+  const { count, tags } = pageRules(css);
+  if (count === 0) return [{ ...base, status: "pass" }];
+  const named = tags.length > 0 ? ` (${tags.join(", ")})` : "";
   return [
     {
       ...base,
       ...POSSIBLE,
-      reason: `custom-css.css has ${loose.length === 1 ? "a rule" : `${loose.length} rules`} for elements that are not Apty's: ${shown.join(", ")}${more > 0 ? ` and ${more} more` : ""}. The 4.x player adds this file to the page's own document, so they change the page too.`,
-      fix: "In 4.x Admin, put an Apty class (letznav-…) before each of these selectors, publish, and reload the page. To confirm, turn the Apty extension off and reload: the page looks right again.",
-      evidence: shown.map((s) => `custom-css.css: ${s}`),
+      reason: `custom-css.css has ${count === 1 ? "a rule" : `${count} rules`} for elements that are not Apty's${named}. The 4.x player adds this file to the page's own document, so they change the page too.`,
+      fix: "In 4.x Admin, open the custom CSS and put an Apty class (letznav-…) before each selector that has none, publish, and reload the page. To confirm, turn the Apty extension off and reload: the page looks right again.",
+      evidence: [`custom-css.css: ${count} selector(s) without an Apty class`],
     },
   ];
 }

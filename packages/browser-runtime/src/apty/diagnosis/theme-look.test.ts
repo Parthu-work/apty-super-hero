@@ -2,7 +2,7 @@ import type { AptyVersion } from "@apty/agent-core";
 import { describe, expect, it } from "vitest";
 import type { Look } from "./check-group.js";
 import { evidenceFrom } from "./diagnosis-test-utils.js";
-import { pageSelectors } from "./theme-4x.js";
+import { pageRules } from "./theme-4x.js";
 import { blended, contrast, isLightColour } from "./theme-colours.js";
 import { runTheme4x, runTheme5x } from "./theme-rows.js";
 
@@ -178,7 +178,28 @@ it("custom CSS selectors for the page are told from Apty's own", () => {
     .letznav-dialog button, #ln-5-1 { color: red }
     @media (max-width: 600px) { header .nav, .apty-x { top: 0 } }
     @keyframes spin { from { top: 0 } 50% { top: 1px } to { top: 0 } }`;
-  expect(pageSelectors(css)).toEqual(["header .nav"]);
+  expect(pageRules(css)).toEqual({ count: 1, tags: ["header"] });
+});
+
+it("A8: no text of custom-css.css is in the answer about it", () => {
+  const css = `button[title="jane.doe@example.com"], .tok-zq81 td { color: red }`;
+  const evidence = evidenceFrom({ "feature-flag.json": {} });
+  evidence.files["custom-css.css"] = {
+    name: "custom-css.css",
+    status: "ok",
+    httpStatus: 200,
+    text: css,
+  };
+  const out = runTheme4x({
+    evidence,
+    symptoms: ["S-LOOK"],
+    look: { message: "our page looks broken", about: "page" },
+    now: 0,
+    page: {},
+  } as never);
+  expect(out.causes[0]?.summary).toContain("2 rules");
+  expect(out.causes[0]?.summary).toContain("(button, td)");
+  expect(JSON.stringify(out)).not.toMatch(/jane\.doe|tok-zq81/);
 });
 
 describe("theme colours", () => {
