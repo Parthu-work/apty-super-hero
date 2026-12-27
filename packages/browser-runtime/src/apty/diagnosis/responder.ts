@@ -22,6 +22,7 @@ import {
   type RunCheckRequest,
   type SelectorRef,
   type SymptomId,
+  settledAnswer,
   siteKeyOf,
   symptomsForVersion,
   type TabVersionSource,
@@ -2239,7 +2240,11 @@ export function createDiagnosisResponder(
   overrides: Partial<ResponderSources> = {},
 ): LocalResponder {
   const given = { ...DEFAULT_SOURCES, ...overrides };
-  return async (written, { runContext, runCheck: pressed }) => {
+  const respond = async (
+    written: string,
+    { runContext, runCheck: pressed }: Parameters<LocalResponder>[1],
+    onLookup: (lookup: ItemLookup) => void,
+  ) => {
     const anyway = pressed?.packId === CHECK_ANYWAY_PACK;
     const runCheck = anyway ? undefined : pressed;
     let input = tidied(written);
@@ -2503,6 +2508,7 @@ export function createDiagnosisResponder(
     }
     if (route.packId !== "dapty-conversation") {
       const settledItem = named?.length === 1 ? named[0] : picked?.item;
+      if (intake) onLookup({ route, intake });
       const identified = await withItem(
         route,
         {
@@ -2668,6 +2674,80 @@ export function createDiagnosisResponder(
       final,
       after,
     };
+  };
+  return given.streamRows
+    ? (input, options) => streamedWhenSlow(respond, input, options)
+    : (input, options) => respond(input, options, () => {});
+}
+
+/** The check an item is being looked up for in the published content. */
+interface ItemLookup {
+  route: Route;
+  intake: Intake;
+}
+
+const SLOW_LOOKUP_MS = 1_000;
+
+/**
+ * The live checklist starts with the checks, once the item is known. When
+ * the file that names the item is slow it starts at once instead, so the SE
+ * sees what is being read; the answer is the one the lookup leads to.
+ */
+async function streamedWhenSlow(
+  respond: (
+    input: string,
+    options: Parameters<LocalResponder>[1],
+    onLookup: (lookup: ItemLookup) => void,
+  ) => ReturnType<LocalResponder>,
+  input: string,
+  options: Parameters<LocalResponder>[1],
+): ReturnType<LocalResponder> {
+  const conversation = conversationOf(options.runContext);
+  const channel = createRowChannel();
+  let unwatch = () => {};
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let onSlow: (lookup: ItemLookup) => void = () => {};
+  const slow = new Promise<ItemLookup>((resolve) => {
+    onSlow = resolve;
+  });
+  const answering = respond(input, options, (lookup) => {
+    channel.push(contextRow(lookup.intake));
+    unwatch = watchCaseFetches(conversation, (event) =>
+      channel.push(loadRow(event, intakeVersionOf(lookup.intake) ?? "unknown")),
+    );
+    timer = setTimeout(() => onSlow(lookup), SLOW_LOOKUP_MS);
+  }).finally(() => {
+    clearTimeout(timer);
+    unwatch();
+  });
+  const first = await Promise.race([
+    answering.then((answer) => ({ answer })),
+    slow.then((lookup) => ({ lookup })),
+  ]);
+  if ("answer" in first) return first.answer;
+  await getRedactionMode();
+  const answered = answering.then((answer) => {
+    if (!answer || !isLocalAnswer(answer)) {
+      throw new Error("The check did not run");
+    }
+    return answer;
+  });
+  const final = answered
+    .then(async (answer) => {
+      for await (const row of answer.progress ?? []) channel.push(row);
+      return settledAnswer(answer);
+    })
+    .finally(() => channel.close());
+  return {
+    toolName: RUN_DIAGNOSIS,
+    params: applyResultPrivacy(
+      paramsOf(first.lookup.route),
+      currentValuePolicy(),
+    ),
+    decision: { route: "check", checkPackId: first.lookup.route.packId },
+    progress: channel.rows,
+    final,
+    after: answered.then((answer) => answer.after).catch(() => undefined),
   };
 }
 
