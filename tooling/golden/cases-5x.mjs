@@ -724,7 +724,10 @@ export const CASES_5X = [
     id: "5x-generic-noun-one-published",
     family: "Names",
     trap: "a generic noun is not an item's name: the only one published is checked",
-    wordings: ["the tooltip is not showing on the page"],
+    wordings: [
+      "the tooltip is not showing on the page",
+      "our tooltip isn't visible",
+    ],
     expect: { route: visible },
   },
   {
