@@ -285,6 +285,13 @@ describe("Phase 4 step 4, 5.x: the case cards by keyboard and screen reader", ()
     try {
       await sendChat(panel, "a workflow does not start");
       const which = panel.getByTestId("which-item");
+      const run = panel.getByRole("button", { name: "Run checks" });
+      await run.waitFor({ timeout: 30_000 });
+      const user = panel.getByLabel(/User ID/);
+      await shiftTabTo(panel, user, "the user ID");
+      await panel.keyboard.type("u-1");
+      await tabTo(panel, run, "Run checks");
+      await panel.keyboard.press("Enter");
       await which.waitFor({ timeout: 30_000 });
       await clean(which);
       const search = which.getByRole("searchbox");
@@ -340,6 +347,8 @@ describe("Phase 4 step 4, 5.x: the case cards by keyboard and screen reader", ()
       const violations = await axeInBothThemes(panel);
       assert.deepEqual(violations, [], describeViolations(violations));
       const ask = other.getByRole("button");
+      // Off while the first answer runs.
+      await until(() => ask.isEnabled(), 45_000, "the first answer");
       await shiftTabTo(panel, ask, "the other problem");
       await panel.keyboard.press("Enter");
       await panel
