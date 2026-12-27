@@ -249,7 +249,9 @@ const PLAIN_TAGS: ReadonlySet<string> = new Set(
 
 /** How many selectors of a style sheet name nothing of Apty's, and the plain element names in them. @internal */
 export function pageRules(css: string): { count: number; tags: string[] } {
-  const rules = css.replace(/\/\*[\s\S]*?\*\//g, " ");
+  const rules = css
+    .replace(/\/\*[\s\S]*?\*\//g, " ")
+    .replace(/"[^"]*"|'[^']*'/g, (quoted) => quoted.replace(/[{}@;,]/g, " "));
   const loose = [...rules.matchAll(/(@[^{};]*|[^{}@;]+)\{/g)]
     .flatMap(([, list = ""]) => (list.startsWith("@") ? [] : list.split(",")))
     .map((s) => s.trim())
