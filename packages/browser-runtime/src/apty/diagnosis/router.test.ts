@@ -117,9 +117,15 @@ describe("routeSymptom", () => {
         language,
       });
     }
+    for (const message of [
+      "my workflow is not visible in the widget",
+      "the Owner help tooltip is in Dutch for UK staff",
+      "the Owner help tooltip comes up in German, a language I never picked",
+    ])
+      expect(routeSymptom(message) ?? {}).not.toHaveProperty("language");
     expect(
-      routeSymptom("my workflow is not visible in the widget"),
-    ).not.toHaveProperty("language");
+      routeSymptom("the Owner help tooltip is not showing in Dutch"),
+    ).toHaveProperty("language", "nl");
   });
 
   const logs: Array<[string, boolean]> = [

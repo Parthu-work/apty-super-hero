@@ -324,12 +324,31 @@ const SOME_PAGES_ONLY =
   /\b(?:only (?:works|shows|appears|loads) on (?:one|some|certain|a few) pages?|(?:works|shows|appears) on (?:one|some|the main) pages? but not)\b/;
 
 const LANGUAGE_NAMES = Object.keys(LANGUAGE_CODES).join("|");
+const LANGUAGE_AT = new RegExp(`\\b(?:${LANGUAGE_NAMES})\\b`);
+/** What comes before a language that is the wrong one shown: "the text is in …", "I never picked …". */
+const SHOWN_LANGUAGE =
+  /(?:\b(?:(?<!\blanguage )is|are|'s|stays?|still|only|comes? (?:up|out)|shows?(?: up)?|showing|appears?|appearing|gets?|getting|sees?|seeing|turns?|turned)\s+(?:only |all |still |always )?(?:in )?|\bnever (?:picked|chose|set|asked for|selected|wanted) )$/;
+const WISHED =
+  /(?:\b(?:not|never|should|want|wants|expect|needs?|supposed)\b|n't\b)[^.?!,;]{0,25}$/;
+
+function isShownLanguage(lower: string, at: number): boolean {
+  const before = lower.slice(Math.max(0, at - 60), at);
+  return (
+    SHOWN_LANGUAGE.test(before) &&
+    (!WISHED.test(before) || /\bnever \w+(?: for)? $/.test(before))
+  );
+}
 const LANGUAGE = new RegExp(
   `\\b(?:in|for) (?:the )?(${LANGUAGE_NAMES})\\b|\\b(${LANGUAGE_NAMES})[- ](?:users?|speakers?|speaking|translation|version|language)\\b`,
 );
 
 function languageOf(lower: string): string | undefined {
   const match = LANGUAGE.exec(lower);
+  if (
+    match &&
+    isShownLanguage(lower, match.index + match[0].search(LANGUAGE_AT))
+  )
+    return undefined;
   const name = match?.[1] ?? match?.[2];
   return name ? LANGUAGE_CODES[name] : undefined;
 }
@@ -1179,22 +1198,10 @@ const PERMALINK_KIND: Record<string, ContentKind> = {
   KC: "knowledgeContent",
 };
 
-/** What comes before a language that is the wrong one shown: "the text is in …", "I never picked …". */
-const SHOWN_LANGUAGE =
-  /(?:\b(?:(?<!\blanguage )is|are|'s|stays?|still|only|comes? (?:up|out)|shows?(?: up)?|showing|appears?|appearing|gets?|getting|sees?|seeing|turns?|turned)\s+(?:only |all |still |always )?(?:in )?|\bnever (?:picked|chose|set|asked for|selected|wanted) )$/;
-const WISHED =
-  /(?:\b(?:not|never|should|want|wants|expect|needs?|supposed)\b|n't\b)[^.?!,;]{0,25}$/;
-
 /** The language the SE wants: the last one the message names ("English instead of French") that is not the wrong one shown. */
 function wantedLanguage(lower: string): string | undefined {
   const names = [...lower.matchAll(LANGUAGE_NAME)]
-    .filter(({ index }) => {
-      const before = lower.slice(Math.max(0, index - 60), index);
-      return (
-        !SHOWN_LANGUAGE.test(before) ||
-        (WISHED.test(before) && !/\bnever \w+(?: for)? $/.test(before))
-      );
-    })
+    .filter(({ index }) => !isShownLanguage(lower, index))
     .map((m) => m[1] ?? "");
   const last = names.at(-1);
   return last ? LANGUAGE_CODES[last] : undefined;
