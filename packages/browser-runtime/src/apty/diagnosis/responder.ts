@@ -2867,7 +2867,7 @@ function answerQuestion(given: ResponderSources): LocalResponder {
     };
   };
   return given.streamRows
-    ? (input, options) => streamedWhenSlow(respond, input, options)
+    ? (input, options) => streamedWhenSlow(respond, given, input, options)
     : (input, options) => respond(input, options, () => {});
 }
 
@@ -2876,6 +2876,8 @@ interface ItemLookup {
   route: Route;
   intake: Intake;
 }
+
+type Answering = Promise<Awaited<ReturnType<LocalResponder>>>;
 
 const SLOW_LOOKUP_MS = 1_000;
 
@@ -2889,10 +2891,11 @@ async function streamedWhenSlow(
     input: string,
     options: Parameters<LocalResponder>[1],
     onLookup: (lookup: ItemLookup) => void,
-  ) => ReturnType<LocalResponder>,
+  ) => Answering,
+  sources: ResponderSources,
   input: string,
   options: Parameters<LocalResponder>[1],
-): ReturnType<LocalResponder> {
+): Answering {
   const conversation = conversationOf(options.runContext);
   const channel = createRowChannel();
   let unwatch = () => {};
@@ -2935,10 +2938,16 @@ async function streamedWhenSlow(
       paramsOf(first.lookup.route),
       currentValuePolicy(),
     ),
-    decision: { route: "check", checkPackId: first.lookup.route.packId },
+    decision: {
+      route: "check",
+      ...tabVersionOf(await sources.pageUrlOf(options.runContext)),
+      checkPackId: first.lookup.route.packId,
+    },
     progress: channel.rows,
     final,
-    after: answered.then((answer) => answer.after).catch(() => undefined),
+    after: answered
+      .then((answer) => (answer.final ? answer.after : undefined))
+      .catch(() => undefined),
   };
 }
 
