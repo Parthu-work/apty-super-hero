@@ -78,7 +78,7 @@ describe("the golden cases", () => {
     ]);
   });
 
-  it("name no host but the reserved ones and Apty's public AI host", () => {
+  it("name no host but the reserved ones, Apty's public AI host and a video site", () => {
     const hosts = ready.flatMap((c) =>
       [
         ...`${JSON.stringify(worldOf(c))} ${c.wordings.join(" ")}`.matchAll(
@@ -90,7 +90,7 @@ describe("the golden cases", () => {
       [...new Set(hosts)].filter(
         (h) => !/(^|\.)(example\.(com|net)|invalid)$/.test(h),
       ),
-      ["api.app.apty.ai"],
+      ["api.app.apty.ai", "www.youtube.com"],
     );
   });
 });
@@ -123,6 +123,16 @@ describe("scoring an answer", () => {
       outcome({ route: "a" }, { "R-1": ["issue"] }),
       "confidently wrong",
     );
+  });
+
+  it("is confidently wrong when it offers a rule that does not apply, even as possible", () => {
+    const fixed = { route: "a", not: ["R-1"] };
+    assert.equal(
+      outcome(fixed, { "R-1": ["candidate", "unknown"] }),
+      "confidently wrong",
+    );
+    assert.equal(outcome(fixed, { "R-1": ["pass"] }), "right");
+    assert.equal(outcome(fixed, {}), "right");
   });
 
   it("does not take a possible cause for an open question", () => {

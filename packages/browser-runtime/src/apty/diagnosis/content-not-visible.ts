@@ -40,7 +40,7 @@ import {
   texts,
   withNamedAs,
 } from "./pack-kit.js";
-import { decidingText } from "./rule-rows.js";
+import { decidingText, fixedInRelease } from "./rule-rows.js";
 import {
   droppedItemCause,
   droppedRuleCause,
@@ -873,6 +873,7 @@ function visibilityGate(
     }
     if (result === false) {
       const hide = isHideRule(item);
+      const fixedIn = fixedInRelease(evaluation, ruleId);
       const summary = `✗ Visibility rule "${name}" false: ${why}${hide ? ". It was set to Hide, but 5.x shows an item only while its rule is true" : ""}`;
       const cause: Cause = {
         ruleId: "CNV-12",
@@ -885,7 +886,9 @@ function visibilityGate(
         summary,
         fix: hide
           ? `In Studio, turn the conditions of "${name}" around, so it is true where the item should show, and publish.`
-          : `Check the rule "${name}" against this page and user, and publish.`,
+          : fixedIn
+            ? `Update the Apty Client to ${fixedIn} or newer: it decides this rule the right way.`
+            : `Check the rule "${name}" against this page and user, and publish.`,
         evidence: [summary],
       };
       return {

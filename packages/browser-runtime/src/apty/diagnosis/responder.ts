@@ -927,7 +927,9 @@ function withoutLeads(caseRun: CaseRunResult): CaseRunResult {
   };
 }
 
-const isExcess = (ruleId: string) => ruleId.startsWith("OVR-");
+/** What shows an item too much: with REL5-01 a rule an old Client wrongly finds true, with REL4-02 segments it stopped checking. */
+const isExcess = (ruleId: string) =>
+  ruleId.startsWith("OVR-") || ruleId === "REL5-01" || ruleId === "REL4-02";
 /** The rows that say no published item has the name. */
 const NOT_PUBLISHED = /^CNV-02$|^FL4-F4-01$|-D-42$/;
 

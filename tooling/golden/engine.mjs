@@ -254,7 +254,7 @@ function sourcesOf(core, world) {
               page: { url: pageUrl, language: "en-US", title: "Golden" },
               userAgent: "Mozilla/5.0 (X11; Linux x86_64) Chrome/141.0.0.0",
               timezone: "UTC",
-              window: {},
+              window: world.window ?? {},
               localStorage: world.storage,
               sessionStorage: {},
               cookie: {},

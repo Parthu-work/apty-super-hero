@@ -20,11 +20,13 @@ import { CASES_4X } from "./cases-4x.mjs";
 import { CASES_5X } from "./cases-5x.mjs";
 import { CASES_HANDOFFS, CASES_HOW_TO } from "./cases-handoffs.mjs";
 import { CASES_MIGRATION } from "./cases-migration.mjs";
+import { CASES_RELEASES } from "./cases-releases.mjs";
 
 export const CASES = [
   ...CASES_4X,
   ...CASES_5X,
   ...CASES_MIGRATION,
+  ...CASES_RELEASES,
   ...CASES_HANDOFFS,
   ...CASES_HOW_TO,
 ];

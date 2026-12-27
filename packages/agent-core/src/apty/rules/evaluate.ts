@@ -35,7 +35,21 @@ export interface ConditionTrace {
   result: Outcome;
   /** How the value was found without the page (A-3: a constant script). */
   note?: string;
+  /** The result an old release's defect gives; a newer one decides the other way. */
+  defect?: PlayerDefect;
 }
+
+/**
+ * What a player release gets wrong in a condition: "numbers" reads two
+ * plain numbers as dates (fixed in 5.2.5), "unset" reads a page variable
+ * that is not there as the text "undefined" (fixed in 5.2.4).
+ */
+export type PlayerDefect = "numbers" | "unset";
+
+/** Whether the player has each defect; without it, the player at 3f3adba is meant. */
+export type PlayerDefects = Readonly<Record<PlayerDefect, Tri>>;
+
+const AT_PINNED_COMMIT: PlayerDefects = { numbers: true, unset: false };
 
 export type RegexLookup = (pattern: string, input: string) => RegexOutcome;
 
@@ -129,6 +143,7 @@ function condition(
   inputs: RuleInputs,
   regex: RegexLookup,
   traces: ConditionTrace[],
+  defects: PlayerDefects,
 ): Outcome {
   const left = resolveVariable(cond.left as VariableOperand, inputs);
   const base = {
@@ -141,10 +156,23 @@ function condition(
     traces.push({ ...base, why: left.why, result: "unknown" });
     return "unknown";
   }
+  // Before 5.2.4 String() makes text of a window value that is not set
+  // (rc-5.2.3:packages/libs/client/rules-evaluation/src/context/rule-evaluation-context.service.ts:193).
+  const entry =
+    base.source === "window" && left.value === undefined
+      ? inputs.window?.[base.key]
+      : undefined;
+  const unsetText = entry?.known ? String(entry.value) : undefined;
   if (isPredicate(cond.operator)) {
-    const result = evaluatePredicate(cond.operator, left.value);
-    traces.push({ ...base, value: left.value, result });
-    return result;
+    const { operator } = cond;
+    const decided = byRelease(
+      evaluatePredicate(operator, left.value),
+      evaluatePredicate(operator, unsetText ?? left.value),
+      "unset",
+      defects,
+    );
+    traces.push({ ...base, value: left.value, ...decided });
+    return decided.result;
   }
   const right = rightOf(cond, inputs);
   if (!right.known) {
@@ -156,9 +184,35 @@ function condition(
     });
     return "unknown";
   }
-  const result = compare(cond.operator, left.value, right.value, regex);
-  traces.push({ ...base, value: left.value, right: right.value, result });
-  return result;
+  const { operator } = cond;
+  const decided = byRelease(
+    compare(operator, left.value, right.value, regex, true),
+    compare(operator, unsetText ?? left.value, right.value, regex),
+    unsetText ? "unset" : "numbers",
+    defects,
+  );
+  traces.push({ ...base, value: left.value, right: right.value, ...decided });
+  return decided.result;
+}
+
+const OPEN: Readonly<Record<PlayerDefect, string>> = {
+  numbers:
+    "Clients before 5.2.5 read these numbers as dates and decide it the other way, and the installed release is not known",
+  unset:
+    "Clients before 5.2.4 read a variable that is not set as text and decide it the other way, and the installed release is not known",
+};
+
+/** The two ways a condition is decided, and the one this release takes. */
+function byRelease(
+  fixed: Outcome,
+  before: Outcome,
+  defect: PlayerDefect,
+  defects: PlayerDefects,
+): Pick<ConditionTrace, "result" | "why" | "defect"> {
+  if (fixed === before || defects[defect] === false) return { result: fixed };
+  return defects[defect] === true
+    ? { result: before, defect }
+    : { result: "unknown", why: OPEN[defect] };
 }
 
 function node(
@@ -166,12 +220,14 @@ function node(
   inputs: RuleInputs,
   regex: RegexLookup,
   traces: ConditionTrace[],
+  defects: PlayerDefects,
 ): Outcome {
-  if (rule.type === "condition") return condition(rule, inputs, regex, traces);
+  if (rule.type === "condition")
+    return condition(rule, inputs, regex, traces, defects);
   const decisive = rule.operator === "AND" ? false : true;
   let open = false;
   for (const child of rule.children) {
-    const result = node(child, inputs, regex, traces);
+    const result = node(child, inputs, regex, traces, defects);
     if (result === decisive) return decisive;
     // The player throws at an invalid pattern only if it reaches it; after an
     // undecided child, whether it does is not known.
@@ -207,7 +263,10 @@ export function evaluatePass(
   rules: readonly RuleToEvaluate[],
   inputs: RuleInputs,
   regex: RegexLookup,
-  { isolateInvalid = false }: { isolateInvalid?: boolean } = {},
+  {
+    isolateInvalid = false,
+    defects = AT_PINNED_COMMIT,
+  }: { isolateInvalid?: boolean; defects?: PlayerDefects } = {},
 ): PassResult {
   const results: Record<string, Tri> = {};
   const traces: Record<string, ConditionTrace[]> = {};
@@ -222,7 +281,7 @@ export function evaluatePass(
       results[rule.id] = "unknown";
       continue;
     }
-    const outcome = node(rule.definition, inputs, regex, trace);
+    const outcome = node(rule.definition, inputs, regex, trace, defects);
     if (outcome === "invalid" && isolateInvalid) {
       invalidRules.push(rule.id);
       results[rule.id] = false;

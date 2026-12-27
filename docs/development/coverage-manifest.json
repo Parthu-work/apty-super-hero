@@ -285,7 +285,8 @@
       "OVR-06/4x",
       "OVR-07/5x",
       "OVR-07/4x",
-      "ST5-12/5x"
+      "ST5-12/5x",
+      "REL5-01/5.x"
     ],
     "2": [
       "TI5-01",
@@ -351,7 +352,16 @@
       "F4-76",
       "D-42",
       "SEL-02/5x",
-      "SEL-19/5x"
+      "SEL-19/5x",
+      "REL5-03/5.x",
+      "REL5-04/5.x",
+      "REL5-02/5.x",
+      "REL4-01/4.x",
+      "REL4-02/4.x",
+      "REL4-03/4.x",
+      "REL4-04/4.x",
+      "REL4-05/4.x",
+      "REL4-06/4.x"
     ],
     "3": [
       "A5-02",
@@ -463,7 +473,11 @@
       "OVR-09/4x",
       "OVR-10/5x",
       "OVR-10/4x",
-      "SCR-27/5x"
+      "SCR-27/5x",
+      "REL5-05/5.x",
+      "REL5-06/5.x",
+      "REL5-07/5.x",
+      "REL5-08/5.x"
     ]
   },
   "conditions": [
@@ -18936,6 +18950,619 @@
       ],
       "note": "",
       "symptoms": ["S-ANNOUNCE", "S-KC"]
+    },
+    {
+      "id": "REL5-01/5.x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Before 5.2.5 a comparison of two plain numbers reads them as dates; before 5.2.4 a page variable that is not set is the text \"undefined\", so it is never empty. Stated only when the rule of the named item comes out the other way on this page.",
+      "decidedBy": "F+P",
+      "group": "Rules",
+      "status": "verified",
+      "ruleIds": ["REL5-01"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "797f2594",
+          "path": "packages/libs/shared/rules-engine/src/rule/compare.ts",
+          "from": 111,
+          "to": 126,
+          "what": "a string is a date first, a number second",
+          "sha256": "da0e9c65d122d2cd49f11db637bb5630799f2152e38638e302f506202a169612",
+          "release": {
+            "from": 103,
+            "to": 124,
+            "sha256": "0c3d074bbbed463cba7b97ae6b2e8b539cef53d6d6c6821500ff6a5994fa9565",
+            "gate": "NUMBERS_COMPARED_FROM",
+            "note": "From 5.2.5 two plain numbers are compared as numbers."
+          }
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "7136bd44",
+          "path": "packages/libs/shared/rules-engine/src/rule/compare.ts",
+          "from": 103,
+          "to": 124,
+          "what": "two plain numbers are compared as numbers",
+          "sha256": "0c3d074bbbed463cba7b97ae6b2e8b539cef53d6d6c6821500ff6a5994fa9565"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "e919381f",
+          "path": "packages/libs/client/rules-evaluation/src/context/rule-evaluation-context.service.ts",
+          "from": 191,
+          "to": 194,
+          "what": "every window value goes through String()",
+          "sha256": "b218a164a43e5b38302275074f478144508d2d9c66b7aaaaf6b67f8e71bdd3ab",
+          "release": {
+            "from": 193,
+            "to": 207,
+            "sha256": "f7a56f9537804db34b4b36fb34f3ca079250586f90dd36e2c88c79bad52622b2",
+            "gate": "UNSET_WINDOW_FROM",
+            "note": "From 5.2.4 a value that is not set stays unset."
+          }
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "797f2594",
+          "path": "packages/libs/client/rules-evaluation/src/context/rule-evaluation-context.service.ts",
+          "from": 193,
+          "to": 207,
+          "what": "a nullish window value stays unset",
+          "sha256": "f7a56f9537804db34b4b36fb34f3ca079250586f90dd36e2c88c79bad52622b2"
+        }
+      ],
+      "note": "",
+      "symptoms": [
+        "S-LIST",
+        "S-AUTO",
+        "S-TOOLTIP",
+        "S-LAUNCHER",
+        "S-VALIDATION",
+        "S-ANNOUNCE",
+        "S-CHECKLIST",
+        "S-KC"
+      ]
+    },
+    {
+      "id": "REL5-02/5.x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Before 5.2.5 a balloon with Auto position on and a position under 0 or over 100 is moved by a share of its own size on whichever side it lands, so after a flip it can stand away from its element. Reported as possible: whether it flipped is the page's.",
+      "decidedBy": "F+P",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": ["REL5-02"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "797f2594",
+          "path": "packages/libs/client/tool-items-components/src/common/use-popper-modifiers.controller.ts",
+          "from": 480,
+          "to": 496,
+          "what": "the offset for every placement",
+          "sha256": "600a0e00e961e91bd2dd9177e9f2d43d3ddf99e44d21bf0a69ff84f416699b18",
+          "release": {
+            "from": 526,
+            "to": 535,
+            "sha256": "c1d9660464c049ee7353f42d3deaf2670770f599ee3a23f11a141f92d07877dd",
+            "gate": "FLIPPED_BALLOON_STAYS_FROM",
+            "note": "From 5.2.5 a flipped balloon past the edge is placed plain."
+          }
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "7136bd44",
+          "path": "packages/libs/client/tool-items-components/src/common/use-popper-modifiers.controller.ts",
+          "from": 526,
+          "to": 535,
+          "what": "a flipped balloon past the edge is placed plain",
+          "sha256": "c1d9660464c049ee7353f42d3deaf2670770f599ee3a23f11a141f92d07877dd"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-STEP", "S-TOOLTIP", "S-LAUNCHER", "S-VALIDATION"]
+    },
+    {
+      "id": "REL5-03/5.x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Before 5.2.5 the highlight of a step or of a validation in field highlight stays drawn when the page covers the element, although the balloon goes.",
+      "decidedBy": "F+P",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": ["REL5-03"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "797f2594",
+          "path": "packages/libs/client/tool-items-components/src/workflow/AttachedWorkflowStep.tsx",
+          "from": 260,
+          "to": 264,
+          "what": "the highlight is drawn whatever the visibility",
+          "sha256": "54f8285fd96a6e7f0afc0aff7db67dda2856a29b7029cc2acfb04b3194daf179",
+          "release": {
+            "from": 264,
+            "to": 268,
+            "sha256": "eebd40a36644eeba03d8823426baf0dc4f6d69b08b3b608acbae37b719db5c52",
+            "gate": "HIGHLIGHT_LEAVES_FROM",
+            "note": "From 5.2.5 drawn only while the element is visible."
+          }
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "797f2594",
+          "path": "packages/libs/client/tool-items-components/src/validation/Validation.tsx",
+          "from": 98,
+          "to": 98,
+          "what": "showHighlight does not read the visibility",
+          "sha256": "f57ed8149ac5cb72d7b8412679e16fc1236678a6e318863bbfc1a9a4c53943e8",
+          "release": {
+            "from": 99,
+            "to": 99,
+            "sha256": "abe6e5788174fe11b2cd912d0a89df2d4f6129a03820d773785eef4a33b038c8",
+            "gate": "HIGHLIGHT_LEAVES_FROM",
+            "note": "From 5.2.5 the visibility decides too."
+          }
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "7136bd44",
+          "path": "packages/libs/client/tool-items-components/src/workflow/AttachedWorkflowStep.tsx",
+          "from": 264,
+          "to": 268,
+          "what": "drawn only while the element is visible",
+          "sha256": "eebd40a36644eeba03d8823426baf0dc4f6d69b08b3b608acbae37b719db5c52"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-STEP", "S-VALIDATION"]
+    },
+    {
+      "id": "REL5-04/5.x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Before 5.2.2 the message of a validation shown as a field highlight hangs on the icon, which is not drawn, with no arrow.",
+      "decidedBy": "F+P",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": ["REL5-04"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "9cebe98f",
+          "path": "packages/libs/client/tool-items-components/src/validation/Validation.tsx",
+          "from": 160,
+          "to": 161,
+          "what": "placement of the icon, no arrow",
+          "sha256": "fae1e8de55ef70842964f550b273e28dcb1eeb3151d13699e31b0c4f3bd749fd",
+          "release": {
+            "from": 167,
+            "to": 172,
+            "sha256": "d4d53ccb9d4f876516a8e47518a1d60fdebd3d5d0520b872786c623dfb605ab9",
+            "gate": "FIELD_MESSAGE_ON_FIELD_FROM",
+            "note": "From 5.2.2 the field is the anchor."
+          }
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "2b821c80",
+          "path": "packages/libs/client/tool-items-components/src/validation/Validation.tsx",
+          "from": 167,
+          "to": 172,
+          "what": "the field is the anchor, with an arrow",
+          "sha256": "9835187295f85f52b39de31b4b282976a81b7b6a98d5e544154f98932c465802",
+          "release": {
+            "from": 167,
+            "to": 172,
+            "sha256": "d4d53ccb9d4f876516a8e47518a1d60fdebd3d5d0520b872786c623dfb605ab9",
+            "gate": "FIELD_MESSAGE_ON_FIELD_FROM",
+            "note": "Same rule, the lines around it changed."
+          }
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-VALIDATION"]
+    },
+    {
+      "id": "REL5-05/5.x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Before 5.2.2 the player lists every language of application-locales.json, the disabled ones too. Reported as possible.",
+      "decidedBy": "F+P",
+      "group": "Item",
+      "status": "verified",
+      "ruleIds": ["REL5-05"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "9cebe98f",
+          "path": "packages/apps/player/src/main-content-script/cdn/cdn.service.ts",
+          "from": 210,
+          "to": 226,
+          "what": "every row is returned",
+          "sha256": "6d2535859bfd7bbab31389b04b4df8f8129161c8ab83cbb32bb0215f90cb1b30",
+          "release": {
+            "from": 223,
+            "to": 226,
+            "sha256": "acdb80828de4678f02038901ef214890d3be9983ca6d255c055498b123cc8e27",
+            "gate": "DISABLED_LANGUAGES_LEFT_OUT_FROM",
+            "note": "From 5.2.2 only the enabled rows."
+          }
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "2b821c80",
+          "path": "packages/apps/player/src/main-content-script/cdn/cdn.service.ts",
+          "from": 224,
+          "to": 225,
+          "what": "only the enabled rows",
+          "sha256": "264417e14237787e5c93aa9051bcd37dc72ca63814bd16b87f365bfeff198d58"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-LOCALE"]
+    },
+    {
+      "id": "REL5-06/5.x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Before 5.2.5 the last step's button has the English word Done in the code. Reported as possible: the message may be about another text.",
+      "decidedBy": "F+P",
+      "group": "Item",
+      "status": "verified",
+      "ruleIds": ["REL5-06"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "797f2594",
+          "path": "packages/libs/client/tool-items-components/src/workflow/AttachedWorkflowStepBalloon.tsx",
+          "from": 163,
+          "to": 170,
+          "what": "the literal Done",
+          "sha256": "350dc897e7a62dfab2a6845e4bb2230cb398c699ee18018ddcdd4e02bb92e564",
+          "release": {
+            "from": 206,
+            "to": 213,
+            "sha256": "3d423ded9ed1c5592269248fc408e7a5932c056f27d17c49313623c307659e4f",
+            "gate": "DONE_TRANSLATED_FROM",
+            "note": "From 5.2.5 the label of the active language."
+          }
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "7136bd44",
+          "path": "packages/libs/client/tool-items-components/src/workflow/AttachedWorkflowStepBalloon.tsx",
+          "from": 206,
+          "to": 213,
+          "what": "the label of the active language",
+          "sha256": "3d423ded9ed1c5592269248fc408e7a5932c056f27d17c49313623c307659e4f"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-LOCALE"]
+    },
+    {
+      "id": "REL5-07/5.x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Before 5.2.4 a layout gives a YouTube or Vimeo link, or the path of an uploaded clip, to a plain video element, which plays neither. Reported as possible.",
+      "decidedBy": "F+P",
+      "group": "Item",
+      "status": "verified",
+      "ruleIds": ["REL5-07"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "e919381f",
+          "path": "packages/libs/client/tool-items-components/src/popup/PopupBlockViews.tsx",
+          "from": 159,
+          "to": 164,
+          "what": "the url goes into a video element",
+          "sha256": "aabeb844db2432ec00a2eb709dd1825f50c1b6cd1bc6056efcfb7c9b595323db",
+          "release": {
+            "from": 168,
+            "to": 173,
+            "sha256": "3ab6678de38a19b4c17cc8578572c3264ff8f4dbade6fa2e8609280695ecb121",
+            "gate": "VIDEO_LINKS_READ_FROM",
+            "note": "From 5.2.4 an uploaded clip is resolved and YouTube and Vimeo are embedded."
+          }
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "797f2594",
+          "path": "packages/libs/client/tool-items-components/src/popup/PopupBlockViews.tsx",
+          "from": 168,
+          "to": 173,
+          "what": "an uploaded clip is resolved, YouTube and Vimeo are embedded",
+          "sha256": "3ab6678de38a19b4c17cc8578572c3264ff8f4dbade6fa2e8609280695ecb121"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-ANNOUNCE", "S-LAUNCHER"]
+    },
+    {
+      "id": "REL5-08/5.x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Before 5.2.4 a YouTube /shorts/ or /embed/ link is not read as a YouTube video, so it opens in an empty player.",
+      "decidedBy": "F+P",
+      "group": "Item",
+      "status": "verified",
+      "ruleIds": ["REL5-08"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "e919381f",
+          "path": "packages/libs/client/tool-items-components/src/media/video-helpers.ts",
+          "from": 4,
+          "to": 23,
+          "what": "only watch and youtu.be links are read",
+          "sha256": "5621ef6a05ff52c79c0d39cb3e105993d73d40da3e82720397e5a9077233408b",
+          "release": {
+            "path": "packages/libs/shared/core/src/utilities/video-url.ts",
+            "from": 2,
+            "to": 5,
+            "sha256": "6a1165c88e958793d69edde5f1b68531d803b7821d704de936d150d7c3817af7",
+            "gate": "VIDEO_LINKS_READ_FROM",
+            "note": "From 5.2.4 embed and shorts links are read too."
+          }
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "797f2594",
+          "path": "packages/libs/shared/core/src/utilities/video-url.ts",
+          "from": 2,
+          "to": 5,
+          "what": "embed and shorts links are read too",
+          "sha256": "6a1165c88e958793d69edde5f1b68531d803b7821d704de936d150d7c3817af7"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-KC"]
+    },
+    {
+      "id": "REL4-01/4.x",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "Before 4.29.19 a launcher clicked again while the step it starts is on screen starts the run over: a floating step is not drawn again, and the error timer still runs. Reported as possible.",
+      "decidedBy": "F+P",
+      "group": "Launch",
+      "status": "verified",
+      "ruleIds": ["REL4-01"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "16620ad3",
+          "path": "player3.0/src/services/play-flow.service.ts",
+          "from": 195,
+          "to": 204,
+          "what": "a floating step already shown is not drawn again",
+          "sha256": "ea9afd01022620d150b3b4757aa7dc2cedb7b0db51988ba6965174f50c1b445e"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "1eadb9c0",
+          "path": "player3.0/src/components/player-ui/body/content/tool-list/flows/flows.effects.ts",
+          "from": 583,
+          "to": 590,
+          "what": "nothing to restart when the step is on screen",
+          "sha256": "0b795a0fb5d6a86e9ec45271a99e94d5f19f55ff483b06a79a35477f2faeb05c"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-LAUNCHER", "S-LAUNCH", "S-STEP"]
+    },
+    {
+      "id": "REL4-02/4.x",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "Before 4.29.11 a segment key below a stored value that is not JSON throws, the one try around all segments ends, and with no active segment nothing is filtered. Reported as possible: the value is the user's.",
+      "decidedBy": "F+P",
+      "group": "Audience",
+      "status": "verified",
+      "ruleIds": ["REL4-02"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "5c95d55a",
+          "path": "player3.0/src/shared/helpers/localstorage.helper.ts",
+          "from": 33,
+          "to": 57,
+          "what": "JSON.parse on the way to the key",
+          "sha256": "23bd1163feeffd18b789063f36a4e44478d161e68fb93454204759673decc493",
+          "release": {
+            "from": 33,
+            "to": 57,
+            "sha256": "5acfcab0ae5f88643d73e1218efe5003c116bd11a816edd5e5d1567a761dba12",
+            "gate": "BAD_STORAGE_VALUE_SKIPPED_FROM",
+            "note": "From 4.29.11 a value that is not JSON only misses its key."
+          }
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "5c95d55a",
+          "path": "player3.0/src/components/tools-ui/segments/segments.effects.ts",
+          "from": 56,
+          "to": 73,
+          "what": "one try around every segment",
+          "sha256": "902a543a499047f75683283d49864c8e035850567f546da8b379ed5708b265c3",
+          "release": {
+            "from": 57,
+            "to": 74,
+            "sha256": "cc73742d5674b47e77a443b3efdf7f8fc01348e6426ae5e920aeccd34fcf2281",
+            "gate": "BAD_STORAGE_VALUE_SKIPPED_FROM",
+            "note": "Still one try around all segments; the read no longer throws."
+          }
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "909a42e1",
+          "path": "player3.0/src/shared/helpers/localstorage.helper.ts",
+          "from": 33,
+          "to": 57,
+          "what": "a value that is not JSON only misses its key",
+          "sha256": "5acfcab0ae5f88643d73e1218efe5003c116bd11a816edd5e5d1567a761dba12"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-TOOLTIP", "S-LAUNCHER", "S-VALIDATION", "S-LIST"]
+    },
+    {
+      "id": "REL4-03/4.x",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "Before 4.29.14 a change inside a shadow root starts no new look for elements. Reported as possible.",
+      "decidedBy": "F+P",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": ["REL4-03"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "4f21c742",
+          "path": "player3.0/src/services/dom-tracking.service.ts",
+          "from": 467,
+          "to": 487,
+          "what": "only the hosts a change adds are watched",
+          "sha256": "2d6fc2f11c1783828b42c10b82a7707a9e80ae7bdee8900b8ac3bcb6e9ec8d51",
+          "release": {
+            "from": 477,
+            "to": 501,
+            "sha256": "9c1750112cf407cf6d9df507771cf4f4870d22ee559a16530574ad0b689bb8ee",
+            "gate": "SHADOW_CHANGES_READ_FROM",
+            "note": "From 4.29.14 the change is flagged and processed."
+          }
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "f33a546f",
+          "path": "player3.0/src/services/dom-tracking.service.ts",
+          "from": 487,
+          "to": 494,
+          "what": "the change is flagged and processed",
+          "sha256": "852e2c2070b9ca773f51eb55076b130813ef9ed1efd5e9348d1984b10ac80f0d"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-TOOLTIP", "S-LAUNCHER", "S-VALIDATION", "S-STEP"]
+    },
+    {
+      "id": "REL4-04/4.x",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "Before 4.29.19 the injected player enters frames only after the main page changes. Reported as possible.",
+      "decidedBy": "F+P",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": ["REL4-04"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "16620ad3",
+          "path": "player3.0/src/services/common-services.ts",
+          "from": 22,
+          "to": 32,
+          "what": "handleIframes only after DOMChanged",
+          "sha256": "bf72ebcdcc2cd60e665bb3c0a94c04a64c01b9e8ac2621fe06de96673c396ea1",
+          "release": {
+            "from": 45,
+            "to": 60,
+            "sha256": "28053c8c5429fef66a7a61c5b7cc6c366fae45efd54ab12550093c2200600c53",
+            "gate": "FRAMES_FILLED_AT_START_FROM",
+            "note": "From 4.29.19 also at the start and when a frame loads."
+          }
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "1eadb9c0",
+          "path": "player3.0/src/services/common-services.ts",
+          "from": 42,
+          "to": 59,
+          "what": "an initial pass and a pass at each frame load",
+          "sha256": "c684288abfd3c6b7966006f29cde382beac0e1cd63fdab25bfe6c0d377d7f5ca"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-TOOLTIP", "S-LAUNCHER", "S-VALIDATION", "S-STEP"]
+    },
+    {
+      "id": "REL4-05/4.x",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "Before 4.29.9 a second page event of the step just left names the step now on screen, so that one is passed over too. In a cross-origin frame only. Reported as possible.",
+      "decidedBy": "F+P",
+      "group": "Steps",
+      "status": "verified",
+      "ruleIds": ["REL4-05"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "af58c6df",
+          "path": "player3.0/src/services/play-flow.service.ts",
+          "from": 133,
+          "to": 139,
+          "what": "the step is read when the event comes",
+          "sha256": "6a2246c273d249b42914f7646b8366f8c9f6ac9f44fec16d96eddcec5ff42dc1",
+          "release": {
+            "from": 133,
+            "to": 142,
+            "sha256": "b11e8f9ad522ee7cb15e1d945460a58e8c9468ba8e4f09c0ae75dd49382e88d5",
+            "gate": "STEP_EVENTS_KEEP_STEP_FROM",
+            "note": "From 4.29.9 the step is kept from when the listener was added."
+          }
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "6f5f7b93",
+          "path": "player3.0/src/services/play-flow.service.ts",
+          "from": 133,
+          "to": 142,
+          "what": "the step is kept from when the listener was added",
+          "sha256": "b11e8f9ad522ee7cb15e1d945460a58e8c9468ba8e4f09c0ae75dd49382e88d5"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-STEP"]
+    },
+    {
+      "id": "REL4-06/4.x",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "Before 4.29.20 the sideways scroll of a cross-origin frame is added to the item's left position. Reported as possible.",
+      "decidedBy": "F+P",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": ["REL4-06"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "1eadb9c0",
+          "path": "player3.0/src/shared/helpers/element-identification.helpers.ts",
+          "from": 301,
+          "to": 310,
+          "what": "top is measured without the scroll in a frame, left with it",
+          "sha256": "1342d32b7a99498d5cbadda6691a5782ed7dea6c09985687ef17cd18caf68379",
+          "release": {
+            "from": 302,
+            "to": 311,
+            "sha256": "809eb392d1a51025f9ab7da1eec0a72ca58f860e2fa9ee581b66cc13a2442526",
+            "gate": "FRAME_SCROLL_NOT_ADDED_FROM",
+            "note": "From 4.29.20 left is measured as top is."
+          }
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "53ba67b",
+          "path": "player3.0/src/shared/helpers/element-identification.helpers.ts",
+          "from": 307,
+          "to": 311,
+          "what": "left as top",
+          "sha256": "ecd67ec5c4f8a013dcf5d47d6eee6306be351a2f63b042be1ff43c84290fe64e"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-TOOLTIP", "S-LAUNCHER", "S-VALIDATION", "S-STEP"]
     }
   ],
   "examined": [

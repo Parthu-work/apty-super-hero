@@ -8,6 +8,7 @@ import {
   evaluatePass,
   getByPath,
   keysOf,
+  type PlayerDefects,
   platformOf,
   type RuleInputs,
   regexPairsOf,
@@ -577,5 +578,53 @@ describe("a window path written as JavaScript (5.x segment rule)", () => {
       directRegex,
     );
     expect(pass.traces.r1?.[0]?.note).toBeUndefined();
+  });
+});
+
+describe("what an older player decides the other way", () => {
+  const decided = (
+    condition: Parameters<typeof rule>[0],
+    defects: PlayerDefects,
+    inputs: RuleInputs = {
+      localStorage: { amount: "50" },
+      window: { plan: { known: true, value: undefined } },
+    },
+  ) => {
+    const pass = evaluatePass([rule(condition)], inputs, directRegex, {
+      defects,
+    });
+    return [pass.results.r1, pass.traces.r1?.[0]?.defect];
+  };
+  const fixed: PlayerDefects = { numbers: false, unset: false };
+
+  it("compares plain numbers as numbers from 5.2.5, as dates before", () => {
+    const amount = cond("localStorage", "amount", "gt", "5");
+    expect(decided(amount, fixed)).toEqual([true, undefined]);
+    expect(decided(amount, { ...fixed, numbers: true })).toEqual([
+      false,
+      "numbers",
+    ]);
+    expect(decided(amount, { ...fixed, numbers: "unknown" })).toEqual([
+      "unknown",
+      undefined,
+    ]);
+  });
+
+  it("names no defect where both read the two numbers the same way", () => {
+    const amount = cond("localStorage", "amount", "gt", "60");
+    expect(decided(amount, { numbers: true, unset: true })).toEqual([
+      false,
+      undefined,
+    ]);
+  });
+
+  it('reads a page variable that is not set as the text "undefined" before 5.2.4', () => {
+    const empty = cond("window", "plan", "isEmpty");
+    const text = cond("window", "plan", "eq", "undefined");
+    const old = { ...fixed, unset: true } as const;
+    expect(decided(empty, fixed)).toEqual([true, undefined]);
+    expect(decided(empty, old)).toEqual([false, "unset"]);
+    expect(decided(text, fixed)).toEqual([false, undefined]);
+    expect(decided(text, old)).toEqual([true, "unset"]);
   });
 });

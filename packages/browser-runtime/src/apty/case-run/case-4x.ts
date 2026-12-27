@@ -16,6 +16,7 @@ import { anchorProbes4x } from "../diagnosis/frames-4x.js";
 import { hasIgnoreConditions4x } from "../diagnosis/ignore-dom.js";
 import { namedItem4x } from "../diagnosis/item-gates-4x.js";
 import { kc4x } from "../diagnosis/kc-4x.js";
+import { knownDefects4x } from "../diagnosis/known-defects-4x.js";
 import { launcher4x } from "../diagnosis/launcher-4x.js";
 import { load4x } from "../diagnosis/load-4x.js";
 import { language4x } from "../diagnosis/locale-4x.js";
@@ -66,6 +67,7 @@ export const GROUPS_4X: readonly CaseGroup<PageFacts4x>[] = [
   language4x,
   routeChange4x,
   activities4x,
+  knownDefects4x,
   theme4x,
   userHistory4x,
   pagePlayers4x,

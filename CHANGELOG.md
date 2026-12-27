@@ -6,6 +6,11 @@ full commit-level history.
 
 ## Unreleased
 
+- **Known defects of older Clients are named, with the release that fixes them.** Each needs the older release and content that meets the defect; when the Client's version is not known, nothing is said.
+  - 5.x: a rule that compares numbers (before 5.2.5) or a page variable that is not set (before 5.2.4) and comes out the wrong way on this page; a balloon or a validation message away from its element; a highlight left on top of the page's dialog; disabled languages still offered; "Done" always in English; YouTube, Vimeo and uploaded videos that do not play.
+  - 4.x, as possible causes: a launcher clicked again takes its step away; one stored value switches every segment off; changes in a shadow root, a frame the player has not entered, a step passed over in a frame, an item drawn too far right in a scrolled frame.
+- **Rules that compare numbers are decided the way the installed Client decides them.** The Agent used the older Client's way for every version, so it could call a rule false that is true on Client 5.2.5.
+
 - **More questions that no page can answer get their "Not checked here" card**: signing in to Studio or Admin, work that does not save there, roles and invitations, analytics that differ or are late, single sign-on, publishing, exports, change history, and an on-premises install's servers.
   - The card comes from where the problem is and what goes wrong there. "The launcher we made in Studio does not show" is still a check.
   - Each card says who can fix it. The analytics card can also check whether this page blocks what the player sends.

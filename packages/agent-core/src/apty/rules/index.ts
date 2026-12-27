@@ -5,6 +5,8 @@ export {
   isRuleNode,
   keysOf,
   type PassResult,
+  type PlayerDefect,
+  type PlayerDefects,
   type RegexLookup,
   type RuleToEvaluate,
   regexPairsOf,

@@ -3,7 +3,11 @@
  * conditions decided it, each value masked by the redaction mode before
  * it reaches the card or a model.
  */
-import type { rules } from "@apty/agent-core";
+import {
+  NUMBERS_COMPARED_FROM,
+  type rules,
+  UNSET_WINDOW_FROM,
+} from "@apty/agent-core";
 import {
   currentRedactionMode,
   redactJsonTextInMode,
@@ -64,6 +68,25 @@ export function shown(value: unknown, source: string, key: string): string {
   return `"${String(masked ?? "(masked)").slice(0, 80)}"`;
 }
 
+const DEFECT: Readonly<Record<rules.PlayerDefect, string>> = {
+  numbers: "it reads the numbers as dates",
+  unset: "it reads a value that is not set as text",
+};
+
+export const DEFECT_FIXED_IN: Readonly<Record<rules.PlayerDefect, string>> = {
+  numbers: NUMBERS_COMPARED_FROM,
+  unset: UNSET_WINDOW_FROM,
+};
+
+/** The release that decides this rule the right way, when the installed one does not. */
+export function fixedInRelease(
+  evaluation: RuleEvaluation | undefined,
+  ruleId: string,
+): string | undefined {
+  const [by] = evaluation?.defects?.[ruleId] ?? [];
+  return by && DEFECT_FIXED_IN[by];
+}
+
 /** `page.path "/accounts/7" does not contain "/leads"`. */
 function traceText(trace: rules.ConditionTrace): string {
   // A custom script's key is its code, which never reaches a row or a model (A8).
@@ -80,6 +103,10 @@ function traceText(trace: rules.ConditionTrace): string {
   const phrase = trace.result === true ? yes : no;
   const predicate =
     trace.right === undefined && trace.operator.startsWith("is");
+  if (trace.defect) {
+    const other = trace.result === true ? no : yes;
+    return `${name} ${shown(trace.value, trace.source, trace.key)} ${other}${predicate ? "" : ` ${shown(trace.right, trace.source, trace.key)}`}, but this Client decides it the other way (${DEFECT[trace.defect]})`;
+  }
   return predicate
     ? `${name} ${shown(trace.value, trace.source, trace.key)} ${phrase}`
     : `${name} ${shown(trace.value, trace.source, trace.key)} ${phrase} ${shown(trace.right, trace.source, trace.key)}`;

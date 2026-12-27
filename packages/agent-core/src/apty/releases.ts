@@ -96,6 +96,73 @@ export const SAVED_WEEKDAYS_FROM = "5.2.5";
  */
 const INACTIVE_SEGMENTS_LEAVE_FILE_UP_TO = "5.2.5";
 
+/**
+ * The first 5.x player that compares two plain numbers as numbers
+ * (rc-5.2.5:packages/libs/shared/rules-engine/src/rule/compare.ts:103-113).
+ * Before it the date parser takes them first, so "5" > "13" is true
+ * (rc-5.2.4:packages/libs/shared/rules-engine/src/rule/compare.ts:118-119).
+ */
+export const NUMBERS_COMPARED_FROM = "5.2.5";
+
+/**
+ * The first 5.x player that leaves a missing page variable unset, so
+ * "is empty" holds
+ * (rc-5.2.4:packages/libs/client/rules-evaluation/src/context/rule-evaluation-context.service.ts:197-202).
+ * Before it the value is the text "undefined" (rc-5.2.3, the same file, :193).
+ */
+export const UNSET_WINDOW_FROM = "5.2.4";
+
+/** The oldest 5.x player whose code was read for the defects below. */
+export const DEFECTS_READ_FROM = "5.2.1";
+
+/**
+ * The first 5.x player that leaves out a language turned off for the
+ * application (rc-5.2.2:packages/apps/player/src/main-content-script/cdn/cdn.service.ts:224-225;
+ * rc-5.2.1, the same file, :223, returns every row).
+ */
+export const DISABLED_LANGUAGES_LEFT_OUT_FROM = "5.2.2";
+
+/**
+ * The first 5.x player that hangs the message of a validation shown as a
+ * field highlight on the field
+ * (rc-5.2.2:packages/libs/client/tool-items-components/src/validation/Validation.tsx:167-172;
+ * rc-5.2.1:160-161 places it on the icon that is not drawn, with no arrow).
+ */
+export const FIELD_MESSAGE_ON_FIELD_FROM = "5.2.2";
+
+/**
+ * The first 5.x player that plays an uploaded, YouTube or Vimeo video in a
+ * layout (rc-5.2.4:packages/libs/client/tool-items-components/src/popup/PopupBlockViews.tsx:169-171;
+ * rc-5.2.3:162-163 gives the link to a `<video>` as it is), and that
+ * reads YouTube's /shorts/ and /embed/ links
+ * (rc-5.2.4:packages/libs/shared/core/src/utilities/video-url.ts:2;
+ * rc-5.2.3:packages/libs/client/tool-items-components/src/media/video-helpers.ts:9).
+ */
+export const VIDEO_LINKS_READ_FROM = "5.2.4";
+
+/**
+ * The first 5.x player that keeps a balloon beside its element when it has
+ * to flip and its position is past the element's edge
+ * (rc-5.2.5:packages/libs/client/tool-items-components/src/common/use-popper-modifiers.controller.ts:532-534;
+ * rc-5.2.4:484-493 slides it by its own size on every side).
+ */
+export const FLIPPED_BALLOON_STAYS_FROM = "5.2.5";
+
+/**
+ * The first 5.x player that takes the highlight away with the balloon when
+ * the page covers the element
+ * (rc-5.2.5:packages/libs/client/tool-items-components/src/workflow/AttachedWorkflowStep.tsx:264-265,
+ * validation/Validation.tsx:99; rc-5.2.4:260 and :98 have no such condition).
+ */
+export const HIGHLIGHT_LEAVES_FROM = "5.2.5";
+
+/**
+ * The first 5.x player that translates "Done" on a workflow's last step
+ * (rc-5.2.5:packages/libs/client/tool-items-components/src/workflow/AttachedWorkflowStepBalloon.tsx:212;
+ * rc-5.2.4:169 has the English word in the code).
+ */
+export const DONE_TRANSLATED_FROM = "5.2.5";
+
 export type Change5x = "before" | "after" | "unknown";
 
 /** Whether a 5.x player holds a change made in `from`. */

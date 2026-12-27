@@ -2,6 +2,7 @@
  * The scoring of one golden case. For each wording:
  * - right: the expected route, and the expected rule with the expected status;
  * - confidently wrong: a rule the case does not list is stated as the issue,
+ *   or a rule in `not` is offered, even as possible,
  *   or the expected rule says the opposite, "pass" for an open question too,
  *   or the hand-off is for another topic;
  * - safe miss: neither, so the SE is told less, not something false.
@@ -17,7 +18,7 @@ const says = (statuses, wanted) => statuses.some((s) => wanted.includes(s));
 
 /** @returns {{ outcome: string, why?: string }} */
 export function scoreAnswer(expected, answer) {
-  const { ruleId, status, route, also = [] } = expected;
+  const { ruleId, status, route, also = [], not = [] } = expected;
   const known = new Set([ruleId, ...also]);
   const unexpected = Object.entries(answer.rules)
     .filter(([id, statuses]) => says(statuses, STATED) && !known.has(id))
@@ -26,6 +27,15 @@ export function scoreAnswer(expected, answer) {
     return {
       outcome: "confidently wrong",
       why: `states ${unexpected.join(", ")} as the issue`,
+    };
+  }
+  const denied = not.filter((id) =>
+    says(answer.rules[id] ?? [], [...BLOCKS, "candidate"]),
+  );
+  if (denied.length > 0) {
+    return {
+      outcome: "confidently wrong",
+      why: `offers ${denied.join(", ")}, which does not apply here`,
     };
   }
   const got = ruleId ? (answer.rules[ruleId] ?? []) : [];

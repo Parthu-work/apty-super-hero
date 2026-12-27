@@ -26,6 +26,7 @@ import {
 import { withFrameCoverage4x } from "../diagnosis/frame-coverage.js";
 import { withIgnoreDomRegex } from "../diagnosis/ignore-dom.js";
 import { kc5x } from "../diagnosis/kc-5x.js";
+import { knownDefects5x } from "../diagnosis/known-defects-5x.js";
 import { launcher5x } from "../diagnosis/launcher-5x.js";
 import { leftBehind5x } from "../diagnosis/left-behind-5x.js";
 import { locale5x, widgetLanguage5x } from "../diagnosis/locale-5x.js";
@@ -481,6 +482,7 @@ export async function runCase5x(
       packAsGroup(checked),
       tooMuch5x as CaseGroup<unknown>,
       leftBehind5x as CaseGroup<unknown>,
+      knownDefects5x as CaseGroup<unknown>,
       workflow5x as CaseGroup<unknown>,
       scripts5x as CaseGroup<unknown>,
       applicationScripts5x as CaseGroup<unknown>,

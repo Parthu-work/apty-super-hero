@@ -205,6 +205,8 @@ export interface RuleEvaluation {
   };
   /** From player 5.2.5: the rules whose pattern is invalid, each false on its own. */
   invalidRules?: string[];
+  /** The rules this release decides the other way than a fixed one, by the defects that do it. */
+  defects?: Record<string, rules.PlayerDefect[]>;
   /** The rules the player's dev-mode panel decides otherwise than the Agent, or that only it decides. */
   player?: Record<string, { agent: rules.Tri; says: boolean }>;
   /** The names the panel lists as connected, when it is open. */
@@ -295,6 +297,20 @@ export type RuleId =
   | "SEL-17"
   | "SEL-18"
   | "SEL-19"
+  | "REL4-06"
+  | "REL4-05"
+  | "REL4-04"
+  | "REL4-03"
+  | "REL4-02"
+  | "REL4-01"
+  | "REL5-08"
+  | "REL5-07"
+  | "REL5-06"
+  | "REL5-05"
+  | "REL5-04"
+  | "REL5-03"
+  | "REL5-02"
+  | "REL5-01"
   | "CAP-01"
   | "CAP-02"
   | "CAP-03"
