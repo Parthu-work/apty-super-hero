@@ -12,11 +12,17 @@
  * else is left to the model.
  */
 
-import type { SymptomId } from "@apty/agent-core";
+import type { HandoffId, SymptomId } from "@apty/agent-core";
 import type { Excess, Reported } from "./check-group.js";
-import { type Handoff, handoffMatching, PLATFORM_WORDS } from "./handoffs.js";
+import {
+  type Handoff,
+  handoffMatching,
+  handoffOf,
+  PLATFORM_WORDS,
+} from "./handoffs.js";
 import { LANGUAGE_CODES } from "./languages.js";
 import { type Permalink, permalinkIn } from "./launch-5x.js";
+import { failsOnPage, outOfReach, saysItself } from "./out-of-reach.js";
 import { kindOfRoute, type RouteId, routeSpec } from "./route-ids.js";
 import type { ContentKind } from "./types.js";
 import { widelyRead } from "./wide-wording.js";
@@ -100,7 +106,7 @@ const NOT_VISIBLE = new RegExp(
 );
 
 const HOW_TO_WORDING =
-  /^\s*(?:how (?:do|does|can|could|would|will|to|should|is|are)|what (?:is|are|does|do|should|would)|where (?:do|does|can|is|are)|explain|tell me (?:how|about)|(?:can|could) you explain|(?:should|would|could|can) (?:i|we|a|an|the)\b|is it possible|is there a way|(?:can|could) you (?:show|tell|help)|write|draft|give me)\b/;
+  /^\s*(?:how (?:do|does|can|could|would|will|to|should|is|are)|what (?:is|are|does|do|should|would)|where (?:do|does|can|is|are)|explain|tell me (?:how|about)|(?:can|could) you explain|(?:should|would|could|can) (?:i|we|a|an|the)\b|is it possible|is there a way|(?:can|could) you (?:show|tell|help)|write|draft(?= (?:a|an|the|me|us|some)\b)|give me)\b/;
 /**
  * "How to plan reports workflow is not visible": an item whose name opens
  * like a question, then a state of it. "How to make a workflow not
@@ -664,6 +670,10 @@ function wordingWithoutName(message: string, chosen?: ContentKind): string {
     : lower.split(name).join(" ");
 }
 
+/** A quote after these is what a screen says, not a name. */
+const SAID_BEFORE =
+  /\b(?:says?|said|gets?|got|gives?|errors?|message|reads|(?:studio|admin|console|screen) shows?)[\s:,]*$/i;
+
 /** For the hand-offs, only a name written as one is left out: "the workflow PDF export" is the topic itself. */
 function wordingForHandoff(message: string): string {
   const unnamed = message.replace(TITLED_ITEM, " $<before> $<after> ");
@@ -671,7 +681,13 @@ function wordingForHandoff(message: string): string {
   const wording =
     name && namesInTitleCase(name)
       ? wordingWithoutName(unnamed)
-      : plain(unnamed.replace(QUOTED_ALL, " "));
+      : plain(
+          unnamed.replace(QUOTED_ALL, (quoted, ...more) =>
+            SAID_BEFORE.test(unnamed.slice(0, more.at(-2) as number))
+              ? quoted
+              : " ",
+          ),
+        );
   return PLACED_CONTENT.test(wording)
     ? wording.replace(PLACE_ON_PAGE, " ")
     : wording;
@@ -700,6 +716,9 @@ const ABOUT_SCRIPT: ReadonlySet<RouteId> = new Set([
 ]);
 const CLAUSE_END =
   /[.?!;,] | (?:and|but|also|plus) (?=(?:the|our|my|a|an|some|two|no) )/i;
+
+/** "They revert when I come back": still about what the clause before it named. */
+const GOES_ON = /^\s*(?:(?:and|but|then|so) )?(?:they|it|he|she|which)\b/i;
 
 /** What a reader sees of the content itself; the page can be checked for it. */
 const CONTENT_OR_STEP =
@@ -769,6 +788,36 @@ const MIGRATION_LEFT_OUT = new RegExp(
 export const asksWhatMigrationLeft = (message: string): boolean =>
   MIGRATION_LEFT_OUT.test(plain(message));
 
+/** What Studio can pick on this page is checked, although Studio itself is not. */
+const checksCapture = (message: string, lower: string): boolean =>
+  PAGE_SELECTION.test(lower) || captureRoute(message, lower) !== undefined;
+
+/** The topics whose advice goes below a check: a part of the problem is out of the page's reach. */
+export function topicsBeside(message: string): HandoffId[] {
+  const lower = plain(message);
+  return [
+    ...(isAboutMigration(message) ? (["MIGRATION_SKIPS"] as const) : []),
+    ...(/\bstudio\b/.test(lower) && checksCapture(message, lower)
+      ? (["STUDIO_SESSION"] as const)
+      : []),
+  ];
+}
+
+/** The topic of a wording that no page can be checked for. */
+function topicIn(wording: string, checked = false): Handoff | undefined {
+  const known = handoffMatching(wording);
+  if (known && (saysItself(known.id) || !failsOnPage(wording))) return known;
+  if (checked) return undefined;
+  const reach = outOfReach(wording);
+  return reach && !reach.hint ? handoffOf(reach.id) : undefined;
+}
+
+/** The topic the picker opens on: the message names its place and says nothing that fails there. */
+export function topicHintedIn(message: string): HandoffId | undefined {
+  const reach = outOfReach(wordingForHandoff(message));
+  return reach?.hint ? reach.id : undefined;
+}
+
 /**
  * The hand-off a message is about, when no check can answer it. Another
  * product (mobile, desktop) always wins; for the rest, a message that also
@@ -776,11 +825,17 @@ export const asksWhatMigrationLeft = (message: string): boolean =>
  */
 export function handoffIn(message: string): Handoff | undefined {
   const lower = plain(message);
-  if (HOW_TO.test(lower)) return undefined;
   const wording = wordingForHandoff(message);
+  // "Can we see who changed it?" asks for a record, not for a how-to.
+  if (HOW_TO.test(lower)) {
+    return /\b(?:who|whom|which)\b/.test(lower) &&
+      outOfReach(wording)?.id === "AUDIT_TRAIL"
+      ? handoffOf("AUDIT_TRAIL")
+      : undefined;
+  }
   const platform = handoffMatching(wording, true);
   if (platform) return platform;
-  const handoff = handoffMatching(wording);
+  const handoff = topicIn(wording, checksCapture(message, lower));
   if (SEEN_ON_PAGE.test(lower)) return undefined;
   // A migrated script that fails is on the page to check.
   const lead = leadingRoute(wording, undefined);
@@ -803,7 +858,9 @@ export function handoffIn(message: string): Handoff | undefined {
   const others = message
     .replace(/\s+/g, " ")
     .split(CLAUSE_END)
-    .filter((clause) => !handoffMatching(wordingForHandoff(clause)));
+    .filter(
+      (clause) => !GOES_ON.test(clause) && !topicIn(wordingForHandoff(clause)),
+    );
   return others.length > 0 && others.some((c) => checksFor(c).length > 0)
     ? undefined
     : handoff;

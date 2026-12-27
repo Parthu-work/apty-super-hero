@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import { handoffIn, topicHintedIn, topicsBeside } from "./router.js";
+
+const idOf = (message: string) => handoffIn(message)?.id;
+
+describe("a topic is where the problem is and what goes wrong there", () => {
+  it.each([
+    ["Studio opens as a blank white window", "STUDIO_SESSION"],
+    [
+      'An author gets "session expired" as soon as she opens Studio',
+      "STUDIO_SESSION",
+    ],
+    [
+      "changes to the application url in admin dont stick, they revert when i come back",
+      "ADMIN_ACCESS",
+    ],
+    ["the usage numbers do not match our own count", "ANALYTICS_BACKEND"],
+    [
+      "after we moved the on prem servers the certificate is rejected",
+      "ONPREM_INFRA",
+    ],
+    [
+      "someone deleted a workflow, is there a way to find out who",
+      "AUDIT_TRAIL",
+    ],
+  ])("%s: %s", (message, id) => {
+    expect(idOf(message)).toBe(id);
+  });
+
+  it.each([
+    "the launcher we made in Studio does not show",
+    "the tooltip looks fine in Studio but is missing on the live page",
+    "Admin says the widget is enabled, but it is not on the page",
+    "the step to save a draft in our crm highlights the wrong button",
+    "the link to the pdf in the widget gives a 404",
+    "check who can see the tooltip, the new hires do not",
+  ])("what fails on the page is checked, wherever it was made: %s", (message) => {
+    expect(idOf(message)).toBeUndefined();
+  });
+});
+
+describe("topicHintedIn", () => {
+  it("offers the topic when the message names the place and no failure", () => {
+    expect(idOf("i have a question on the studio")).toBeUndefined();
+    expect(topicHintedIn("i have a question on the studio")).toBe(
+      "STUDIO_SESSION",
+    );
+    expect(topicHintedIn("the launcher does not show")).toBeUndefined();
+  });
+});
+
+describe("topicsBeside", () => {
+  it("adds the Studio advice to a check of what Studio can pick", () => {
+    expect(topicsBeside("Studio can't pick any element on our page")).toEqual([
+      "STUDIO_SESSION",
+    ]);
+    expect(topicsBeside("the launcher does not show")).toEqual([]);
+  });
+});

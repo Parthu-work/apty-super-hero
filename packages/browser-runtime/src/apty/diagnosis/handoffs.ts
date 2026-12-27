@@ -4,6 +4,7 @@
  * message by plain patterns; no check runs and nothing is requested.
  */
 import type { HandoffId } from "@apty/agent-core";
+import type { RouteId } from "./route-ids.js";
 
 export interface Handoff {
   id: HandoffId;
@@ -15,6 +16,10 @@ export interface Handoff {
   platform?: true;
   whyNotChecked: string;
   whatToCollect: readonly string[];
+  /** Who can act on it, most likely first. */
+  whoFixes: string;
+  /** The check of the part this page can show, run when asked for. */
+  partHere?: RouteId;
   kbPageIds: readonly string[];
 }
 
@@ -49,6 +54,7 @@ export const HANDOFFS: readonly Handoff[] = [
       "Whether the operating system permissions Desktop Studio asked for were given",
       "A screen recording of the attempt, and Desktop Studio's own logs",
     ],
+    whoFixes: "Apty Support, with the person who runs Desktop Studio",
     kbPageIds: ["1547207246", "1547207272"],
   },
   {
@@ -56,8 +62,10 @@ export const HANDOFFS: readonly Handoff[] = [
     title: "Apty Desktop Widget",
     matchers: [
       /\bdesktop (?:widget|client|(?:apps?|applications?)|player|sdk)\b/,
+      /\bdesktop (?!web\b|browser\b)(?:\w+ ){1,2}(?:clients?|apps?|applications?|programs?)\b/,
       /\b(?:system )?tray\b/,
       /\bwidget\b[^.?!]{0,30}\bdesktop (?:app|application|program)\b/,
+      /\b(?:windows|mac|desktop) (?:version|edition|build) of (?:the |apty )*(?:widget|player|client)\b/,
       /\bnative (?:(?:windows|desktop|mac) )?(?:apps?|applications?)\b/,
       /\b(?:thick|fat) client\b/,
       /\binstalled (?:exe|program)\b/,
@@ -73,6 +81,8 @@ export const HANDOFFS: readonly Handoff[] = [
       "Whether the program is running and signed in",
       "A screen recording, and the Desktop Widget's own logs",
     ],
+    whoFixes:
+      "The customer's IT for the program on the computer; Apty Support for the widget itself",
     kbPageIds: ["1546454017", "1547043331"],
   },
   {
@@ -100,6 +110,8 @@ export const HANDOFFS: readonly Handoff[] = [
       "The app's log from its start until the problem shows",
       "Whether it happens on every device or on one",
     ],
+    whoFixes:
+      "The developers of the customer's app, with Apty Support for the SDK",
     kbPageIds: ["1547141791", "1547207564", "1547207464"],
   },
   {
@@ -119,15 +131,17 @@ export const HANDOFFS: readonly Handoff[] = [
       "The time of one failed attempt, with its time zone",
       "What changed in the identity provider lately, such as a certificate",
     ],
+    whoFixes:
+      "The customer's identity provider administrator, with Apty Support for Apty's side",
     kbPageIds: ["1547075775", "1547075799"],
   },
   {
     id: "POLICY_ROLLOUT",
     title: "Rolling out the Apty extension",
     matchers: [
-      /\b(?:gpo|group polic(?:y|ies)|sccm|intune|jamf|mdm|force[- ]?install(?:ed)?|extensioninstallforcelist)\b/,
+      /\b(?:gpo|group polic(?:y|ies)|sccm|intune|jamf|mdm|msi|force[- ]?install(?:ed)?|extensioninstallforcelist)\b/,
       withProblem(
-        "(?:extension|plugin|add-on) (?:rollout|roll-out|deployment|install(?:ation)?)|company-wide (?:install(?:ation)?|rollout)|(?:rolling out|roll out|rolled out|deploying|deployed|pushed) (?:the )?(?:apty )?(?:extension|client|plugin|add-on)",
+        "(?:install(?:s|ed|ing)?|remov(?:e|es|ed|ing)|uninstall(?:s|ed|ing)?|block(?:s|ed|ing)?)(?: \\w+){0,3} (?:extension|plugin|add-on)\\b[^.?!]{0,60}\\b(?:computers?|laptops?|machines|administrator|it department|everyone|all users|policy)|(?:extension|plugin|add-on) (?:rollout|roll-out|deployment|install(?:ation)?)|company-wide (?:install(?:ation)?|rollout)|(?:rolling out|roll out|rolled out|deploying|deployed|pushed) (?:the )?(?:apty )?(?:extension|client|plugin|add-on)",
       ),
     ],
     version: "both",
@@ -139,6 +153,7 @@ export const HANDOFFS: readonly Handoff[] = [
       "The tool the policy is sent with, and the groups it is assigned to",
       "Whether a computer in the same group works",
     ],
+    whoFixes: "The customer's IT, who set the policy",
     kbPageIds: ["1496286212", "1497169921", "1547206826"],
   },
   {
@@ -158,6 +173,7 @@ export const HANDOFFS: readonly Handoff[] = [
       "The time of one failed export, with its time zone",
       "The exact error text, or the faulty file",
     ],
+    whoFixes: "Apty Support",
     kbPageIds: ["1509622545", "1496776847"],
   },
   {
@@ -177,6 +193,8 @@ export const HANDOFFS: readonly Handoff[] = [
       "The exact error text and the time of one failed upload",
       "Whether it also fails from another network",
     ],
+    whoFixes:
+      "The author, when the file is too large or of a wrong type; otherwise Apty Support",
     kbPageIds: ["1496776807", "1514373488"],
   },
   {
@@ -189,13 +207,16 @@ export const HANDOFFS: readonly Handoff[] = [
     ],
     version: "both",
     whyNotChecked:
-      "Analytics are counted on Apty's servers. The published files hold no usage numbers.",
+      "Analytics are counted on Apty's servers. The published files hold no usage numbers. Whether this page lets the player send them can be checked.",
     whatToCollect: [
       "The report or dashboard, its filters and its date range with the time zone",
       "One item, one user and one day whose number is wrong, and the number expected",
       "Whether that user's page sends Apty's analytics requests (the Network tab, no contents needed)",
       "When the numbers were last right",
     ],
+    whoFixes: "Apty Support, after the filters and dates are checked",
+    // Its connect-src row reads the analytics host (csp-rows.ts).
+    partHere: "WIDGET_MISSING",
     kbPageIds: ["1542717442", "1478197417"],
   },
   {
@@ -217,6 +238,8 @@ export const HANDOFFS: readonly Handoff[] = [
       "The time of one failed publish, with its time zone",
       "After it: whether the item is in the published files (ask this Agent about the item by name)",
     ],
+    whoFixes:
+      "An administrator, when it is a missing right; otherwise Apty Support",
     kbPageIds: ["1496612976", "1514307827", "1514176683"],
   },
   {
@@ -236,6 +259,8 @@ export const HANDOFFS: readonly Handoff[] = [
       "One of them as it was on 4.x: a screenshot of its settings",
       "For an item that is on 5.x but does not work: ask this Agent about it by name",
     ],
+    whoFixes:
+      "The author, who makes the skipped item again; Apty's migration team for the report",
     kbPageIds: ["1547042978", "1547042904"],
   },
   {
@@ -257,6 +282,7 @@ export const HANDOFFS: readonly Handoff[] = [
       "The last time it was known to be right, and the first time it was wrong",
       "An Admin user who can open the audit records",
     ],
+    whoFixes: "An administrator of the tenant, or Apty Support",
     kbPageIds: ["1547075851"],
   },
   {
@@ -276,11 +302,13 @@ export const HANDOFFS: readonly Handoff[] = [
       "What changed before it started: an upgrade, a certificate, a proxy",
       "Whether the content host answers from a user's computer",
     ],
+    whoFixes:
+      "The customer's server team, with Apty Support for the Apty release",
     kbPageIds: [],
   },
   {
     id: "ADMIN_ACCESS",
-    title: "Getting into Apty Admin",
+    title: "Working in Apty Admin",
     matchers: [
       /\b(?:can't|cannot|can not|couldn't|unable to|won't|doesn't|not able to|fails? to|no longer)\b[^.?!]{0,20}\b(?:log ?in|login|sign ?in|get in|access|open|reach|load)\b[^.?!]{0,30}\b(?:apty )?admin\b(?! (?:console )?settings?\b)/,
       /\badmin (?:portal|console|site|page|login|ui|panel|access|dashboard|settings page)\b[^.?!]{0,50}?(?:\b|n)(?:not|n't|never|cannot|fails?|errors?|blank|broken|slow|denied|down|expired|white)\b/,
@@ -302,6 +330,8 @@ export const HANDOFFS: readonly Handoff[] = [
       "The time of one failed attempt, with its time zone",
       "Whether it also fails in a private window",
     ],
+    whoFixes:
+      "An administrator of the tenant, for users, roles and settings; otherwise Apty Support",
     kbPageIds: ["1547206802", "1547043038"],
   },
   {
@@ -325,14 +355,16 @@ export const HANDOFFS: readonly Handoff[] = [
       "Whether one author or every author is affected",
       "Whether it also fails with other extensions turned off",
     ],
+    whoFixes:
+      "The author, for the browser and its extensions; otherwise Apty Support",
     kbPageIds: ["1547043012", "1546453492"],
   },
   {
     id: "PERF",
     title: "Speed",
     matchers: [
-      /\b(?:apty|digital adoption|snippet|extension)\b[^.?!]{0,40}\b(?:crawls?|slow(?:s|er|ing|ness)?|lag(?:s|gy|ging)?|sluggish|performance|cpu|memory|freezes|freezing)\b/,
-      /\b(?:crawls?|slow(?:s|er|ing|ness)?|lag(?:s|gy|ging)?|sluggish|performance|cpu|memory|freezes|freezing)\b[^.?!]{0,50}\b(?:apty|widget|digital adoption|snippet|extension)\b/,
+      /\b(?:apty|digital adoption|snippet|extension)\b[^.?!]{0,40}\b(?:crawls?|slow(?:s|er|ing|ness)?|lag(?:s|gy|ging)?|sluggish|performance|cpu|memory|freezes|freezing|longer to load)\b/,
+      /\b(?:crawls?|slow(?:s|er|ing|ness)?|lag(?:s|gy|ging)?|sluggish|performance|cpu|memory|freezes|freezing|longer to load)\b[^.?!]{0,50}\b(?:apty|widget|digital adoption|snippet|extension)\b/,
       /\b(?:widget|page|site|application|app)\b[^.?!]{0,30}\b(?:is|gets?|became|becomes|feels|runs?) (?:very |really |so |too |much )?(?:slow(?:er)?|laggy|sluggish)\b/,
     ],
     version: "both",
@@ -344,6 +376,7 @@ export const HANDOFFS: readonly Handoff[] = [
       "The number of published items for the page, and which of them use a script",
       "The Apty Client version, the browser version and the computer's memory",
     ],
+    whoFixes: "The customer's developers, with Apty Support",
     kbPageIds: ["1509622183", "1496613016"],
   },
 ];

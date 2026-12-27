@@ -61,7 +61,9 @@ export function GuideDisplay({ tool }: ToolDisplaySlotProps) {
 type ShownHandoff = Pick<
   Handoff,
   "id" | "title" | "whyNotChecked" | "whatToCollect" | "kbPageIds"
->;
+> &
+  // A chat saved before the field holds none.
+  Partial<Pick<Handoff, "whoFixes" | "partHere">>;
 
 export function isHandoffOutput(
   output: unknown,
@@ -76,6 +78,7 @@ export function isHandoffOutput(
 function HandoffDetails({
   whyNotChecked,
   whatToCollect,
+  whoFixes,
   kbPageIds,
 }: Omit<ShownHandoff, "id" | "title">) {
   const { t } = useTranslation();
@@ -88,6 +91,9 @@ function HandoffDetails({
           <li key={line}>{line}</li>
         ))}
       </ul>
+      {whoFixes && (
+        <p className="text-sm">{t("handoff.who", { who: whoFixes })}</p>
+      )}
       {kbPageIds.length > 0 && (
         <p className="text-xs text-muted-foreground">
           {t("handoff.pages", { ids: kbPageIds.join(", ") })}
@@ -123,7 +129,7 @@ export function HandoffCard({ tool }: ToolDisplaySlotProps) {
   const question = (tool.input as { query?: unknown } | undefined)?.query;
   const { busy, run } = useRunCheck(tool, question);
   if (!isHandoffOutput(tool.output)) return null;
-  const { id, title } = tool.output.handoff;
+  const { id, title, partHere } = tool.output.handoff;
   const heading = t("handoff.title", { topic: title });
   return (
     <section
@@ -135,15 +141,28 @@ export function HandoffCard({ tool }: ToolDisplaySlotProps) {
       <HandoffDetails {...tool.output.handoff} />
       <p className="text-xs text-muted-foreground">{t("handoff.nothingRun")}</p>
       {typeof question === "string" && (
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={busy}
-          onClick={() => run({ packId: CHECK_ANYWAY_PACK })}
-        >
-          {t("handoff.checkAnyway")}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {partHere && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => run({ packId: ROUTE_PACK, routeId: partHere })}
+            >
+              {t("handoff.checkPart")}
+            </Button>
+          )}
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() => run({ packId: CHECK_ANYWAY_PACK })}
+          >
+            {t("handoff.checkAnyway")}
+          </Button>
+        </div>
       )}
       <VerdictFeedback
         keys={handoffVerdictKeys(id)}
