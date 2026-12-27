@@ -223,6 +223,22 @@ extension (see [`tooling/e2e/README.md`](../tooling/e2e/README.md)).
   page" maps DOM Health's audit of the tab to the KB cards. The card shows
   counts, no selector or URL. Tested against the e2e fake Client and a page
   built to break each selector, in Chromium; not yet on a real tenant.
+- One sentence, one answer (WP0 to WP10): every message to the checks ends in a
+  stated cause, a possible cause and what would confirm it, "these are fine"
+  with the next thing to check, one question answered by a click, or **Not
+  checked here** with what to collect and who can fix it.
+  - A name is said to be not published only when the user gave it as a name.
+    One guessed from a sentence gets **Which item?**.
+  - Beyond visibility, the checks cover items shown too widely, the look and
+    themes, what the page draws over Apty, defects of older Clients, and what
+    a move from 4.x to 5.x leaves behind.
+  - Follow-ups keep the last question's item and problem; a second problem in
+    a message is offered as a button.
+  - Measured on synthetic tenants only: the numbers and how to repeat them are
+    in [`READINESS.md`](release/READINESS.md). No real tenant was used, and the
+    product rules come from the code of both players, not from a running one.
+  - What only people can finish is in
+    [`OWNER_CHECKLIST.md`](release/OWNER_CHECKLIST.md).
 - A bare file request ("get segments.json") is answered the same way,
   through the `inspect_extension_network` tool and the full-response
   viewer with no model request; a follow-up pages that evidence through the

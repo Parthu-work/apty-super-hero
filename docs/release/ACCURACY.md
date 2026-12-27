@@ -1,7 +1,9 @@
 # Measuring accuracy on real tickets
 
-Two measures decide whether the Agent is good enough to roll out. This page
-says how each is taken and holds the results.
+Two measures decide whether the Agent is good enough to roll out: the golden
+set and live tickets. A third, wordings nobody tuned for, says how far the
+golden set can be trusted. This page says how each is taken and holds the live
+results; the synthetic ones are in [READINESS.md](READINESS.md).
 
 ## 1. The golden set (synthetic, automatic)
 
@@ -23,6 +25,27 @@ the traps.
 
 The golden set shows that the Agent does what we wrote down. It cannot show
 that what we wrote down is what customers meet: that is the next measure.
+
+### New wordings (synthetic, by hand)
+
+A set of 150 questions shows what the golden set cannot: how the Agent reads
+sentences its patterns were not written for. To take a new one:
+
+1. Have someone, or a model, that has seen neither the code nor the golden set
+   write the questions and the expected start of each, for the tenants in
+   [`tooling/golden/busy.mjs`](../../tooling/golden/busy.mjs). Use made-up
+   names only.
+2. Score it once and write down the totals. Do not use `--misses`:
+
+```bash
+node tooling/scripts/question-sets.mjs <set.json>
+```
+
+3. Once anyone reads what it got wrong, it is no longer new. Add it to
+   `tooling/golden/sets/retired.json`, where CI keeps it from getting worse, and
+   write another before the next measure.
+
+Never change an expected answer to raise the score.
 
 ## 2. Live tickets (by hand)
 

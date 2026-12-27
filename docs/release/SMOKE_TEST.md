@@ -7,7 +7,7 @@ a release, run this checklist by hand on **Chrome stable** and **Microsoft
 Edge stable** with the release package (`apty-agent-vX.Y.Z.zip`, from the
 Release workflow's artifacts or `tooling/scripts/release-dry-run.sh`).
 
-Use a fresh browser profile. About 25 minutes per browser.
+Use a fresh browser profile. About 35 minutes per browser.
 
 ## Steps
 
@@ -38,6 +38,11 @@ Use a fresh browser profile. About 25 minutes per browser.
 | 23 | K27: open a chat of 300 or more turns (`tooling/e2e/fixtures/long-chat.mjs`), scroll up for a minute and stop | The chat stays still when you stop; **Show earlier messages** keeps your place; **Scroll to the latest message** goes to the bottom |
 | 24 | K27: under a reply, press Copy beside "Why this answer" with it closed | The clipboard holds "Why this answer" and its lines, no question text |
 | 25 | K27: Options → General → Feedback after a few cases | "Pilot measures on this device" shows counts by version and the median time; **Export pilot measures (CSV)** holds numbers only |
+| 26 | On a page of an Apty tenant, with no AI key: "a workflow does not start" | **Which item?** with the tenant's workflows; a pick starts the check of that one. No "not published" before the pick |
+| 27 | Name an item that is not published, in quotes: `the 'Zebra parade' tooltip is not showing` | The answer says that no tooltip of that name is published |
+| 28 | "the usage numbers do not match our own count" | A **Not checked here** card: why, what to collect, who can fix it. No file is read |
+| 29 | "the widget is hidden behind our header", on a page whose header covers the widget | The answer names the page's element that lies over Apty |
+| 30 | Two problems in one message, then "and what about the other tooltip?" | One is answered and the other is a button; the follow-up shows the question it was taken for |
 
 ## Results
 
@@ -49,7 +54,7 @@ with the ID from step 2. Mark a step ✗ with a note on what happened; any ✗
 blocks the release until understood. Screenshots of a ✗ go in the pull
 request, never with customer data in them.
 
-| Release | Browser and version | OS | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | Tester | Date | Notes |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| | Chrome stable | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
-| | Edge stable | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
+| Release | Browser and version | OS | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | Tester | Date | Notes |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| | Chrome stable | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
+| | Edge stable | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
