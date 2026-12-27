@@ -47,6 +47,26 @@ describe("what plain text cannot settle, 5.x", () => {
     await page.close();
   });
 
+  it("a workflow with no name: asks which item, axe clean, and checks the one picked", async () => {
+    const page = await site.open("/a.html");
+    const answer = await answerWithNoKey(
+      site,
+      page,
+      "a workflow is not visible in the widget",
+      {
+        pickItem: async (card) => {
+          const violations = await axeInBothThemes(card.page());
+          assert.deepEqual(violations, [], describeViolations(violations));
+          await card.getByRole("button", { name: /^Take a tour/ }).click();
+        },
+      },
+    );
+    assert.equal(answer.end, "check", answer.text);
+    assert.match(answer.title, /Take a tour/);
+    await answer.panel.close();
+    await page.close();
+  });
+
   it("two clicks in the picker start the picked check on the picked item, axe clean", async () => {
     const page = await site.open("/a.html");
     const answer = await answerWithNoKey(

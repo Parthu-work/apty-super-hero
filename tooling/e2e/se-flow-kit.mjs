@@ -1114,7 +1114,7 @@ export async function answerWithNoKey(
   { browser, model, served },
   page,
   message,
-  { settings = { aiToken: "" }, press, userId } = {},
+  { settings = { aiToken: "" }, press, pickItem, userId } = {},
 ) {
   const panel = await openSidePanel(browser, model, page, settings);
   const modelBefore = model.requests.length;
@@ -1142,7 +1142,13 @@ export async function answerWithNoKey(
     }
     await shown.first().waitFor({ timeout: 45_000 });
   };
-  await settled(result.or(handoff).or(picker).or(lookup));
+  const whichItem = panel.getByTestId("which-item");
+  await settled(result.or(handoff).or(picker).or(lookup).or(whichItem));
+  if (pickItem) {
+    await whichItem.waitFor();
+    await pickItem(whichItem);
+    await settled(result);
+  }
   if (press) {
     await picker.waitFor();
     await press(picker);
