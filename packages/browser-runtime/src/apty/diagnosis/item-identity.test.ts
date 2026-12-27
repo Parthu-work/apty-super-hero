@@ -187,6 +187,30 @@ describe.each(VERSIONS)("the item of a message, %s", (version) => {
     expect(gone.result?.subject.kind).toBe("tooltip");
   });
 
+  it("does not call an item unpublished as one kind when it is published as the other the message names", async () => {
+    const got = await ask(
+      'the "Save hint" tooltip/launcher is not showing',
+      version,
+      {
+        more: {
+          intakeOf: async (
+            _context: unknown,
+            { symptoms }: { symptoms: Intake["symptoms"] },
+          ) => ({
+            symptoms,
+            groups: [],
+            fields: [{ field: "version", value: version }],
+            missing: [],
+            ready: true,
+          }),
+        },
+      },
+    );
+    expect(got.result?.caseRun?.symptoms).toEqual(["S-TOOLTIP", "S-LAUNCHER"]);
+    expect(got.name).toBe("Save hint");
+    expect(JSON.stringify(got.result)).not.toMatch(/No \w+ named/);
+  });
+
   it("shows what it is reading when the file that names the item is slow, and answers the same", async () => {
     let arrive = () => {};
     const arrived = new Promise<void>((resolve) => {

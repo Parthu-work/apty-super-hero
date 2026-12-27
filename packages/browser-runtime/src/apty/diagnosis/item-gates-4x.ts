@@ -9,6 +9,7 @@ import type { Finding, GroupInputBase } from "./check-group.js";
 import { flowNames, resolveFlows } from "./content-not-visible-4x.js";
 import { elementWhere4x, framePath4x, placeText } from "./element-frames-4x.js";
 import { frameVerdict } from "./frames-4x.js";
+import { NAME_FILES_4X } from "./named-item.js";
 import {
   emptyAs,
   fileOf,
@@ -699,6 +700,18 @@ export function notPublishedRows4x(
           },
         ]
       : [];
+  }
+  // "The Owner help tooltip/launcher": it is published, as the other one.
+  if (
+    wanted &&
+    symptoms.length > 1 &&
+    Object.values(evidence.files).some(
+      (other) =>
+        NAME_FILES_4X.includes(other.name) &&
+        resolveFlows(records(other.json), wanted, namesOf).length > 0,
+    )
+  ) {
+    return [];
   }
   const base = {
     ruleId: `${g.family}-D-42` as RuleId,
