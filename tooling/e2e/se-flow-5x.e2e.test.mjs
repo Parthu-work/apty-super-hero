@@ -931,7 +931,7 @@ describe("SE flow WP15, 5.x: Block C step element rows in the browser", () => {
   it("ST5-07, ST5-08: the container score never stops a published step; the screen tokens decide on the device, and none leaves it", async () => {
     const stepsFile = "workflow-0c000000-0000-7000-8000-000000000002.json";
     const steps = JSON.parse(files[stepsFile]);
-    steps[1].element = { ...steps[1].element, screenToken: "screen-zq8a" };
+    steps[0].element = { ...steps[0].element, screenToken: "screen-zq8a" };
     content.overrides.set(`${env}/${stepsFile}`, JSON.stringify(steps));
     const appData = JSON.parse(files["app-data.json"]);
     appData.config.domConfig = {

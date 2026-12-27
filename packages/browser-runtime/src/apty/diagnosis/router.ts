@@ -829,7 +829,21 @@ export function topicsBeside(message: string): HandoffId[] {
     ...(/\bstudio\b/.test(lower) && checksCapture(message, lower)
       ? (["STUDIO_SESSION"] as const)
       : []),
+    ...clauseTopics(message),
   ];
+}
+
+/** What a clause of its own asks beside the problem that is checked: "…, and who deleted the other one?" */
+function clauseTopics(message: string): HandoffId[] {
+  const clauses = message.replace(/\s+/g, " ").split(CLAUSE_END);
+  if (clauses.length < 2 || handoffIn(message)) return [];
+  const topics = clauses.flatMap((clause) => {
+    const id = handoffIn(clause)?.id;
+    // "…, pictures too big" is about how the item looks.
+    const looks = id === "MEDIA_UPLOAD" && !/\bupload/i.test(clause);
+    return !id || looks || id === "MIGRATION_SKIPS" ? [] : [id];
+  });
+  return [...new Set(topics)];
 }
 
 /** The topic of a wording that no page can be checked for. */

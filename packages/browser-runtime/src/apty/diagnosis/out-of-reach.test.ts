@@ -67,6 +67,18 @@ describe("topicHintedIn", () => {
 });
 
 describe("topicsBeside", () => {
+  it.each([
+    [
+      "the usage numbers do not match our own count, and the widget is not showing",
+      ["ANALYTICS_BACKEND"],
+    ],
+    ["the tour looks awful, pictures too big and the text squashed", []],
+    ["the launcher is gone, and the widget is not showing", []],
+  ])("says what a part of a checked message needs: %s", (message, topics) => {
+    expect(handoffIn(message)).toBeUndefined();
+    expect(topicsBeside(message)).toEqual(topics);
+  });
+
   it("adds the Studio advice to a check of what Studio can pick", () => {
     expect(topicsBeside("Studio can't pick any element on our page")).toEqual([
       "STUDIO_SESSION",
