@@ -127,9 +127,9 @@ const injectedWith =
       url: "https://crm.example.com/leads/new",
       csp: { policies: [policy], headerRead: true },
       injectedUrls: {
-        contentURL: "https://content.apty.example",
+        contentURL: "https://content.example.com",
         tenantId: "tenant-1",
-        widgetScript: "https://content.apty.example/player/widget-script.js",
+        widgetScript: "https://content.example.com/player/widget-script.js",
       },
       ...page,
     };
