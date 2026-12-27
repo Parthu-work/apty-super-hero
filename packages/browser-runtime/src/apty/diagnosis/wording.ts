@@ -148,6 +148,7 @@ const LOOK = new RegExp(
   [
     `\\b${LOOK_NOUN}\\b[^.?!]{0,20}\\b(?:gone|lost|missing|wrong|off|different|broken|not|never|no longer|still|changed|has no|have no|ignored|too|tiny|huge)\\b|\\b${LOOK_NOUN} (?:\\w+ )?\\w+n't\\b`,
     `\\b(?:wrong|lost|lose|loses|different|bad|no|old|default|missing)\\s+(?:\\w+ ){0,3}${LOOK_NOUN}\\b`,
+    "\\b(?:wrong|old|default|missing|no) logo\\b|\\blogo\\b[^.?!]{0,30}\\b(?:missing|gone|wrong|old|not|never|default)\\b",
     "\\b(white|black|gr[ea]y|blue|dark|light) (?:text |letters |writing )?on (?:a |an )?\\1\\b",
   ].join("|"),
 );

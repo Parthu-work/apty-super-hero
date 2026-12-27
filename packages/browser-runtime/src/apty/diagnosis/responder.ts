@@ -923,14 +923,17 @@ function withoutLeads(caseRun: CaseRunResult): CaseRunResult {
 }
 
 const isExcess = (ruleId: string) => ruleId.startsWith("OVR-");
+/** The rows that say no published item has the name. */
+const NOT_PUBLISHED = /^CNV-02$|^FL4-F4-01$|-D-42$/;
 
 /**
  * What stops an item cannot be why there is too much of it: only the
- * excess findings answer. A script's own errors stay, after them.
+ * excess findings answer, or that no published item has the name. A
+ * script's own errors stay, after them.
  */
 function onlyExcess(caseRun: CaseRunResult, excess: Excess): CaseRunResult {
   const keep = <T extends { ruleId: string }>(causes: readonly T[]): T[] => [
-    ...causes.filter((c) => isExcess(c.ruleId)),
+    ...causes.filter((c) => isExcess(c.ruleId) || NOT_PUBLISHED.test(c.ruleId)),
     ...(excess === "script" ? causes.filter((c) => !isExcess(c.ruleId)) : []),
   ];
   const issues = keep(caseRun.issues);

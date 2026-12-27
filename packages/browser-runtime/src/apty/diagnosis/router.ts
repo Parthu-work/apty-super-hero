@@ -1003,7 +1003,7 @@ export function autoStartSaid(
 const SCRIPT_AGAIN =
   /\b(?:many|several|multiple|two|three|\d+) times\b|\b(?:twice|repeatedly|constantly|again and again|over and over)\b|\bagain (?:on|at|with|after) (?:every|each)\b|\b(?:on|at|with) (?:every|each)\b|\bkeeps? (?:on )?(?:running|firing|executing)\b|\bruns? too (?:often|many)\b/;
 const PAST_ITS_END =
-  /\b(?:expired?|ended|end date|out of date|is over|was over|has passed|finished|last (?:week|month|year|quarter))\b/;
+  /\b(?:expired?|ended(?! (?:up|in|with|at|on))|end date|out of date|is over|was over|(?:has|have|had) passed|(?:is|was|has|have) finished|last (?:week|month|year|quarter))\b/;
 const PLACES = /\b(?:pages?|screens?|tabs?|sites?|forms?|urls?|everywhere)\b/;
 const PERSONS =
   /\b(?:users?|people|persons?|teams?|groups?|staff|departments?|roles?|everyone|everybody|anyone|segments?|visible to|seen by|admins?|managers?|colleagues?)\b/;
@@ -1179,9 +1179,23 @@ const PERMALINK_KIND: Record<string, ContentKind> = {
   KC: "knowledgeContent",
 };
 
-/** The language the SE wants: the last one the message names ("English instead of French"). */
+/** What comes before a language that is the wrong one shown: "the text is in …", "I never picked …". */
+const SHOWN_LANGUAGE =
+  /(?:\b(?:(?<!\blanguage )is|are|'s|stays?|still|only|comes? (?:up|out)|shows?(?: up)?|showing|appears?|appearing|gets?|getting|sees?|seeing|turns?|turned)\s+(?:only |all |still |always )?(?:in )?|\bnever (?:picked|chose|set|asked for|selected|wanted) )$/;
+const WISHED =
+  /(?:\b(?:not|never|should|want|wants|expect|needs?|supposed)\b|n't\b)[^.?!,;]{0,25}$/;
+
+/** The language the SE wants: the last one the message names ("English instead of French") that is not the wrong one shown. */
 function wantedLanguage(lower: string): string | undefined {
-  const names = [...lower.matchAll(LANGUAGE_NAME)].map((m) => m[1] ?? "");
+  const names = [...lower.matchAll(LANGUAGE_NAME)]
+    .filter(({ index }) => {
+      const before = lower.slice(Math.max(0, index - 60), index);
+      return (
+        !SHOWN_LANGUAGE.test(before) ||
+        (WISHED.test(before) && !/\bnever \w+(?: for)? $/.test(before))
+      );
+    })
+    .map((m) => m[1] ?? "");
   const last = names.at(-1);
   return last ? LANGUAGE_CODES[last] : undefined;
 }

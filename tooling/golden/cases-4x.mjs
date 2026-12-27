@@ -569,6 +569,17 @@ export const CASES_4X = [
     expect: { route: "not-in-version" },
   },
   {
+    id: "4x-shows-too-widely-not-published",
+    family: "Shows or starts too much",
+    trap: "an item nobody published cannot be the one that shows",
+    wordings: [
+      'everyone can see the "Tax code help" tooltip',
+      'the "Tax code help" tooltip shows on every page',
+    ],
+    world: () => {},
+    expect: issue("TP4-D-42"),
+  },
+  {
     id: "4x-shows-too-widely",
     family: "Shows or starts too much",
     trap: "a missing rule is what shows it to everyone, not a healthy row",

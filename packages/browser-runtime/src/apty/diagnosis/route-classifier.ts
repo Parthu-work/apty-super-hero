@@ -24,7 +24,7 @@ const MAX_NAME = 80;
 const TIMEOUT_MS = 8_000;
 const HANDOFF_PREFIX = "NOT_CHECKED_";
 
-export type ClassifiedRoute =
+type ClassifiedRoute =
   | { kind: "route"; routeId: RouteId; item?: NamedItem }
   | { kind: "handoff"; handoffId: HandoffId };
 

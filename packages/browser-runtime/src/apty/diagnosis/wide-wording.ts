@@ -52,7 +52,14 @@ const SUBJECTS: ReadonlyArray<[RouteSubject, RegExp]> = [
   ],
   [
     "announcement",
-    words("announcements?", "pop-?ups?", "banners?", "news", "what's new"),
+    words(
+      "announcements?",
+      "pop-?ups?",
+      "pop up (?:message|window|box|notice)s?",
+      "banners?",
+      "news",
+      "what's new",
+    ),
   ],
   [
     "launcher",
@@ -60,6 +67,7 @@ const SUBJECTS: ReadonlyArray<[RouteSubject, RegExp]> = [
       "launchers?",
       "beacons?",
       "hot-?spots?",
+      "floating buttons?",
       "(?:pulsing|flashing|blinking) (?:dot|icon|circle)s?",
     ),
   ],
@@ -110,7 +118,9 @@ const LOOK = new RegExp(
     "\\b(?:colou?r(?:s|ed|ing)?|fonts?|theme[sd]?|branding|stylesheet|styling|custom css|css|contrast|dark mode|light mode)\\b",
     "\\bbrand(?:ing)?\\b",
     "\\b(?:wrong|old|missing|no) logo\\b",
-    "\\blogo\\b[^.?!]{0,20}\\b(?:missing|gone|wrong|old|not|never)\\b",
+    "\\blogo\\b[^.?!]{0,30}\\b(?:missing|gone|wrong|old|not|never|default)\\b",
+    "\\bgone (?:\\w+ and )?(?:square|round|plain|gr[ea]y|white|black)\\b",
+    "\\b(?:text|words|content)\\b[^.?!]{0,20}\\b(?:spills?|overflows?|runs? (?:out|over)|sticks? out)\\b",
     "\\b(?:white|black|grey|gray|dark|light|blue|green|red|orange) (?:text )?on (?:a )?(?:white|black|grey|gray|dark|light|blue|green|red|orange)\\b",
     "\\b(?:squashed|stretched|squished|pixelated|blurry|illegible|unreadable|ugly|cut off|truncated|tiny|huge)\\b",
     "\\b(?:too|very|really) (?:small|big|large|narrow|wide)\\b",
@@ -132,9 +142,9 @@ const SCRIPT =
 const AGAIN =
   /\b(?:many times|again and again|over and over|every (?:time|page|click|change|second|few seconds)|each (?:time|page|click|change)|on every|repeatedly|constantly|(?:several|multiple|two|three|\d+) times|twice|loops?|looping|keeps? (?:running|firing|executing))\b/;
 const ERROR_TEXT =
-  /\b(?:typeerror|referenceerror|syntaxerror|uncaught|net::err\w*|cors|csp|content security policy|err_\w+|failed to (?:load|fetch)|(?:status|error|http|a|got) (?:4|5)\d\d|(?:4|5)\d\d (?:errors?|not found|forbidden|unauthori[sz]ed)|dev ?tools|developer tools|console)\b/;
+  /\b(?:typeerror|referenceerror|syntaxerror|uncaught|net::err\w*|cors|csp|content security policy|err_\w+|failed to (?:load|fetch)|network tab|(?:4|5)\d\ds|(?:status|error|http|a|got) (?:4|5)\d\d|(?:4|5)\d\d (?:errors?|not found|forbidden|unauthori[sz]ed)|dev ?tools|developer tools|console)\b/;
 const TWO =
-  /\b(?:twice|two of|double|doubled|duplicated?s?|side by side|two (?:\w+ ){0,3}(?:icons?|widgets?|panels?|bubbles?|copies|players?|buttons?|ballo+ns?|tool-?tips?|stacked)|both (?:the )?(?:old|versions?|widgets?|players?|icons?)|stacked)\b/;
+  /\b(?:twice|two times|two of|copies|double|doubled|duplicated?s?|side by side|two (?:\w+ ){0,3}(?:icons?|widgets?|panels?|bubbles?|copies|players?|buttons?|ballo+ns?|tool-?tips?|stacked)|both (?:the )?(?:old|versions?|widgets?|players?|icons?)|stacked)\b/;
 const EVERYTHING =
   /\b(?:everything|all (?:of )?(?:the |our )?(?:content|tool-?tips?|(?:work)?flows?|launchers?|items?|announcements?|ballo+ns?|apty content)|apty content|each (?:tool-?tip|launcher|item|(?:work)?flow))\b/;
 const COVERS =
@@ -142,9 +152,9 @@ const COVERS =
 const OLD_CONTENT =
   /\b(?:old|previous|earlier|outdated|stale|last year'?s|last month'?s|former) (?:\w+ )?(?:text|version|content|one|title|wording|image|picture|video|pdf|document|copy|steps?|link)\b|\bstill (?:says?|reads?|on the (?:old|previous)|has the|the old)\b|\bchang(?:ed?|es) (?:\w+ ){0,8}(?:not|n't|never|still|nothing)\b|\b(?:not|n't|never) (?:been )?(?:updated?|updating|refreshed|picked up|come through)\b|\bupdates? (?:\w+ ){0,4}(?:not|n't|never)\b|\b(?:was|were|been) (?:changed|updated|edited)\b/;
 const TOO_WIDE =
-  /\b(?:every|all|any|each|too many|other|wrong|unrelated) (?:single )?(?:pages?|screens?|sites?|tabs?|forms?|users?|people|teams?|departments?|roles?|countr(?:y|ies))\b|\beverywhere\b|\b(?:everyone|everybody|anyone)\b|\bshould(?: only| just| never| not|n't)\b|\bsupposed to (?:only|be only)\b|\bmeant (?:only )?for\b|\bonly (?:meant|intended|supposed)\b|\b(?:outside|not in|not part of|who (?:are|is)(?:n't| not)|don't belong to|left) (?:of )?(?:the |our |that )?(?:\w+ )?(?:group|team|segment|department|role|region|audience|country|company)\b|\bstill (?:showing|there|up|visible|appears?|appearing|shows|coming up|live|on)\b|\b(?:expired|ended|is over|was over|end date|out of date|last (?:week|month|year))\b|\b(?:being )?(?:given|shown|served|displayed) (?:to )?\b[^.?!]{0,30}\b(?:who|that)\b|\bpeople who\b/;
+  /\b(?:every|all|any|each|too many|other|wrong|unrelated) (?:single )?(?:pages?|screens?|sites?|tabs?|forms?|users?|people|teams?|departments?|roles?|countr(?:y|ies))\b|\beverywhere\b|\b(?:everyone|everybody|anyone)\b|\bshould(?: only| just| never| not|n't)\b|\bsupposed to (?:only|be only)\b|\bmeant (?:only )?for\b|\bonly (?:meant|intended|supposed)\b|\b(?:outside|not in|not part of|who (?:are|is)(?:n't| not)|don't belong to|left) (?:of )?(?:the |our |that )?(?:\w+ )?(?:group|team|segment|department|role|region|audience|country|company)\b|\balso (?:reach|show|appear|go)\w*\b|\bstill (?:showing|there|up|visible|appears?|appearing|shows|coming up|live|on)\b|\b(?:expired|ended(?! (?:up|in|with|at|on))|is over|was over|end date|out of date|last (?:week|month|year))\b|\b(?:being )?(?:given|shown|served|displayed) (?:to )?\b[^.?!]{0,30}\b(?:who|that)\b|\bpeople who\b/;
 const SHOWN =
-  /\b(?:show(?:s|n|ing)?|appears?|appearing|see(?:s|n|ing)?|visible|displays?|displayed|gets?|getting|given|coming up|comes up|pops? up|there|up)\b/;
+  /\b(?:show(?:s|n|ing)?|appears?|appearing|see(?:s|n|ing)?|visible|displays?|displayed|gets?|getting|given|reach(?:es|ing)?|coming up|comes up|pops? up|there|up)\b/;
 const PROGRESS =
   /\b(?:progress|percent(?:age)?|ticks?|ticked|unticked|check ?marks?|0 of \d+|0 ?%|reset(?:s|ting)?|went back to|starts? over|back to (?:zero|0|the start)|(?:not|n't|never) (?:marked|ticked|counted|recorded))\b/;
 const STUCK =
@@ -152,19 +162,26 @@ const STUCK =
 const SKIPPED =
   /\b(?:goes? down the wrong|skips?|skipped|skipping|jumps?|jumped|jumping|leaps?|straight (?:to|from)|goes? (?:straight|directly) to|passes over|out of order|wrong (?:order|branch|path)|missing (?:a )?steps?|misses|leaves? out|left out)\b/;
 const LATE =
-  /\b(?:late|slow|slowly|delay(?:ed|s)?|lag(?:s|gy)?|ages|forever|seconds?|half a minute|minutes?|long (?:time|after|before|while)|too long|a while)\b/;
+  /\b(?:late|slow|slowly|delay(?:ed|s)?|lag(?:s|gy)?|ages|forever|pauses?|seconds?|half a minute|minutes?|long (?:time|after|before|while)|too long|a while)\b/;
 const REPEATED =
   /\b(?:every (?:time|day|morning|login|visit|session|page|refresh|hour)|each (?:time|day|login|visit|morning)|again|keeps?|over and over|repeat\w*|won't go away|can't (?:get rid|dismiss|close)|(?:not|n't) (?:stay (?:closed|away)|go away)|re-?appear\w*|comes? back|once only|only once|constantly|always)\b/;
 const MISPLACED =
-  /\b(?:point(?:s|ing|ed)? (?:at|to|towards|nowhere)|attached to|anchored|misaligned|misplaced|drift(?:s|ed|ing)?|shift(?:s|ed)?|wrong (?:\w+ )?(?:fields?|buttons?|places?|position|spot|elements?|side|location|rows?|columns?|menu|area|icon)|nowhere near|next to the wrong|(?:above|below|under|off|outside) the (?:footer|header|page|screen|fold|viewport|window)|off[- ]?(?:screen|cent(?:re|er))|to the (?:left|right|side)|(?:top|bottom)(?:[- ](?:left|right))?(?: corner)?|corner|cent(?:re|er)(?:ed|d)?|middle of|float(?:s|ing)?|position(?:ed|ing)?|pixels? (?:away|off|too))\b/;
+  /\b(?:point(?:s|ing|ed)? (?:at|to|towards|nowhere)|attached to|anchored|misaligned|misplaced|drift(?:s|ed|ing)?|shift(?:s|ed)?|wrong (?:\w+ )?(?:fields?|buttons?|places?|position|spot|elements?|side|location|rows?|columns?|menu|area|icon)|nowhere near|miles (?:away|off)|off the edge|next to the wrong|(?:above|below|under|off|outside) the (?:footer|header|page|screen|fold|viewport|window)|off[- ]?(?:screen|cent(?:re|er))|to the (?:left|right|side)|(?:top|bottom)(?:[- ](?:left|right))?(?: corner)?|corner|cent(?:re|er)(?:ed|d)?|middle of|float(?:s|ing)?|position(?:ed|ing)?|pixels? (?:away|off|too))\b/;
 const CLICKED =
   /\b(?:click(?:s|ed|ing|able)?|press(?:es|ed|ing)?|tap(?:s|ped)?|opens?|opening|open|goes to|takes? (?:you|me|us|them) to|leads? to|launch(?:es)?|links?|loads? (?:a |an )?(?:blank|empty|error))\b/;
 const PASSES_WRONGLY =
-  /\b(?:lets? (?:\w+ )?(?:through|anything|everything|past|save|submit)|accepts?|accepted|allows?|passes|always (?:fails|passes|red|green)|reject(?:s|ed|ing)?|refus(?:es|ed|ing)|blocks?|blocking|blocked|red|false (?:positive|alarm)s?|even (?:after|when|though|if)|perfectly (?:good|valid)|valid|correct (?:value|entry|format)s?|won't let|no longer (?:blocks?|checks?|stops?))\b/;
+  /\b(?:complain(?:s|ing)?|optional|lets? (?:\w+ )?(?:through|anything|everything|past|save|submit)|accepts?|accepted|allows?|passes|always (?:fails|passes|red|green)|reject(?:s|ed|ing)?|refus(?:es|ed|ing)|blocks?|blocking|blocked|red|false (?:positive|alarm)s?|even (?:after|when|though|if)|perfectly (?:good|valid)|valid|correct (?:value|entry|format)s?|won't let|no longer (?:blocks?|checks?|stops?))\b/;
 const NOT_THERE =
   /\b(?:not|never|no longer|nothing|nobody|no one|gone|missing|disappear\w*|vanish\w*|empty|blank|stopped|stops|cannot|can't|unable|hidden|lost|without|is there no|are there no|have no|has no|no (?:checklists?|tool-?tips?|launchers?|announcements?|content|items?|help|validations?))\b|n't\b/;
 const OTHER_TROUBLE =
-  /\b(?:problems?|issues?|trouble|wrong|weird|strange|odd|broken|breaks?|fail(?:s|ed|ing)?|errors?|bugs?|instead of|used to|supposed to|should|complain\w*|only|too)\b/;
+  /\b(?:problems?|issues?|trouble|wrong|weird|strange|odd|broken|breaks?|fail(?:s|ed|ing)?|errors?|bugs?|instead of|used to|supposed to|should|complain\w*|only|too|shuts?|closes?|collapses?|flickers?|behind)\b/;
+
+/** "Nothing at all, no icon, no tooltips": the player, not any one item. */
+const NO_APTY =
+  /\bnothing (?:at all )?(?:shows|appears|loads|comes)\b[^.?!]*\bno (?:icon|widget|panel)\b|\bno (?:icon|widget|panel)\b[^.?!]*\bno (?:tool-?tips?|guides?|(?:work)?flows?|launchers?|content)\b/;
+/** "Is this the newest published content?" */
+const HOW_NEW =
+  /\b(?:newest|latest|current|up[- ]to[- ]date) (?:published |live )?(?:content|version|apty)\b/;
 
 const FLOW_KINDS: ReadonlySet<RouteSubject> = new Set(["workflow"]);
 const TOOLS: ReadonlySet<RouteSubject> = new Set([
@@ -198,6 +215,7 @@ function failureOf(
 ): RouteId | undefined {
   const has = (pattern: RegExp) => pattern.test(wording);
   const flow = about !== undefined && FLOW_KINDS.has(about);
+  if (has(NO_APTY)) return "WIDGET_MISSING";
   if (has(SCRIPT) && about !== "validation") {
     return has(AGAIN) ? "SCRIPT_REPEATS" : "SCRIPT_FAILS";
   }
@@ -213,6 +231,7 @@ function failureOf(
     (about === undefined || about === "widget" || has(EVERYTHING))
   )
     return "TWO_WIDGETS";
+  if (has(TWO) && about && TOOLS.has(about)) return "ITEM_OTHER";
   if (has(LANGUAGE)) return "WRONG_LANGUAGE";
   if (has(COVERS)) return about === "widget" ? "WIDGET_OTHER" : "COVERED";
   if (about === "checklist" && has(PROGRESS)) return "PROGRESS_LOST";
@@ -229,6 +248,7 @@ function failureOf(
       if (has(REPEATED) || has(TOO_WIDE)) return "STARTS_TOO_OFTEN";
     }
   }
+  if (about === undefined && has(HOW_NEW)) return "CLIENT_OLD";
   if (has(OLD_CONTENT))
     return about === "widget" ? "CLIENT_OLD" : "OLD_CONTENT";
   if (about !== "widget" && has(TOO_WIDE) && has(SHOWN)) return "OVER_VISIBLE";
