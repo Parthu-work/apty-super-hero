@@ -1090,3 +1090,36 @@ describe("widget-not-visible with all three IDs given (WP15)", () => {
     );
   });
 });
+
+describe("a tenant with nothing published", () => {
+  const without = (httpStatus: number) => {
+    const evidence = files();
+    return diagnoseWidgetNotVisible(
+      {
+        ...evidence,
+        files: {
+          ...evidence.files,
+          "app-urls.json": {
+            name: "app-urls.json",
+            status: "http_error",
+            httpStatus,
+          },
+        },
+      } as ClientEvidence,
+      PROD_PAGE,
+    );
+  };
+
+  it("is the cause when app-urls.json is not there", () => {
+    expect(without(404).verdict).toMatchObject({
+      status: "cause_found",
+      causes: [{ ruleId: "WNV-00" }],
+    });
+  });
+
+  it("is not claimed when the file was refused or the server failed", () => {
+    for (const status of [403, 500]) {
+      expect(without(status).verdict.causes).toEqual([]);
+    }
+  });
+});

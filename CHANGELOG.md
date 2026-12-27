@@ -6,6 +6,12 @@ full commit-level history.
 
 ## Unreleased
 
+- **What a move from 4.x to 5.x leaves behind is named**, whether or not the question says "migration":
+  - Stated: nothing published for the tenant on this content host; a workflow in the list whose steps file is not published; a step the player rejects, also when the question is that the workflow does not open; a visibility rule that is not published; a tooltip, launcher or validation with no selector.
+  - A rule that was set to Hide on 4.x. 5.x shows an item only while its rule is true, so such an item is hidden everywhere else, or shows exactly where it should not.
+  - Possible: floating steps with no stored position, drawn in the middle; application scripts left as drafts, and the rules that need what they set; an element script that looks in the parent page.
+- **A page key only another item's rule reads is no longer given as the cause** of the item you asked about.
+
 - **A question about the widget checks everything about the widget.** It used to look at the environment and the segments only.
   - The same run now also looks for the player on the page and in the page's build, a second player, a content policy that blocks the script (Injected mode), two environments that match the page, the theme and custom CSS, and the 4.x sign-in that holds the player back.
   - When the widget's own checks are fine and the page has the cause, the cause is the headline.

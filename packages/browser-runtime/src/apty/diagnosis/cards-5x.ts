@@ -98,6 +98,7 @@ export const CARD_5X: Readonly<Record<string, string>> = {
   "SCR-12": PAGE_5X.csp,
   "SCR-24": "1526988805",
   "SCR-25": NO_4X_API,
+  "SEL-19": PAGE_5X.frame,
   "OVR-01": PAGE_5X.segments,
   "OVR-04": PAGE_5X.segments,
   "LOG-09": ANNOUNCEMENT_REPEATS,

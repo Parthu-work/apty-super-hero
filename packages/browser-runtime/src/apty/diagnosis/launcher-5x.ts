@@ -209,17 +209,29 @@ export function runLauncher5x(input: ToolGroupInput): GroupOutput {
   if (item) {
     const subject = text(item.sourceId) ?? namesOf(item)[0] ?? "";
     const labelRow = labelFinding(item, input.page, subject);
+    const element = elementFinding(
+      input.page,
+      "LN5",
+      "L5-05",
+      "launcher",
+      subject,
+      item,
+    );
     out.push(
       targetFinding(input, item, subject),
       ...(labelRow ? [labelRow] : []),
       launchFinding(item, subject),
       item.type === "ELEMENT"
         ? {
-            ...elementFinding(input.page, "LN5", "L5-05", "launcher", subject),
-            label:
-              "The launcher's element is on the page (an element launcher has no icon: a click on the element launches)",
+            ...element,
+            ...(element.ruleId === "SEL-02"
+              ? {}
+              : {
+                  label:
+                    "The launcher's element is on the page (an element launcher has no icon: a click on the element launches)",
+                }),
           }
-        : elementFinding(input.page, "LN5", "L5-05", "launcher", subject),
+        : element,
     );
   }
   return collect(V, out);

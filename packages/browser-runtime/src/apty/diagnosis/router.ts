@@ -1056,6 +1056,8 @@ const LETS_THROUGH =
 const CANNOT = /\b(?:can't|cannot|can not|unable|won't let)\b/;
 const COMES_BACK =
   /\bcom(?:es|ing) back\b|\breappears?\b|\b(?:on|at|with|after) (?:every|each)\b|\bagain (?:on|at|with|after|every|each)\b/;
+const IN_THE_MIDDLE =
+  /\bcent(?:red|ered|re|er)\b|\bmiddle\b|\bmisplaced\b|\bwrong (?:place|position|spot)\b|\bwrongly (?:placed|positioned)\b/;
 const NOT_OPENING =
   /(?:\bnot|n't|\bnever)\s+(?:\w+\s+)?open(?:s|ing)?\b|\bclick(?:ing|ed|s)?\b[^.?!]{0,40}\bnothing\b|\bnothing happens\b/;
 
@@ -1077,6 +1079,9 @@ export function reportedOf(
     return !failing && (TOO_OFTEN.test(lower) || COMES_BACK.test(lower))
       ? "comes-back"
       : undefined;
+  }
+  if (symptoms.includes("S-STEP")) {
+    return IN_THE_MIDDLE.test(lower) ? "misplaced" : undefined;
   }
   return symptoms.includes("S-KC") && NOT_OPENING.test(lower)
     ? "not-opening"

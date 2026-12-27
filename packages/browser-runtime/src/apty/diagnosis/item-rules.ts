@@ -354,3 +354,22 @@ export function itemRulesText(itemRules: readonly ItemRule[]): string[] {
     ),
   ]);
 }
+
+/** The page keys (`window.aptyAugmentation`) this item's rules read, each with the rule that is not true. */
+export function pageKeysOf(
+  evidence: ClientEvidence,
+  kind: ContentKind,
+  query: string,
+): Array<{ key: string; rule: ItemRule }> {
+  const seen = new Set<string>();
+  return (itemRulesOf(evidence, kind, query) ?? [])
+    .filter((rule) => rule.result !== true)
+    .flatMap((rule) =>
+      rule.conditions.flatMap((c) => {
+        const key = /^augmentation\.([^.]+)/.exec(c.type)?.[1];
+        if (!key || seen.has(key)) return [];
+        seen.add(key);
+        return [{ key, rule }];
+      }),
+    );
+}

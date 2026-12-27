@@ -170,10 +170,35 @@ describe("the element row carries what the probe saw (Phase 2 step 4)", () => {
       "T5-04",
       "tooltip",
       "x",
+      {},
     );
     expect(row.status).toBe("fail");
     expect(row.evidence).toEqual([
       "Its element: the stored selector matches nothing on this page.",
     ]);
+  });
+});
+
+describe("a tooltip whose own selector is empty", () => {
+  const select = (element: Rec) => (tip: Rec) => {
+    tip.element = element;
+  };
+
+  it("is found by nothing: the cause, and the page is not asked", () => {
+    const out = run(
+      TIP,
+      {},
+      select({ identificationType: "CSS", xPath: "//a" }),
+    );
+    expect(cause(out, "SEL-02")).toMatchObject({
+      kind: "issue",
+      evidence: ["element: identificationType CSS, cssSelector empty"],
+    });
+    expect(row(out, "TP5-T5-04")).toBeUndefined();
+  });
+
+  it("is not claimed for a type the check does not know", () => {
+    const out = run(TIP, {}, select({ identificationType: "SOMETHING_NEW" }));
+    expect(row(out, "SEL-02")).toBeUndefined();
   });
 });

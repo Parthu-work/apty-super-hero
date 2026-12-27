@@ -3281,6 +3281,7 @@ async function runCaseRoute(
       : await runCase5x(symptoms, query, settled.result, {
           ...(excess ? { excess } : {}),
           ...(reported ? { reported } : {}),
+          ...(isAboutMigration(said) ? { migrated: true } : {}),
           load: loadCase,
           ...(readOtherList ? { readOtherList } : {}),
           said,
@@ -3344,6 +3345,7 @@ async function runCaseRoute(
 
 /** The widget check's causes that no player can start on this address. */
 const NO_PLAYER_HERE: ReadonlySet<RuleId> = new Set([
+  "WNV-00",
   "WNV-01",
   "WNV-02",
   "WNV-03",

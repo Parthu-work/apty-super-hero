@@ -85,7 +85,7 @@ describe("stepsGroup5x", () => {
     });
   });
 
-  it("says an empty steps file opens nothing, an unread one is open, and a rejected one is WP4's", () => {
+  it("says an empty steps file opens nothing, an unread one is open, and a rejected one names what the player rejects", () => {
     expect(
       stepsGroup5x(withSteps([]), WORKFLOW, "W").causes.map((c) => c.ruleId),
     ).toEqual(["ST5-02"]);
@@ -105,8 +105,8 @@ describe("stepsGroup5x", () => {
         }),
         WORKFLOW,
         "W",
-      ),
-    ).toEqual({ gates: [], causes: [] });
+      ).causes.map((c) => [c.ruleId, c.params.field]),
+    ).toEqual([["SCH-02", "order"]]);
   });
 
   it("starts at the last entry point whose rule is true, else step 1, else nothing (W5-40)", () => {
@@ -180,5 +180,41 @@ describe("stepsGroup5x", () => {
     expect(
       startStepCandidates5x(evidence, WORKFLOW).map((s) => s.order),
     ).toEqual([1]);
+  });
+});
+
+describe("a steps file the player cannot use", () => {
+  it("was never published: nothing opens", () => {
+    const { causes } = stepsGroup5x(
+      withSteps(undefined, { status: "http_error", httpStatus: 404 }),
+      WORKFLOW,
+      "Create a lead",
+    );
+    expect(causes).toMatchObject([
+      { ruleId: "ST5-02", params: { variant: "missing" } },
+    ]);
+  });
+
+  it("is only unknown when it was refused or did not answer", () => {
+    for (const over of [
+      { status: "http_error", httpStatus: 403 },
+      { status: "failed" },
+    ] as const) {
+      const group = stepsGroup5x(withSteps(undefined, over), WORKFLOW, "x");
+      expect(group.causes).toEqual([]);
+      expect(group.gates[0]?.status).toBe("unknown");
+    }
+  });
+
+  it("was rejected whole: the step and the field are named", () => {
+    const { causes } = stepsGroup5x(
+      withSteps([step(1)], {
+        wholeFileRejected: { index: 0, field: "order", reason: "not a number" },
+      } as Partial<LoadedFile>),
+      WORKFLOW,
+      "Create a lead",
+    );
+    expect(causes.map((c) => c.ruleId)).toEqual(["SCH-02"]);
+    expect(causes[0]?.summary).toContain("step 1 has order not a number");
   });
 });

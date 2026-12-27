@@ -29,6 +29,7 @@ import { fileOf, isRec, namesOf, type Rec, short, text } from "./pack-kit.js";
 import { keptRows } from "./schema-causes.js";
 import {
   namedItem,
+  noSelectorFinding,
   type ToolGroupInput,
   type ToolPage5x,
   toolLoadFinding,
@@ -353,7 +354,8 @@ export function runValidation5x(input: ToolGroupInput): GroupOutput {
     const verdicts = validatorVerdicts(input, item, subject);
     const kind = fieldKindFinding(item, subject);
     out.push(
-      fieldFinding(input.page, subject),
+      noSelectorFinding(item, "validation", subject) ??
+        fieldFinding(input.page, subject),
       ...(kind ? [kind] : []),
       ...verdicts.map((v) => v.finding),
       ...(verdicts.length === 0

@@ -968,3 +968,72 @@ describe("what the player drops when it parses the files (SE flow WP4)", () => {
     ).toContain("dropped");
   });
 });
+
+describe("a visibility rule the files do not hold, or that says Hide", () => {
+  const RULE = "0d000000-0000-7000-8000-000000000099";
+  const ruled = (action: string, rules: unknown = []) => {
+    const files = edit(capture(), "workflow.json", (json) =>
+      (json as Item[]).map((w) => ({
+        ...w,
+        visibilityRuleId: RULE,
+        visibilityRuleAction: action,
+      })),
+    );
+    return evidenceFrom({ ...files, "rule.json": rules });
+  };
+  const gateFor = (evidence: ClientEvidence) => {
+    const result = diagnoseContentNotVisible(
+      evidence,
+      "workflow",
+      "Create a lead",
+    );
+    return {
+      gate: gateOf(result, "visibility-rule"),
+      cause: result.verdict.causes.find((c) => c.ruleId === "CNV-12"),
+    };
+  };
+
+  it.each([
+    "SHOW",
+    "HIDE",
+  ])("hides the item when the rule is not published, with %s too", (action) => {
+    const { gate, cause } = gateFor(ruled(action));
+    expect(gate).toMatchObject({
+      status: "fail",
+      reason: "visibilityRuleMissing",
+    });
+    expect(cause?.params.variant).toBe("missing");
+  });
+
+  it("is undecided when rule.json was refused", () => {
+    const evidence = ruled("SHOW");
+    const { gate, cause } = gateFor({
+      ...evidence,
+      files: {
+        ...evidence.files,
+        "rule.json": {
+          name: "rule.json",
+          status: "http_error",
+          httpStatus: 403,
+        },
+      },
+    } as ClientEvidence);
+    expect(gate?.status).toBe("unknown");
+    expect(cause).toBeUndefined();
+  });
+
+  it("explains a false Hide rule as one 5.x reads the other way round", () => {
+    const evidence = {
+      ...ruled("HIDE", [{ id: RULE, name: "On the form", definition: {} }]),
+      ruleEval: {
+        pageUrl: "",
+        names: {},
+        results: { [RULE]: false },
+        traces: { [RULE]: [] },
+      },
+    } as unknown as ClientEvidence;
+    const { cause } = gateFor(evidence);
+    expect(cause?.params.variant).toBe("hide");
+    expect(cause?.fix).toContain("turn the conditions");
+  });
+});

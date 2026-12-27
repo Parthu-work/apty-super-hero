@@ -319,6 +319,38 @@ describe("the Scripts group", () => {
     ).toEqual(["unknown"]);
     expect(run({})).toEqual([]);
   });
+
+  it("SCR-10: with an item named, a key only another item's rule reads is not its cause", () => {
+    const readsTier = {
+      id: "r1",
+      name: "Is VIP",
+      definition: {
+        type: "condition",
+        left: { kind: "var", source: "augmentation", key: "tier" },
+      },
+    };
+    const run = (tooltip: Record<string, unknown>) =>
+      scripts5x
+        .run({
+          evidence: evidence(
+            { name: "rule.json", status: "ok", json: [readsTier] },
+            { name: "segment.json", status: "ok", json: [] },
+            {
+              name: "tooltip.json",
+              status: "ok",
+              json: [{ sourceId: "t1", name: "Owner help", ...tooltip }],
+            },
+          ),
+          symptoms: ["S-TOOLTIP"],
+          query: "Owner help",
+          page: { augmentation: { state: "keys", keys: ["team"] } },
+          now: 0,
+        } as never)
+        .rows.filter((r) => r.ruleId === "SCR-10")
+        .map((r) => r.status);
+    expect(run({})).toEqual([]);
+    expect(run({ visibilityRuleId: "r1" })).toEqual(["fail"]);
+  });
 });
 
 describe("the Scripts group: Block B conditions", () => {

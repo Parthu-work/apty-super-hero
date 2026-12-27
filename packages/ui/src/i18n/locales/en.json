@@ -2136,6 +2136,7 @@
       "segmentsFalse": "✗ On this page the user matches none of the active segments ({{segments}})",
       "segmentsUndecided": "? Segment “{{segment}}” not decided: {{why}}",
       "visibilityTrue": "✓ Visibility rule “{{rule}}” true: {{values}}",
+      "visibilityRuleMissing": "✗ Visibility rule {{rule}} is not published",
       "visibilityFalse": "✗ Visibility rule “{{rule}}” false: {{values}}",
       "visibilityUndecided": "? Visibility rule “{{rule}}” not decided: {{why}}",
       "rulePassInvalid": "? Visibility rule “{{rule}}” not decided: {{why}}",
@@ -2147,6 +2148,7 @@
       "aptyDataUnread": "Could not read Apty's published files: {{failureText}}",
       "notObserved": "The Apty Client did not report loading {{file}}",
       "emptyList": "{{file}} loaded but is an empty list",
+      "tenantNotPublished": "✗ Nothing is published for this tenant on this content host",
       "httpError": "{{file}} failed to load (HTTP {{httpStatus}})",
       "requestFailed": "The request for {{file}} failed",
       "pending": "{{file}} was still loading",
@@ -2347,6 +2349,7 @@
       "ruleDecides4x": "Rule {{rule}} decides in the browser whether “{{name}}” is shown",
       "stepsRead": "{{count}} steps, in order",
       "stepsUnread": "? The steps of “{{name}}” were not read ({{file}})",
+      "stepsNotPublished": "✗ The steps file of “{{name}}” is not published",
       "stepsEmpty": "✗ “{{name}}” has no steps in {{file}}",
       "stepOrderGap": "✗ The steps of “{{name}}” go {{orders}}, so the run ends after step {{endsAfter}}",
       "startStepEntry": "Starts at an entry point whose rule is true on the page ({{count}} entry points)",
@@ -2458,6 +2461,18 @@
       "CNV-12": {
         "summary": "The visibility rule “{{rule}}” is false on this page: {{values}}.",
         "fix": "Check the rule against this page and user, and publish."
+      },
+      "CNV-12-missing": {
+        "summary": "This {{kind}} needs visibility rule {{rule}}, which is not published, so it never shows.",
+        "fix": "In Studio, attach the visibility rule again, or remove it, and publish."
+      },
+      "CNV-12-hide": {
+        "summary": "The visibility rule “{{rule}}” is false on this page: {{values}}. It was set to Hide, but 5.x shows an item only while its rule is true.",
+        "fix": "In Studio, turn the rule's conditions around, so it is true where the {{kind}} should show, and publish."
+      },
+      "WNV-00": {
+        "summary": "Nothing is published for this tenant on this content host: app-urls.json is not there, so Apty starts on no page.",
+        "fix": "In Admin, save the application's environments and publish its content. If the tenant was moved, check that the Client was built for the new content host."
       },
       "WNV-06": {
         "summary": "On this page the user is in none of the widget's segments ({{segments}}), so the widget does not show for them.",
@@ -2857,6 +2872,10 @@
       "ST5-02": {
         "summary": "“{{name}}” has no steps in {{file}}, so nothing opens when it is launched.",
         "fix": "In Studio, add the workflow's steps and publish again."
+      },
+      "ST5-02-missing": {
+        "summary": "“{{name}}” is in the workflow list, but its steps file is not published, so nothing opens when it is launched.",
+        "fix": "In Studio, publish the workflow again."
       },
       "LC5-01": {
         "summary": "“{{name}}” has no step 1 and no entry point, so launching it opens nothing.",

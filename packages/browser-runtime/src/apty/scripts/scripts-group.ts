@@ -43,6 +43,7 @@ import {
   placeText,
 } from "../diagnosis/element-frames-4x.js";
 import { namedItem4x } from "../diagnosis/item-gates-4x.js";
+import { pageKeysOf } from "../diagnosis/item-rules.js";
 import { records, resolveItems } from "../diagnosis/pack-kit.js";
 import {
   asksClient,
@@ -50,6 +51,7 @@ import {
   type PageFacts4x,
 } from "../diagnosis/page-facts-4x.js";
 import { ignoreRulesRow } from "../diagnosis/studio-capture.js";
+import { kindAsked } from "../diagnosis/too-much.js";
 import type { PageFacts5x } from "../diagnosis/workflow-5x.js";
 import type { FrameStep4x } from "../probes/frame-elements-4x.js";
 import {
@@ -643,10 +645,7 @@ function runScripts(
     ),
     ...(version === "5.x"
       ? [
-          ...augmentationFindings(
-            input.evidence,
-            input.page as PageFacts5x | undefined,
-          ),
+          ...augmentationFindings(input, input.page as PageFacts5x | undefined),
           // The case keeps the element check's CAP-02 when it gave one (orchestrator.ts).
           ...[ignoreRulesRow(input.evidence)].filter(
             (row): row is Finding => row !== undefined,
@@ -674,6 +673,8 @@ function runScripts(
 type Rec = Record<string, unknown>;
 const isRec = (v: unknown): v is Rec =>
   typeof v === "object" && v !== null && !Array.isArray(v);
+
+const USER_ID = "the user ID (userIdentificationConfig)";
 
 /** The top-level augmentation keys each 5.x rule and the user ID read, with who reads them. */
 function augmentationUses(
@@ -717,7 +718,7 @@ function augmentationUses(
     ident.value
   ) {
     const key = ident.value.split(".")[0] as string;
-    if (!uses.has(key)) uses.set(key, "the user ID (userIdentificationConfig)");
+    uses.set(key, USER_ID);
   }
   return uses;
 }
@@ -728,13 +729,20 @@ function augmentationUses(
  * results into it (apty-dap @3f3adba
  * `player-rule-evaluation.bindings.ts:132-184`,
  * `window-ipc-handles.service.ts:62-75`). The keys are read in the MAIN
- * world; nothing runs.
+ * world; nothing runs. With an item named, only its own rules count.
  */
 function augmentationFindings(
-  evidence: GroupInputBase["evidence"],
+  { evidence, symptoms, query }: GroupInputBase,
   page: PageFacts5x | undefined,
 ): Finding[] {
   const uses = augmentationUses(evidence);
+  const kind = query ? kindAsked(symptoms) : undefined;
+  if (kind && query) {
+    for (const [key, owner] of uses) if (owner !== USER_ID) uses.delete(key);
+    for (const { key, rule } of pageKeysOf(evidence, kind, query)) {
+      if (!uses.has(key)) uses.set(key, `rule "${rule.name}"`);
+    }
+  }
   const seen = page?.augmentation;
   if (uses.size === 0 || !seen) return [];
   const out: Finding[] = [];
