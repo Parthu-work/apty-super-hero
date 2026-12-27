@@ -130,7 +130,7 @@ const WHAT_IS_WRONG =
   /^\s*what(?:'s| is| has| went| happened| could be| can be)? (?:wrong|happening|going (?:on|wrong)|the (?:problem|issue)|gone wrong|to)\s+(?:with|to|on)\b|^\s*what happened to\b/;
 /** "Can you tell me why X is not visible" reports it too. */
 const ASKS_WHY =
-  /^\s*(?:please )?(?:can|could) (?:you|someone|anyone) (?:tell|help|show|explain)(?: (?:me|us|to me|to us))?(?: (?:understand|see|work out|figure out))? why\b/;
+  /^\s*(?:please )?(?:can|could) (?:you|someone|anyone|we|i) (?:tell|help|show|explain|find out|see|check|know)(?: (?:me|us|to me|to us))?(?: (?:understand|see|work out|figure out))? why\b/;
 /** "What do the logs say" asks to read them, not how they work. */
 const ASKS_WHAT_LOGS_SAY =
   /^\s*what (?:is|are|does|do)\b[^.?!]{0,30}\b(?:logs?|console)\b[^.?!]{0,30}\b(?:say|show|tell)\b/;

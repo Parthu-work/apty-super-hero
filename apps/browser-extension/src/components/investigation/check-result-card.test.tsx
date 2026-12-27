@@ -504,6 +504,21 @@ describe("CheckResultCard", () => {
       );
     });
 
+    it("says what the item is when the message calls it another kind", () => {
+      render(
+        <CheckResultCard
+          tool={tool({
+            ...fourX,
+            subject: { ...fourX.subject, name: "Close a deal" },
+            saidKind: "tooltip",
+          })}
+        />,
+      );
+      expect(screen.getByTestId("said-kind")).toHaveTextContent(
+        "No tooltip is named “Close a deal”: it is a published workflow, and this checks it.",
+      );
+    });
+
     it("keeps the element check's own title for a validation case", () => {
       render(
         <CheckResultCard

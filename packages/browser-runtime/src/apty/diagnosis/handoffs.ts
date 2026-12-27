@@ -320,6 +320,7 @@ export const HANDOFFS: readonly Handoff[] = [
       /\b(?:invit(?:e|ation)s?|password reset|reset (?:my |the |their )?password|activation (?:mail|email|link)|user roles?|permissions? denied|access denied)\b[^.?!]{0,60}\b(?:apty|admin|studio)\b/,
       /\b(?:apty|admin|studio)\b[^.?!]{0,60}\b(?:invit(?:e|ation)s?|password reset|reset (?:my |the |their )?password|activation (?:mail|email|link)|permissions? denied|access denied)\b/,
       /\b(?:lost|loses?|losing|without|no|needs?|revoked) (?:\w+ )?access\b[^.?!]{0,50}\badmin\b/,
+      /\b(?:remove|revoke|cancel|take away|end)\b[^.?!]{0,50}\baccess to (?:the |our )?(?:apty|admin|studio|console)\b/,
     ],
     version: "both",
     whyNotChecked:

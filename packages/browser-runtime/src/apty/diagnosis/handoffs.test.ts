@@ -17,6 +17,7 @@ describe("handoffIn", () => {
     ["the recorder for native apps closes itself", "DESKTOP_STUDIO"],
     ["our authors get logged out in the middle of an edit", "STUDIO_SESSION"],
     ["the invitation email never arrived", "ADMIN_ACCESS"],
+    ["please remove the contractors' access to Studio", "ADMIN_ACCESS"],
     ["has editor permissions, but publish is greyed out", "ADMIN_ACCESS"],
     ["redis keeps crashing on our own servers", "ONPREM_INFRA"],
     ["pushing the folder to production fails with a 500", "PUBLISH_ERRORS"],

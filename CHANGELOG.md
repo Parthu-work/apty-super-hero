@@ -6,6 +6,14 @@ full commit-level history.
 
 ## Unreleased
 
+- **Broken, missing and misnamed content is answered for what it is.**
+  - A list file that was never published reads as "none of this kind is published", as the player reads it. It used to end in "could not be read".
+  - A file every item needs (rules, segments, themes, pages) that answers an error is a possible cause, with what the player goes without.
+  - An item called by the wrong kind ("the Start the tour tooltip", which is a launcher) is found and checked, and the answer says so.
+  - Steps are counted in the order the player shows them, also when the file lists them in another.
+  - An auto-trigger rule that starts another workflow, or one that is not published, is named.
+- **A slow content file no longer leaves an empty wait.** The live checklist starts after a second and shows which file is being read.
+- **A page closed while the check reads it** is reported as closed. The answer used to blame Chrome's site access setting.
 - **The answer starts with the cause.** Then come the fix, who can do it, and the evidence.
   - Of several causes, the one that keeps all of Apty off the page comes first, and the answer says the others cannot be seen until it is fixed.
   - A question about one item now also finds that no environment covers the page (5.x). It used to say "no cause in the files".

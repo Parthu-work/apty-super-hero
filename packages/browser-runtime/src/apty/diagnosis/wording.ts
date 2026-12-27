@@ -113,7 +113,7 @@ const NAVIGATION = new RegExp(
 const NOT_COMPLETED =
   /(?:\bnot|n't|\bnever|\bno longer)\s+(?:(?:get|gets|getting|be|being)\s+)?(?:marked|recorded|counted|tracked|shown|set|registered|flagged)?\s*(?:as\s+)?(?:completed?|completing|completes|done|finished)\b|\bcompletion\b[^.?!]{0,30}(?:\b(?:not|never|missing)\b|n't\b)|\b(?:stays?|remains?|still)\b[^.?!]{0,12}\b(?:in progress|incomplete|not started|unfinished)\b/;
 const FLOATING =
-  /\bfloat(?:s|ing)?\b|\bwrong (?:element|place|position|spot|field|button)\b|\btop[- ]left (?:corner)?\b|\bcorner of the (?:page|screen)\b|\bmisplaced\b|\bwrongly (?:placed|positioned)\b|\bnot (?:attached|anchored|next to)\b/;
+  /\bfloat(?:s|ing)?\b|\bwrong (?:element|place|position|spot|field|button)\b|\btop[- ]left (?:corner)?\b|\bcorner of the (?:page|screen)\b|\bmisplaced\b|\bwrongly (?:placed|positioned)\b|\bnot (?:attached|anchored|next to)\b|\boff[- ]?screen\b|\boff the (?:edge|side|top|bottom|right|left)\b/;
 const AFTER_UPDATE =
   /\b(?:after|since)\b[^.?!]{0,40}\b(?:update[ds]?|upgrade[ds]?|release|new version|patch|redesign(?:ed)?|go-live)\b|\b(?:application|app|site|page|vendor|ui) (?:was |got |has been |is )?(?:update[ds]?|upgraded|changed|redesigned)\b/;
 const AUTO_PLAY =
@@ -153,6 +153,8 @@ const LOOK = new RegExp(
     `\\b(?:wrong|lost|lose|loses|different|bad|no|old|default|missing)\\s+(?:\\w+ ){0,3}${LOOK_NOUN}\\b`,
     "\\b(?:wrong|old|default|missing|no) logo\\b|\\blogo\\b[^.?!]{0,30}\\b(?:missing|gone|wrong|old|not|never|default)\\b",
     BLANK_ICON.source,
+    "\\b(?:text|words?|letters?|writing|wording)\\b[^.?!]{0,30}\\b(?:spills?|overflow(?:s|ing)?|clipped|truncated|cut off|sticks? out|runs? (?:off|out of|over))\\b",
+    "\\b(?:gone|turned|went) (?:\\w+ and )?(?:square|round|gr[ea]y|white|black|blue|dark)\\b",
     "\\bunstyled\\b|\\b(?:no|without|lost (?:its|their|all)) styl(?:es?|ing)\\b",
     "\\b(white|black|gr[ea]y|blue|dark|light) (?:text |letters |writing )?on (?:a |an )?\\1\\b",
   ].join("|"),
@@ -272,5 +274,5 @@ export function problemOnly(wording: string): RouteId | undefined {
 
 /** Any sign that the message reports a problem, wider than a negation. */
 const TROUBLE =
-  /\b(?:problems?|issues?|trouble|wrong|weird|strange|odd|slow|late|broken|breaks?|broke|errors?|stuck|twice|again|missing|gone|lost|stops?|stopped|skips?|jumps?|disappear\w*|vanish\w*|fail\w*|bugs?|help with|not|never|no longer|nothing|cannot|unable|repeats?|keeps?|complain\w*|always|instead of|only|old|outdated)\b|n't\b/;
+  /\b(?:problems?|issues?|trouble|wrong|weird|strange|odd|slow|late|broken|breaks?|broke|errors?|stuck|twice|again|missing|gone|lost|stops?|stopped|skips?|jumps?|disappear\w*|vanish\w*|fail\w*|bugs?|help with|not|never|no longer|nothing|cannot|unable|repeats?|keeps?|complain\w*|always|instead of|only|old|outdated|spills?|overflow\w*|clipped|truncated|cut off|off the (?:edge|side)|off-?screen)\b|n't\b/;
 export const reportsTrouble = (lower: string): boolean => TROUBLE.test(lower);

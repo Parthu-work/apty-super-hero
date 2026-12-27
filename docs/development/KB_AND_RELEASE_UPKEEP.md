@@ -43,6 +43,7 @@ A new 4.x or 5.x release is covered **within 5 working days**:
 | 1 | Pause a rule the release makes wrong (`disabledRules`) |
 | 2–3 | Re-read each changed range. Same behavior: cite the new lines. Changed: gate the rule on the release (`packages/agent-core/src/apty/releases.ts`), with both sides tested |
 | 3–4 | Add a golden case for each changed behavior, one for the last release before it and one for the first with it. Break the rule once and see the case fail |
+| 4 | `npm run faults`: each field of each content file broken once, on a synthetic tenant of each version. An answer that differs from the reviewed one in `tooling/golden/fault-answers.json` fails. Read it against the product, then record it with `npm run faults -- --write` |
 | 4 | `npm run preflight`, `npm run golden`, `npm run audit:apty-coverage`, and the browser tests |
 | 5 | Release ([release.md](release.md)); take the rule out of `disabledRules` once the version is installed |
 

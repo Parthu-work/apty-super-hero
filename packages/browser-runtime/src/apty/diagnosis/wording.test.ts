@@ -65,3 +65,23 @@ describe("long repeated wording", () => {
     expect(performance.now() - started).toBeLessThan(1_000);
   });
 });
+
+describe("how an item is drawn", () => {
+  it("reads text outside its box and changed buttons as the look", () => {
+    for (const said of [
+      "the text overflows the bubble",
+      "the wording is cut off at the bottom",
+      "the buttons turned grey",
+    ]) {
+      expect(leadingRoute(said, "tooltip"), said).toBe("LOOK");
+    }
+    expect(reportsTrouble("the text spills over the border")).toBe(true);
+  });
+
+  it("asks why, not how, when the message wants to find out why", () => {
+    expect(reportsProblem("could we see why the widget is not loading")).toBe(
+      true,
+    );
+    expect(reportsProblem("could we see how the widget is loaded")).toBe(false);
+  });
+});
