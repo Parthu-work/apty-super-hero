@@ -266,6 +266,30 @@ function limits4x(
   };
 }
 
+/**
+ * A link to a 4.x announcement shows it before its segments, rule, schedule
+ * and frequency are looked at (`announcements.effects.ts:177-182,273-293@bbb4cbc`).
+ */
+function openedByLink4x(input: GroupInputBase, name: string): Finding[] {
+  const id = text(item4x(input, "announcement.json")?.externalUniqueId);
+  return id
+    ? [
+        {
+          ruleId: "OVR-08",
+          condition: "OVR-08/4x",
+          group: "Audience",
+          subject: name,
+          label: "It has a link of its own",
+          status: "unknown",
+          candidate: true,
+          reason: `Anyone who opens the link to "${name}" gets it: the 4.x player shows it before it looks at segments, the rule or the schedule.`,
+          fix: "Ask how they got it. If it was from a link, share that link only with the people it is for, or remove the announcement's external ID in 4.x Studio and publish.",
+          evidence: [`announcement.json: externalUniqueId ${id}`],
+        },
+      ]
+    : [];
+}
+
 const endAt = (name: string, version: "4x" | "5x") => ({
   ruleId: "OVR-10" as const,
   condition: `OVR-10/${version}`,
@@ -566,6 +590,9 @@ export const tooMuch4x: CheckGroupPack<GroupInputBase> = {
     if (!kind || !limits) return { rows: [], causes: [] };
     const listed = limits.segments ?? [];
     const findings = limitFindings("4.x", limits, excess, "4.x Studio");
+    if (kind === "announcement" && excess === "people") {
+      findings.push(...openedByLink4x(input, limits.name));
+    }
     const hidden =
       kind === "announcement"
         ? changedIn4x(

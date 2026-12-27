@@ -200,6 +200,23 @@ describe("4.x: more than it should", () => {
     expect(got.possible.includes("OVR-05" as never)).toBe(shown);
   });
 
+  it("an announcement with a link of its own may have been opened by it", () => {
+    const got = (excess: "people" | "often") =>
+      ask(
+        tooMuch4x,
+        {
+          "announcement.json": [
+            { id: 7, name: "Owner help", externalUniqueId: "owner-help" },
+          ],
+          "segments.json": [{ id: 1, name: "Managers", announcements: [7] }],
+          "rules.json": [],
+        },
+        { excess, symptom: "S-ANNOUNCE", release: "4.29.18" },
+      ).possible;
+    expect(got("people")).toContain("OVR-08");
+    expect(got("often")).not.toContain("OVR-08");
+  });
+
   it("a checklist names its own segments", () => {
     const task = (segments: number[]) => ({
       "onboarding.json": [{ id: 7, name: { 1: "Owner help" }, segments }],

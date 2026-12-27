@@ -2902,6 +2902,10 @@
         "summary": "This page has two Apty widgets: two builds of the Apty Client inject into it.",
         "fix": "Keep one Apty Client enabled in chrome://extensions, then reload the page."
       },
+      "LD5-C-8-twoInjected": {
+        "summary": "This page has two Apty widgets: the site loads the Injected player, and a second one runs beside it (the Apty Client extension, or the snippet added twice).",
+        "fix": "Keep one of them: turn off the Apty Client in chrome://extensions, or remove the extra Apty snippet from the site, then reload the page."
+      },
       "LD5-04": {
         "summary": "Nothing is published for environment {{env}}, the one matched from the page's address: every environment file the case read is not published (404) while app-data.json loads.",
         "fix": "In Admin, publish the content to this environment, or check that the page's address matches the environment it should."

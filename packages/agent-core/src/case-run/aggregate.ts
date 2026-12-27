@@ -26,6 +26,8 @@ export interface CaseCause {
   fix: string;
   evidence: string[];
   subject: string;
+  /** Which of the rule's causes it is, when the rule has several texts. */
+  variant?: string;
   cardPageId?: string;
 }
 

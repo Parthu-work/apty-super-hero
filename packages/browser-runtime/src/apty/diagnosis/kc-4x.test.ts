@@ -47,6 +47,7 @@ interface Run {
   symptoms?: Array<"S-KC" | "S-LIST" | "S-LINK">;
   query?: string;
   page?: Kc4xInput["page"];
+  reported?: Kc4xInput["reported"];
 }
 
 function run({
@@ -56,6 +57,7 @@ function run({
   symptoms = ["S-KC"],
   query = "9101",
   page = { storedLocale: "" },
+  reported,
 }: Run = {}): GroupOutput {
   return runKc4x({
     evidence: evidenceFrom({
@@ -69,6 +71,7 @@ function run({
     symptoms,
     query,
     page,
+    reported,
     now: NOW,
   });
 }
@@ -167,15 +170,17 @@ describe("4.x knowledge content rows (KC4)", () => {
     expect(status(run({ item: kc({ hideInWidget: true }) }), "KC4-K4-04")).toBe(
       "fail",
     );
-    const tagged = (name: Rec) =>
+    const tagged = (name: Rec, reported?: "not-opening") =>
       status(
         run({
+          reported,
           flags: { publishingSystem: ON, clientGroupContent: ON },
           files: { "tags.json": [{ id: 3, name, knowledgeContents: [9101] }] },
         }),
         "KC4-D-29",
       );
-    expect(tagged({ "1": "Finance" })).toBe("info");
+    expect(tagged({ "1": "Finance" })).toBe("unknown");
+    expect(tagged({ "1": "Finance" }, "not-opening")).toBe("info");
     expect(tagged({ "2": "Finances" })).toBe("fail");
     expect(status(run(), "KC4-D-29")).toBe("info");
   });

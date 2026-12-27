@@ -12,17 +12,22 @@ import {
   type SymptomId,
 } from "@apty/agent-core";
 import type { PlayerOnPage } from "../probes/page-players.js";
+import { card4x } from "./cards-4x.js";
+import { card5x } from "./cards-5x.js";
 import {
   type CheckGroupPack,
   collect,
   type Finding,
   type GroupInputBase,
 } from "./check-group.js";
+import { clientBuildFinding5x } from "./client-build-5x.js";
 import { frameCoverageFinding } from "./frame-coverage.js";
-import { embeddedUrlsFinding } from "./load-4x.js";
+import { embeddedUrlsFinding, envOrderFinding } from "./load-4x.js";
+import { presenceFinding5x } from "./load-5x.js";
 import type { PageFacts4x } from "./page-facts-4x.js";
+import { widgetPlatformFindings4x } from "./platform-4x.js";
 import type { RuleId } from "./types.js";
-import type { PageFacts5x } from "./workflow-5x.js";
+import { type PageFacts5x, pageCspFindings5x } from "./workflow-5x.js";
 
 /**
  * How each player is taken off the page: 4.x Admin's checkbox
@@ -132,16 +137,55 @@ export const pagePlayers5x: CheckGroupPack<Input5x> = {
   run: (input) => collect("5.x", found(players5x(input))),
 };
 
+/** What the widget question and its own check already say, which decides how some of these are put. */
+export interface WidgetQuestion {
+  /** The question is why the page shows another environment's content. */
+  wrongEnvironment?: boolean;
+  /** The widget check found why no player can start on this address. */
+  notHere?: boolean;
+}
+
 /**
- * Beside the widget check, which reads no page facts: the players, the
- * Client's own app-urls list (ADM4-02) and the cross-origin frames.
+ * That two environments match says which one is picked. It is what a
+ * question about the wrong environment asks; for a widget that does not
+ * show it is only a lead, as either may show one.
  */
-export const widgetPage4x: CheckGroupPack<Input4x> = {
+function envOrderFor(
+  finding: Finding | undefined,
+  { wrongEnvironment }: WidgetQuestion,
+): Finding | undefined {
+  return finding && !wrongEnvironment
+    ? { ...finding, status: "unknown", candidate: true }
+    : finding;
+}
+
+/** A page with a 4.x and a 5.x player is said once, by the row that names both. */
+const withoutSecondCount = (
+  rows: readonly (Finding | undefined)[],
+): (Finding | undefined)[] =>
+  rows.some((f) => f?.ruleId === "LD5-COEX-01")
+    ? rows.filter((f) => !f?.variant?.startsWith("two"))
+    : [...rows];
+
+/**
+ * Beside the widget check, which reads no page facts: whether a player runs
+ * here at all, which ones, whether the page's policy lets it, whether its
+ * build is current, and the environment it picks. The item checks' own rows
+ * stay out: the question names no item.
+ */
+export const widgetPage4x = (
+  question: WidgetQuestion,
+): CheckGroupPack<Input4x> => ({
   ...pagePlayers4x,
   id: "widget-page-4x",
   files: (version, symptom) =>
     version === "4.x" && symptom === "S-WIDGET"
-      ? ["app-urls.json", "app-data.json", "feature-flag.json"]
+      ? [
+          "app-urls.json",
+          "app-data.json",
+          "feature-flag.json",
+          "tenant-config.json",
+        ]
       : [],
   run: (input) =>
     collect(
@@ -149,6 +193,8 @@ export const widgetPage4x: CheckGroupPack<Input4x> = {
       found([
         players4x(input),
         embeddedUrlsFinding(input),
+        envOrderFor(envOrderFinding(input), question),
+        ...widgetPlatformFindings4x(input),
         frameCoverageFinding({
           version: "4.x",
           evidence: input.evidence,
@@ -156,11 +202,13 @@ export const widgetPage4x: CheckGroupPack<Input4x> = {
           frameUrls: input.page.frameUrls,
           symptoms: input.symptoms,
         }),
-      ]),
+      ]).map((f) => ({ ...f, cardPageId: f.cardPageId ?? card4x(f.ruleId) })),
     ),
-};
+});
 
-export const widgetPage5x: CheckGroupPack<Input5x> = {
+export const widgetPage5x = ({
+  notHere = false,
+}: WidgetQuestion): CheckGroupPack<Input5x> => ({
   ...pagePlayers5x,
   id: "widget-page-5x",
   files: (version, symptom) =>
@@ -170,15 +218,22 @@ export const widgetPage5x: CheckGroupPack<Input5x> = {
   run: (input) =>
     collect(
       "5.x",
-      found([
-        ...players5x(input),
-        frameCoverageFinding({
-          version: "5.x",
-          evidence: input.evidence,
-          mode: input.page.mode,
-          frameUrls: input.page.frameUrls,
-          symptoms: input.symptoms,
-        }),
-      ]),
+      found(
+        withoutSecondCount([
+          presenceFinding5x(input.evidence, notHere),
+          ...players5x(input),
+          ...pageCspFindings5x(input),
+          ...(input.page.mode === "injected"
+            ? []
+            : [clientBuildFinding5x(input.evidence, input.symptoms)]),
+          frameCoverageFinding({
+            version: "5.x",
+            evidence: input.evidence,
+            mode: input.page.mode,
+            frameUrls: input.page.frameUrls,
+            symptoms: input.symptoms,
+          }),
+        ]),
+      ).map((f) => ({ ...f, cardPageId: f.cardPageId ?? card5x(f.ruleId) })),
     ),
-};
+});

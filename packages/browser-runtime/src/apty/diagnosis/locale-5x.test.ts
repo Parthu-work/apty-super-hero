@@ -177,12 +177,14 @@ describe("5.x widget language (LO5)", () => {
     );
   });
 
-  it("G5-23: a page language the application lacks is info; a matching or named one is no issue", () => {
+  it("G5-23: a page language the application lacks may be the cause; a matching or named one is no issue", () => {
     const missing = run([locale("en", { isDefault: true }), locale("de")], {
       htmlLang: "ja",
     });
-    expect(rowOf(missing, "LO5-G5-23")?.status).toBe("info");
-    expect(missing.causes).toEqual([]);
+    expect(rowOf(missing, "LO5-G5-23")?.status).toBe("unknown");
+    expect(missing.causes).toMatchObject([
+      { ruleId: "LO5-G5-23", kind: "candidate" },
+    ]);
     expect(
       rowOf(run([locale("fr")], { htmlLang: "fr-FR" }), "LO5-G5-23")?.status,
     ).toBe("pass");
@@ -209,7 +211,7 @@ describe("5.x widget language (LO5)", () => {
     const out = run([locale("en", { isDefault: true }), locale("fr")], {
       htmlLang: " fr",
     });
-    expect(rowOf(out, "LO5-G5-23")?.status).toBe("info");
+    expect(rowOf(out, "LO5-G5-23")?.status).toBe("unknown");
     expect(rowOf(out, "LO5-G5-23")?.reason).toContain(
       "is not an enabled language",
     );

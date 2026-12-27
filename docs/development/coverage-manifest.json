@@ -455,6 +455,7 @@
       "OVR-04/5x",
       "OVR-04/4x",
       "OVR-05/4x",
+      "OVR-08/4x",
       "OVR-09/5x",
       "OVR-09/4x",
       "OVR-10/5x",
@@ -8363,6 +8364,47 @@
       ],
       "note": "The two-build case and the window-script.js injection marker are verified. Site access 'on click', file:// and 'context invalidated' are Chrome behaviour, NOT VERIFIED in code.",
       "symptoms": ["S-ANNOUNCE", "S-CHECKLIST", "S-KC"]
+    },
+    {
+      "id": "C-8/seen",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "In Extension mode the content script adds window-script.js before anything else and draws one <apty-widget>; a page with neither ran no 5.x player, and a page with two <apty-widget> runs two.",
+      "decidedBy": "P",
+      "group": "Platform",
+      "status": "verified",
+      "ruleIds": ["LD5-C-8"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/index.tsx",
+          "from": 12,
+          "to": 24,
+          "what": "window-script.js is injected first, then the widget is started",
+          "sha256": "1968de24a82635b0297c4d993aef8d812e41e64ff91c420a9fc3f7a719cd889e"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/define-widget-content-script.tsx",
+          "from": 33,
+          "to": 34,
+          "what": "one <apty-widget> per started player",
+          "sha256": "0ee97bfe40eb5a45d5f7a511104e300a073ba054bbedbfa05c7ebb585bf70745"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/wxt.config.ts",
+          "from": 46,
+          "to": 52,
+          "what": "Dev and store builds can both inject",
+          "sha256": "b1619ff70f115596521578a1065f644f74351b4a416ea15110c92e85fd97712b"
+        }
+      ],
+      "note": "What the page shows, for a question about the widget. Why the Client's scripts did not load stays C-8's inference, and the text says 'may'.",
+      "symptoms": ["S-WIDGET"]
     },
     {
       "id": "C-9",
@@ -18608,6 +18650,38 @@
         }
       ],
       "note": ""
+    },
+    {
+      "id": "OVR-08/4x",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "An announcement with an external ID is shown to whoever opens its link, before segments, rule, schedule or frequency are looked at. Reported as possible: the files do not say how a person got it.",
+      "decidedBy": "F",
+      "group": "Audience",
+      "status": "verified",
+      "ruleIds": ["OVR-08"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/announcements/announcements.effects.ts",
+          "from": 175,
+          "to": 182,
+          "what": "a permalink's announcement is displayed first and ends the pass",
+          "sha256": "3e5440d9d78761dc051b6180ce545c70ca83ebf33a2b7c16c18628a9b28f1d9f"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/announcements/announcements.effects.ts",
+          "from": 273,
+          "to": 282,
+          "what": "found by the link and made active with no further check",
+          "sha256": "9476969e344d84f00944fc8096ec3290c68539e3ca931ecf01910c547968de65"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-ANNOUNCE"]
     },
     {
       "id": "OVR-09/5x",

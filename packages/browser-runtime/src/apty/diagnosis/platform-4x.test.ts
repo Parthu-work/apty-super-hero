@@ -365,9 +365,13 @@ describe("Block B-4 4.x platform rows (D-17 … D-27)", () => {
     const gated = run({ mode: "extension" }, sso, ["S-WIDGET"], [denied]);
     expect(row(gated, "LD4-D-26")?.status).toBe("unknown");
     expect(row(gated, "LD4-D-27")).toMatchObject({
-      status: "info",
+      status: "unknown",
       label: "With widget SSO the player may appear minutes later",
     });
+    expect(candidates(gated)).toContain("LD4-D-27");
+    expect(
+      row(run({ mode: "extension" }, sso, ["S-LIST"]), "LD4-D-27")?.status,
+    ).toBe("info");
     // No rc-4.29.x player has widget SSO.
     const old = run(
       { mode: "extension", snippet: snippet4x("4.29.17") },

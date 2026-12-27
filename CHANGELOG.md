@@ -6,6 +6,15 @@ full commit-level history.
 
 ## Unreleased
 
+- **A question about the widget checks everything about the widget.** It used to look at the environment and the segments only.
+  - The same run now also looks for the player on the page and in the page's build, a second player, a content policy that blocks the script (Injected mode), two environments that match the page, the theme and custom CSS, and the 4.x sign-in that holds the player back.
+  - When the widget's own checks are fine and the page has the cause, the cause is the headline.
+- **Facts that can be the cause are named as possible**, only for the problem they can cause:
+  - 4.x: a validation that lets the save through before Client 4.29.17, a workflow or knowledge content that is only under a tag, a link that opens in a new tab, onboarding items that are not published, activities that are off, a language picker with nothing in it.
+  - 5.x: an announcement no button ends, a page in a language the application lacks.
+  - Both: a validation with no validator.
+  - A 4.x announcement seen by the wrong people: whoever opens its link gets it, whatever its segments say.
+
 - **"It shows too much" has an answer.** Every check asked what stops an item, so "everyone can see our tooltip" ended in "No issue found". Now:
   - Shown to too many people or on too many pages: the cause is stated when no visibility rule and no segment limits the item. When one does, the rule or segment to look at is named as possible. On 4.x the answer also says that segments do not limit a person who is in none of them.
   - Still shown after its end: whether the item has an end date, and that the 5.x player ends nothing on a date.

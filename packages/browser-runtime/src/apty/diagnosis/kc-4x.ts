@@ -12,6 +12,7 @@ import {
   collect,
   type Finding,
   type GroupOutput,
+  type Reported,
 } from "./check-group.js";
 import {
   audienceRow,
@@ -21,7 +22,15 @@ import {
   scheduleRow,
   type Tool4xInput,
 } from "./item-gates-4x.js";
-import { fileOf, isRec, jsonOf, type Rec, records, text } from "./pack-kit.js";
+import {
+  fileOf,
+  isRec,
+  jsonOf,
+  type Rec,
+  records,
+  tagNameIn,
+  text,
+} from "./pack-kit.js";
 import { pickLocale4x } from "./page-facts-4x.js";
 import { openUnlessFlagsRead, publishing4x } from "./publishing-4x.js";
 import { droppedItemCause, keptRows } from "./schema-causes.js";
@@ -175,15 +184,18 @@ function listFindings(ctx: Ctx): Finding[] {
     out.push({ ...base, label: `"${g.name}" is in no tag`, status: "pass" });
     return out;
   }
-  const named = (t: Rec) =>
-    isRec(t.name) && locale ? text(t.name[locale]) : undefined;
+  const named = (t: Rec) => tagNameIn(t, locale);
   const shown = holding.filter(named);
   out.push(
     shown.length > 0
       ? {
           ...base,
           label: `"${g.name}" is listed under the tag ${shown.map(named).join(", ")}, not in the flat list`,
-          status: "info",
+          ...(input.reported === "not-opening"
+            ? { status: "info" as const }
+            : { status: "unknown" as const, candidate: true }),
+          reason: `With group content on, the widget lists "${g.name}" only inside its tag, so it is missing from the list the widget opens with.`,
+          fix: `In the widget, open ${shown.map(named).join(" or ")}. To list it on its own, take it out of the tag in 4.x Studio and publish.`,
         }
       : {
           ...base,
@@ -327,12 +339,21 @@ function searchFindings(ctx: Ctx): Finding[] {
 }
 
 /** K4-05: a URL knowledge content opens in a new tab (`custom-content.effects.ts:36-40`). */
-function openFinding(g: Item4x): Finding | undefined {
+function openFinding(
+  g: Item4x,
+  reported: Reported | undefined,
+): Finding | undefined {
   if (g.item.type !== URL_TYPE) return undefined;
   return {
     ...row("KC4-K4-05", "K4-05", "Launch", g.subject),
     label: `"${g.name}" opens its link in a new tab`,
-    status: "info",
+    ...(reported === "not-opening"
+      ? {
+          status: "unknown" as const,
+          candidate: true,
+          fix: "Click it and look for the browser's blocked pop-up sign in the address bar. If it shows, allow pop-ups for this site.",
+        }
+      : { status: "info" as const }),
     reason:
       "The player opens a URL knowledge content in a new tab, so a browser that blocks pop-ups on this site may stop it.",
   };
@@ -448,7 +469,7 @@ export function runKc4x(input: Kc4xInput): GroupOutput {
     );
   }
   if (kc) {
-    const open = openFinding(g);
+    const open = openFinding(g, input.reported);
     if (open) out.push(open);
   }
   return collect(V, out);

@@ -24,6 +24,7 @@
 
 import { releaseOfEnvironment } from "../probes/player-release.js";
 import { card5x } from "./cards-5x.js";
+import type { Finding } from "./check-group.js";
 import { defaultLanguage } from "./list-5x.js";
 import {
   fileOf,
@@ -214,7 +215,9 @@ function presenceRow(
   // A pinned case replays another page's files: this tab proves nothing about it.
   if (!p || evidence.fromReplay) return;
   if (p.widgetHosts >= 2) {
-    const summary = `This page has ${p.widgetHosts} Apty widgets: two builds of the Apty Client inject into it (for example the store build and a dev build).`;
+    const summary = p.injected
+      ? `This page has ${p.widgetHosts} Apty widgets: the site loads the Injected player, and a second one runs beside it (the Apty Client extension, or the snippet added twice).`
+      : `This page has ${p.widgetHosts} Apty widgets: two builds of the Apty Client inject into it (for example the store build and a dev build).`;
     gates.push(
       gate("load-player-presence", "fail", "LD5-C-8", "playerTwice", summary, {
         count: String(p.widgetHosts),
@@ -223,9 +226,11 @@ function presenceRow(
     causes.push(
       cause(
         "LD5-C-8",
-        { variant: "two" },
+        { variant: p.injected ? "twoInjected" : "two" },
         summary,
-        "Keep one Apty Client enabled in chrome://extensions, then reload the page.",
+        p.injected
+          ? "Keep one of them: turn off the Apty Client in chrome://extensions, or remove the extra Apty snippet from the site, then reload the page."
+          : "Keep one Apty Client enabled in chrome://extensions, then reload the page.",
         [`<apty-widget> elements: ${p.widgetHosts}`],
       ),
     );
@@ -313,6 +318,36 @@ function presenceRow(
       ["<apty-widget> elements: 1", "window-script.js: not loaded"],
     ),
   );
+}
+
+/**
+ * C-8 as a row beside the widget check. That the player is absent is not
+ * said when the check already found why it cannot start here.
+ */
+export function presenceFinding5x(
+  evidence: ClientEvidence,
+  explained: boolean,
+): Finding | undefined {
+  const gates: GateResult[] = [];
+  const causes: Cause[] = [];
+  presenceRow(evidence, gates, causes);
+  const [found] = gates;
+  if (found?.ruleId !== "LD5-C-8") return undefined;
+  const [why] = causes;
+  const variant = why?.params.variant;
+  if (explained && !String(variant).startsWith("two")) return undefined;
+  return {
+    ruleId: "LD5-C-8",
+    condition: "C-8/seen",
+    group: "Load",
+    subject: "player-presence",
+    label: "One Apty player runs on this page",
+    status: found.status === "fail" ? "fail" : "unknown",
+    source: "page",
+    reason: why?.summary ?? found.detail,
+    ...(why ? { fix: why.fix, evidence: why.evidence } : {}),
+    ...(typeof variant === "string" ? { variant } : {}),
+  };
 }
 
 /** Files the player reads above the environment: the tenant's, the application's, and root files (a path). */

@@ -127,7 +127,13 @@ export function runLocale4x(input: Locale4xInput): GroupOutput {
         listed.length === 0
           ? "The language picker lists no language"
           : `The language picker lists ${listed.map(nameOf).join(", ")}`,
-      status: "info",
+      ...(listed.length === 0
+        ? {
+            status: "unknown" as const,
+            candidate: true,
+            fix: "In Admin, mark the application's languages Show in player, rebuild and reload.",
+          }
+        : { status: "info" as const }),
       reason:
         "The widget's language picker lists only the locales marked Show in player.",
     },

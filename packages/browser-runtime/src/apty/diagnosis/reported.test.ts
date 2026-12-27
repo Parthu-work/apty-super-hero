@@ -1,0 +1,28 @@
+import { describe, expect, it } from "vitest";
+import { reportedOf } from "./router.js";
+
+describe("which of a symptom's opposite complaints is made", () => {
+  it.each([
+    ["S-VALIDATION", "it does not block the save button", "not-blocking"],
+    ["S-VALIDATION", "it doesn’t stop users from submitting", "not-blocking"],
+    ["S-VALIDATION", "users can still save although it fails", "not-blocking"],
+    ["S-VALIDATION", "the button stays enabled", "not-blocking"],
+    [
+      "S-VALIDATION",
+      "users cannot save even when the field is valid",
+      undefined,
+    ],
+    ["S-VALIDATION", "users can’t submit the form", undefined],
+    ["S-VALIDATION", "the error message is not showing", undefined],
+    ["S-ANNOUNCE", "it comes back every time users log in", "comes-back"],
+    ["S-ANNOUNCE", "it keeps showing after I close it", "comes-back"],
+    ["S-ANNOUNCE", "it should not show again on every page", "comes-back"],
+    ["S-ANNOUNCE", "it is not showing on every page", undefined],
+    ["S-KC", "it does not open", "not-opening"],
+    ["S-KC", "clicking it does nothing", "not-opening"],
+    ["S-KC", "it is missing from the widget", undefined],
+    ["S-LIST", "it does not open", undefined],
+  ] as const)("%s, '%s': %s", (symptom, message, reported) => {
+    expect(reportedOf(message, [symptom])).toBe(reported);
+  });
+});

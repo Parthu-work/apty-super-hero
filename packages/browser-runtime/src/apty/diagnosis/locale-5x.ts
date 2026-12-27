@@ -172,7 +172,9 @@ function pageLanguageFinding(
   return {
     ...base,
     label,
-    status: "info",
+    status: "unknown",
+    candidate: true,
+    fix: `In Admin, enable ${host} as a language of the application, translate and publish the content, then reload.`,
     reason: `${host} is not an enabled language of the application, so the widget ${decided.code ? "shows" : "starts in"} ${widget}, ${HOW[decided.how]}.`,
     evidence: evidenceLines,
   };

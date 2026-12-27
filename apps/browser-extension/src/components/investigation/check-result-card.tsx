@@ -300,6 +300,14 @@ const CAUSE_TEXT: Partial<Record<RuleId, CauseKeys>> = {
         summary: "checkPack.rule.LD5-C-8-two.summary",
         fix: "checkPack.rule.LD5-C-8-two.fix",
       },
+      twoInjected: {
+        summary: "checkPack.rule.LD5-C-8-twoInjected.summary",
+        fix: "checkPack.rule.LD5-C-8-twoInjected.fix",
+      },
+      notListed: {
+        summary: "checkPack.rule.LD5-C-8-notListed.summary",
+        fix: "checkPack.rule.LD5-C-8-notListed.fix",
+      },
     },
   },
   "LD5-C-9": {

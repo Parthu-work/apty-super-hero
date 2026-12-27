@@ -267,7 +267,9 @@ function deploymentFindings(ctx: Ctx): { findings: Finding[]; kept: Rec[] } {
     findings.push({
       ...base,
       label: `${dropped.length} of "${ctx.name}"'s ${items.length} items are dropped as not deployed`,
-      status: "info",
+      status: "unknown",
+      candidate: true,
+      fix: "In 4.x Studio, publish those items and reload.",
       reason: `${dropped.join(", ")}: a knowledge-content item must be Published, a workflow item Published or Ready, and only workflow and knowledge-content items are kept.`,
     });
   } else if (task === "yes" && maybe.length === 0) {

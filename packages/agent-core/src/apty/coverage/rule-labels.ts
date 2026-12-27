@@ -333,6 +333,7 @@ export const RULE_LABELS: Readonly<Record<string, string>> = {
   "OVR-05": "4.x users in no segment see every item",
   "OVR-06": "How often the workflow may start by itself",
   "OVR-07": "The workflow has no auto-trigger",
+  "OVR-08": "A link opens the 4.x announcement for anyone",
   "OVR-09": "Scripts that run again at every page change",
   "OVR-10": "The item's end date",
   "SCR-26": "Rule script answers from every frame",

@@ -242,8 +242,11 @@ describe("4.x flow groups: the list (WP9)", () => {
       row(
         run("Create a lead", ["S-LIST"], tagged(true, { "1": "Sales" })),
         "FL4-F4-08",
-      )?.status,
-    ).toBe("info");
+      ),
+    ).toMatchObject({
+      status: "unknown",
+      label: expect.stringContaining("under the tag Sales"),
+    });
     expect(
       row(
         run("Create a lead", ["S-LIST"], tagged(false, { "3": "Ventes" })),

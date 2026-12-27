@@ -13,7 +13,7 @@
  */
 
 import type { SymptomId } from "@apty/agent-core";
-import type { Excess } from "./check-group.js";
+import type { Excess, Reported } from "./check-group.js";
 import { type Handoff, handoffMatching, PLATFORM_WORDS } from "./handoffs.js";
 import { LANGUAGE_CODES } from "./languages.js";
 import { type Permalink, permalinkIn } from "./launch-5x.js";
@@ -1047,6 +1047,39 @@ export function excessOf(
     TOO_OFTEN.test(lower) &&
     !NOT_HAPPENING.test(lower.replace(/\bshould(?: not|n't)\b/g, ""))
     ? "often"
+    : undefined;
+}
+
+/** The wrong value gets through: nothing stops the save, or what should be disabled is not. */
+const LETS_THROUGH =
+  /(?:\bnot|n't|\bnever|\bno longer|\bstopped)\s+(?:being\s+)?(?:block(?:s|ed|ing)?|stop(?:s|ping)?|prevent(?:s|ing)?|hold(?:s|ing)?|disabl(?:e|es|ed|ing)|gr[ea]yed out)\b|\b(?:stays?|remains?|still)\s+enabled\b|\b(?:can(?!'t|not)|lets?|able to|still|manage to)\b[^.?!]{0,30}\b(?:sav(?:e|es|ed|ing)|submit(?:s|ted|ting)?|continue|proceed|through)\b/;
+const CANNOT = /\b(?:can't|cannot|can not|unable|won't let)\b/;
+const COMES_BACK =
+  /\bcom(?:es|ing) back\b|\breappears?\b|\b(?:on|at|with|after) (?:every|each)\b|\bagain (?:on|at|with|after|every|each)\b/;
+const NOT_OPENING =
+  /(?:\bnot|n't|\bnever)\s+(?:\w+\s+)?open(?:s|ing)?\b|\bclick(?:ing|ed|s)?\b[^.?!]{0,40}\bnothing\b|\bnothing happens\b/;
+
+/** Which of a symptom's opposite complaints the message makes. */
+export function reportedOf(
+  message: string,
+  symptoms: readonly SymptomId[],
+): Reported | undefined {
+  const lower = plain(message);
+  if (symptoms.includes("S-VALIDATION")) {
+    return LETS_THROUGH.test(lower) && !CANNOT.test(lower)
+      ? "not-blocking"
+      : undefined;
+  }
+  if (symptoms.includes("S-ANNOUNCE")) {
+    const failing = NOT_HAPPENING.test(
+      lower.replace(/\bshould(?: not|n't)\b/g, ""),
+    );
+    return !failing && (TOO_OFTEN.test(lower) || COMES_BACK.test(lower))
+      ? "comes-back"
+      : undefined;
+  }
+  return symptoms.includes("S-KC") && NOT_OPENING.test(lower)
+    ? "not-opening"
     : undefined;
 }
 

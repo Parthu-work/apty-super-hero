@@ -147,6 +147,10 @@ function aiAssistantOf(input: Workflow5xInput): { aiAssistant?: boolean } {
   return { aiAssistant: features?.aiAssistant !== false };
 }
 
+/** The page's security policy against what the Injected player loads from the page. */
+export const pageCspFindings5x = (input: Workflow5xInput): Finding[] =>
+  csp5xFindings({ ...input.page, ...aiAssistantOf(input) });
+
 /** Load rows A's `load-5x.ts` does not hold (W5-01, W5-02, W5-06, W5-77); app-data, languages and theme are LD5-01…03 there. */
 function loadFindings(input: Workflow5xInput): Finding[] {
   const out: Finding[] = [];
@@ -183,12 +187,7 @@ function loadFindings(input: Workflow5xInput): Finding[] {
     if (build) out.push(build);
   }
   out.push(...replacedBuiltInFindings(input.page));
-  out.push(
-    ...csp5xFindings({
-      ...input.page,
-      ...aiAssistantOf(input),
-    }),
-  );
+  out.push(...pageCspFindings5x(input));
   // WP15: with all three IDs given, the page's address is not matched.
   if (!input.evidence.idsGiven) {
     out.push({

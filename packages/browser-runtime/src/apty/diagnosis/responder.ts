@@ -236,6 +236,7 @@ import {
   namesAptySubject,
   namesGivenIn,
   type Route,
+  reportedOf,
   reportsProblem,
   routeCheck,
   routesFor,
@@ -255,6 +256,7 @@ import { withStepPlay5x } from "./step-play-5x.js";
 import { withStepWatch5x } from "./step-watch-5x.js";
 import { stepsFileName5x } from "./steps-5x.js";
 import type {
+  Cause,
   ClientEvidence,
   ContentKind,
   DiagnosisResult,
@@ -264,6 +266,7 @@ import type {
   LogEvidence,
   NextCheck,
   NotChecked,
+  RuleId,
 } from "./types.js";
 import { KINDS } from "./types.js";
 import { kindSaid, widelyRead } from "./wide-wording.js";
@@ -273,7 +276,7 @@ import {
   WIDGET_FILES,
 } from "./widget-not-visible.js";
 import { WIDGET_FILES_4X } from "./widget-not-visible-4x.js";
-import { problemOnly, reportsTrouble } from "./wording.js";
+import { leadingRoute, problemOnly, reportsTrouble } from "./wording.js";
 import type { PageFacts5x } from "./workflow-5x.js";
 
 export const RUN_DIAGNOSIS = "run_diagnosis";
@@ -3096,18 +3099,29 @@ async function runCaseRoute(
     const version = settled.result.aptyVersion ?? versionAt(pageUrl);
     if (version !== "4.x" && version !== "5.x") return settled;
     const clientExtensionId = await sources.clientExtensionId();
-    const page = await runWidgetPage(version, {
-      load: (names) =>
-        filesOf(runContext, clientExtensionId, names, { fresh: false }),
-      readPage4x: async () =>
-        (await sources.page4xOf?.(runContext, { steps: [] })) ?? undefined,
-      readPage5x: async () => await sources.page5xOf?.(runContext),
-      ...(pageUrl ? { pageUrl } : {}),
-    }).catch(() => undefined);
-    return page
+    const page = await runWidgetPage(
+      version,
+      {
+        load: (names) =>
+          filesOf(runContext, clientExtensionId, names, { fresh: false }),
+        readPage4x: async () =>
+          (await sources.page4xOf?.(runContext, { steps: [] })) ?? undefined,
+        readPage5x: async () => await sources.page5xOf?.(runContext),
+        ...(pageUrl ? { pageUrl } : {}),
+      },
+      {
+        wrongEnvironment:
+          leadingRoute(input.toLowerCase(), undefined) === "WRONG_ENVIRONMENT",
+        notHere: settled.result.verdict.causes.some((c) =>
+          NO_PLAYER_HERE.has(c.ruleId),
+        ),
+      },
+    ).catch(() => undefined);
+    const beside = page && pausedCaseRun(page, paused);
+    return beside
       ? withCaseRun(
-          settled,
-          pausedCaseRun(page, paused),
+          withFoundBeside(settled, beside),
+          beside,
           input,
           versionNotes,
           runContext,
@@ -3208,6 +3222,7 @@ async function runCaseRoute(
     "excess" in route ? route.excess : undefined,
     symptoms,
   );
+  const reported = reportedOf(said, symptoms);
   const readOtherList = sources.otherListOf
     ? (applicationId: string, environmentId: string, file: string) =>
         sources.otherListOf?.(runContext, applicationId, environmentId, file) ??
@@ -3247,6 +3262,7 @@ async function runCaseRoute(
           said,
           ...(autoStart ? { autoStart } : {}),
           ...(excess ? { excess } : {}),
+          ...(reported ? { reported } : {}),
           readPage: async (request) => {
             const page = await sources.page4xOf?.(runContext, request);
             snippetRelease ??= clientRelease4x(page?.snippet?.clientVersion);
@@ -3264,6 +3280,7 @@ async function runCaseRoute(
         })
       : await runCase5x(symptoms, query, settled.result, {
           ...(excess ? { excess } : {}),
+          ...(reported ? { reported } : {}),
           load: loadCase,
           ...(readOtherList ? { readOtherList } : {}),
           said,
@@ -3323,6 +3340,60 @@ async function runCaseRoute(
     runContext,
     policy,
   );
+}
+
+/** The widget check's causes that no player can start on this address. */
+const NO_PLAYER_HERE: ReadonlySet<RuleId> = new Set([
+  "WNV-01",
+  "WNV-02",
+  "WNV-03",
+]);
+
+/**
+ * The widget check read the files and found nothing, and the page shows the
+ * cause: the answer leads with that cause, never with "no issue".
+ */
+function withFoundBeside(
+  settled: { result: DiagnosisResult; transcript: string },
+  beside: CaseRunResult,
+): { result: DiagnosisResult; transcript: string } {
+  const { verdict } = settled.result;
+  if (verdict.causes.length > 0) return settled;
+  const [first] = beside.issues;
+  if (!first) {
+    return beside.candidates.length > 0 && verdict.status === "no_cause_in_data"
+      ? {
+          ...settled,
+          result: {
+            ...settled.result,
+            verdict: { ...verdict, status: "candidates" },
+          },
+        }
+      : settled;
+  }
+  const causes = beside.issues.map(
+    ({ ruleId, cardPageId, summary, fix, evidence, variant }): Cause => ({
+      ruleId: ruleId as RuleId,
+      cardPageId: cardPageId ?? settled.result.cardPageId ?? "",
+      params: variant ? { variant } : {},
+      summary,
+      fix,
+      evidence,
+    }),
+  );
+  const { nextCheck: _decided, ...rest } = verdict;
+  return {
+    transcript: `${settled.transcript}\nThe page shows the cause: ${causes.map((c) => `[${c.ruleId}] ${c.summary} Fix: ${c.fix}`).join(" ")}`,
+    result: {
+      ...settled.result,
+      verdict: {
+        ...rest,
+        status: "cause_found",
+        headline: first.summary,
+        causes,
+      },
+    },
+  };
 }
 
 /** The check's own answer with the case beside it, kept as the conversation's last case. */

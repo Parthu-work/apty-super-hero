@@ -116,7 +116,7 @@ const numberOrder = (keys: string[]) =>
  * player takes the first in text order, which may not be the one an
  * admin expects from the numbers.
  */
-function envOrderFinding(input: Load4xInput): Finding | undefined {
+export function envOrderFinding(input: Load4xInput): Finding | undefined {
   const url = input.page.url;
   if (!url) return undefined;
   const regexFlag = flagOn(

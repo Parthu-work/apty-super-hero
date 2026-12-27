@@ -356,6 +356,19 @@ export function runValidation5x(input: ToolGroupInput): GroupOutput {
       fieldFinding(input.page, subject),
       ...(kind ? [kind] : []),
       ...verdicts.map((v) => v.finding),
+      ...(verdicts.length === 0
+        ? [
+            {
+              ...row("VD5-V5-08", "V5-08", "Element", `${subject}:none`),
+              label: "It has a validator",
+              status: "unknown" as const,
+              candidate: true,
+              reason: `"${namesOf(item)[0] ?? subject}" has no validator, so every value is valid: it never marks the field and never blocks anything.`,
+              fix: "In Studio, add a validator with the check and its message, then publish and reload.",
+              evidence: ["validation.json: validators is empty"],
+            },
+          ]
+        : []),
       {
         ...row("VD5-V5-13", "V5-13", "Element", subject),
         label:

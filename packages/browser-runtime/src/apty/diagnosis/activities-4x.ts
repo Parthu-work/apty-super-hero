@@ -63,6 +63,7 @@ export function runActivities4x(input: Activities4xInput): GroupOutput {
   if (!input.symptoms.includes("S-SCRIPT")) return { rows: [], causes: [] };
   const flags = jsonOf(input.evidence, "feature-flag.json");
   // D-36: off without enhancedActivities, and when self-hosted (`activities.effects.ts:112-117`).
+  const activities = records(jsonOf(input.evidence, "activities.json"));
   if (!flagOn(flags, "enhancedActivities") || flagOn(flags, "selfHosted")) {
     return collect(V, [
       {
@@ -70,11 +71,17 @@ export function runActivities4x(input: Activities4xInput): GroupOutput {
         label: flagOn(flags, "selfHosted")
           ? "Activities: off (self-hosted), so their rules and scripts never run"
           : "Activities: off (their flag is off), so their rules and scripts never run",
-        status: "info",
+        ...(activities.length > 0
+          ? {
+              status: "unknown" as const,
+              candidate: true,
+              reason: `activities.json holds ${activities.length} activity(ies), and none of them starts here.`,
+              fix: "If the script belongs to an activity, that is why it does not run: move it to a page or a workflow, or ask Apty Support about activities for this tenant.",
+            }
+          : { status: "info" as const }),
       },
     ]);
   }
-  const activities = records(jsonOf(input.evidence, "activities.json"));
   const q = input.query?.trim().toLowerCase();
   const named = q
     ? activities.filter(

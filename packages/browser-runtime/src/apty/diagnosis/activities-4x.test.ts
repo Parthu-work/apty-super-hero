@@ -47,6 +47,12 @@ describe("4.x activity rows (AC4)", () => {
     ).toContain("self-hosted");
   });
 
+  it("D-36: off while activities are published, that may be why a script does not run", () => {
+    expect(run({}).causes).toMatchObject([
+      { ruleId: "AC4-D-36", kind: "candidate" },
+    ]);
+  });
+
   it("D-36: on, it counts them, and a named one shows its start event and exit-only rules", () => {
     const out = run({ enhancedActivities: ON }, "raise a purchase order");
     expect(labels(out)[0]).toBe("Activities: on, 1 published");

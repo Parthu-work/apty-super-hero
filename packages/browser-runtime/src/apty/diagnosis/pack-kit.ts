@@ -313,3 +313,14 @@ export function connectionProblem(connection: {
         next: "fixConnection",
       };
 }
+
+/** A 4.x tag's name in the page's language; in any language while that is not known. */
+export function tagNameIn(
+  tag: Rec,
+  locale: string | undefined,
+): string | undefined {
+  if (!isRec(tag.name)) return text(tag.name);
+  return locale
+    ? text(tag.name[locale])
+    : Object.values(tag.name).map(text).find(Boolean);
+}

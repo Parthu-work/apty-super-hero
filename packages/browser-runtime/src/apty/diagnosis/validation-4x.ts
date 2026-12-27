@@ -319,7 +319,15 @@ function disableRows(
           ...base,
           ...asks,
           label,
-          status: "info",
+          ...(verdicts.length > 0 &&
+          offscreen !== "after" &&
+          input.reported === "not-blocking"
+            ? {
+                status: "unknown" as const,
+                candidate: true,
+                fix: `Scroll the field out of view and try to save. If that lets the save through, update the Client to ${DISABLE_SETS_OFFSCREEN_FROM} or later.`,
+              }
+            : { status: "info" as const }),
           reason:
             verdicts.length === 0
               ? "The validation has no validator, so it passes once the field is left, and then never blocks the set."
@@ -376,15 +384,24 @@ export function runValidation4x(input: Tool4xInput): GroupOutput {
   const message = messageRow(g, input, validators);
   if (message) out.push(message);
   out.push(
-    {
-      ...at(g, "V4-07"),
-      group: "Element",
-      label:
-        validators.length === 0
-          ? "No validator: the field passes once it is left"
-          : "Checks run when the field is left or typed in (any event for an element that is not a form field)",
-      status: "info",
-    },
+    validators.length === 0
+      ? {
+          ...at(g, "V4-07"),
+          group: "Element",
+          label: "No validator: the field passes once it is left",
+          status: "unknown",
+          candidate: true,
+          reason: `"${g.name}" has no validator, so it accepts every value: it never marks the field and never blocks anything.`,
+          fix: "In 4.x Studio, add a validator with the check and its message, publish and reload.",
+          evidence: ["validation.json: validators is empty"],
+        }
+      : {
+          ...at(g, "V4-07"),
+          group: "Element",
+          label:
+            "Checks run when the field is left or typed in (any event for an element that is not a form field)",
+          status: "info",
+        },
     ...verdicts.map((v) => v.finding),
     ...disableRows(g, input, verdicts),
   );
