@@ -6,6 +6,13 @@ full commit-level history.
 
 ## Unreleased
 
+- **A question about how Apty looks is answered from the published themes.** It used to end in "No issue found" with no theme read.
+  - 5.x: a theme that is not published (the default one is drawn in its place), content still on Apty's built-in theme, or on another theme than the one you changed, a font the player does not have, no custom CSS in the theme in use, a text or background colour the player replaces, and which colour the buttons take on this Client.
+  - 4.x: a theme that is not published (nothing is drawn in its place), no default theme, content on another theme, no custom CSS, custom CSS that also changes your page, and custom CSS that misses the validation icon before Client 4.29.11.
+  - The colours and font as published are listed, to compare with what you expect.
+  - Themes that could not be read are said to be not checked.
+- **The 5.x check for a missing default theme works.** It looked for the setting in the wrong place in app-data.json, so it never ran. A widget question gets it too: without that theme the player does not start.
+
 - **Known defects of older Clients are named, with the release that fixes them.** Each needs the older release and content that meets the defect; when the Client's version is not known, nothing is said.
   - 5.x: a rule that compares numbers (before 5.2.5) or a page variable that is not set (before 5.2.4) and comes out the wrong way on this page; a balloon or a validation message away from its element; a highlight left on top of the page's dialog; disabled languages still offered; "Done" always in English; YouTube, Vimeo and uploaded videos that do not play.
   - 4.x, as possible causes: a launcher clicked again takes its step away; one stored value switches every segment off; changes in a shadow root, a frame the player has not entered, a step passed over in a frame, an item drawn too far right in a scrolled frame.

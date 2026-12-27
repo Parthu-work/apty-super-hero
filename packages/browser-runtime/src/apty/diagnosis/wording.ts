@@ -143,12 +143,17 @@ const SITE_SUBJECT =
 
 const LOOK_NOUN =
   "(?:theme|colou?rs?|fonts?|font sizes?|branding|(?:custom )?css|stylesheet)";
+/** The icon is drawn with nothing in it, not absent. */
+export const BLANK_ICON =
+  /\bicons?\b[^.?!]{0,15}\b(?:blank|empty|invisible)\b|\b(?:blank|empty) (?:\w+ )?(?:icons?|circle|badge)\b/;
 /** The theme, colours or fonts are what is wrong, not a word of the page's own. */
 const LOOK = new RegExp(
   [
     `\\b${LOOK_NOUN}\\b[^.?!]{0,20}\\b(?:gone|lost|missing|wrong|off|different|broken|not|never|no longer|still|changed|has no|have no|ignored|too|tiny|huge)\\b|\\b${LOOK_NOUN} (?:\\w+ )?\\w+n't\\b`,
     `\\b(?:wrong|lost|lose|loses|different|bad|no|old|default|missing)\\s+(?:\\w+ ){0,3}${LOOK_NOUN}\\b`,
     "\\b(?:wrong|old|default|missing|no) logo\\b|\\blogo\\b[^.?!]{0,30}\\b(?:missing|gone|wrong|old|not|never|default)\\b",
+    BLANK_ICON.source,
+    "\\bunstyled\\b|\\b(?:no|without|lost (?:its|their|all)) styl(?:es?|ing)\\b",
     "\\b(white|black|gr[ea]y|blue|dark|light) (?:text |letters |writing )?on (?:a |an )?\\1\\b",
   ].join("|"),
 );

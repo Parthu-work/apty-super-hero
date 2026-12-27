@@ -13,7 +13,7 @@
  */
 
 import type { HandoffId, SymptomId } from "@apty/agent-core";
-import type { Excess, Reported } from "./check-group.js";
+import type { Excess, Look, Reported } from "./check-group.js";
 import {
   type Handoff,
   handoffMatching,
@@ -26,7 +26,12 @@ import { failsOnPage, outOfReach, saysItself } from "./out-of-reach.js";
 import { kindOfRoute, type RouteId, routeSpec } from "./route-ids.js";
 import type { ContentKind } from "./types.js";
 import { widelyRead } from "./wide-wording.js";
-import { leadingRoute, reportsTrouble, wordedRoute } from "./wording.js";
+import {
+  BLANK_ICON,
+  leadingRoute,
+  reportsTrouble,
+  wordedRoute,
+} from "./wording.js";
 
 export type Route =
   | {
@@ -1614,6 +1619,48 @@ export function kindChoicesIn(message: string): ContentKind[] {
     ([kind]) => kind,
   );
   return kinds.length > 1 ? kinds : [];
+}
+
+const PAGE_LOOKS =
+  /\b(?:our|my|their|the|host|whole) (?:\w+ )?(?:pages?|site|website|app|application|form|layout|header|menu|buttons?)\b[^.?!]{0,40}\b(?:looks?|broke|broken|changed|different|restyled|styl\w+|shifted|moved)\b[^.?!]*\b(?:apty|extension|player|widget)\b|\b(?:apty|extension|player|css)\b[^.?!]{0,30}\b(?:changes?|changed|breaks?|broke|affects?|restyles?|overrides?|leaks?)\b[^.?!]{0,20}\b(?:our|my|the|host) (?:\w+ )?(?:pages?|site|app|application|form|layout)\b/;
+/** The page's own style sheet, named as what changes Apty. */
+const PAGE_CSS =
+  /\b(?:host|page|site|website|app|application|customer|client|salesforce|portal)(?:'s)? (?:\w+ )?(?:css|styles?|stylesheets?)\b|\b(?:css|styles?|stylesheets?) (?:of|from) (?:the|our|their|my) (?:\w+ )?(?:page|site|website|app|application|portal)\b/;
+const LOOK_ABOUT: ReadonlyArray<[NonNullable<Look["about"]>, RegExp]> = [
+  ["page", PAGE_LOOKS],
+  ["page-css", PAGE_CSS],
+  ["css", /\b(?:css|stylesheet|custom styl\w+)\b/],
+  ["font", /\b(?:fonts?|typeface)\b/],
+  ["icon", BLANK_ICON],
+  ["button", /\bbuttons?\b/],
+  [
+    "text",
+    /\b(?:text|words|letters|writing|readable|unreadable|illegible|contrast)\b/,
+  ],
+  [
+    "colour",
+    /\b(?:colou?r\w*|theme[sd]?|brand\w*|dark|light|unstyled|styling)\b/,
+  ],
+];
+const THEME_CHANGED =
+  /\b(?:changed|updated|edited|switched|replaced|modified|set|published|new|picked|chose)\b[^.?!]{0,40}\b(?:theme|colou?rs?|fonts?|branding|css)\b|\b(?:theme|colou?r|branding) (?:change|update)s?\b/;
+
+/** What a message about how Apty looks complains of, and whose look it is. */
+export function lookOf(message: string): Look {
+  const lower = plain(message);
+  const about = LOOK_ABOUT.find(([, pattern]) => pattern.test(lower))?.[0];
+  const kind =
+    kindIn(lower) ??
+    (/\b(?:widget|launcher pill|side ?bar|need help)\b/.test(lower) &&
+    about !== "page"
+      ? ("widget" as const)
+      : undefined);
+  return {
+    message,
+    ...(kind ? { kind } : {}),
+    ...(about ? { about } : {}),
+    ...(THEME_CHANGED.test(lower) ? { changed: true as const } : {}),
+  };
 }
 
 /** Whether the message names a kind of item. */

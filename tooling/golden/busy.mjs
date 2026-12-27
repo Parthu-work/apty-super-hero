@@ -36,6 +36,7 @@ const copies = (template, names, change) =>
 export function busy5x() {
   const world = world5x();
   const { files } = world;
+  files["theme.json"][0].customCSS = ".apty-balloon { opacity: 1 }";
   const kinds = [
     "tooltip",
     "launcher",
@@ -93,6 +94,7 @@ export function busy5x() {
 export function busy4x() {
   const world = world4x();
   const { files } = world;
+  files["custom-css.css"] = ".letznav-dialog { opacity: 1 }";
   const steps = files["flow-1001.json"];
   files["flow.json"] = copies(
     files["flow.json"][0],

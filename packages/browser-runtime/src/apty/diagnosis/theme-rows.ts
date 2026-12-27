@@ -1,5 +1,6 @@
 /**
- * The theme, custom CSS and font rows (Phase 3) for S-PAGE, S-WIDGET and S-LOOK:
+ * The theme, custom CSS and font rows (Phase 3) for S-PAGE, S-WIDGET and S-LOOK.
+ * What the themes themselves decide is in `theme-4x.ts` and `theme-5x.ts`; here
  * D-11 and D-40 on 4.x (apty-assist `player3.0/src/` at `bbb4cbc`), C-21
  * on 5.x (apty-dap `packages/` at `3f3adba`). Files are read as text only.
  * The inline-style CSP for custom-css.css is the scripts group's (SCR-12).
@@ -18,8 +19,11 @@ import {
   type GroupInputBase,
   type GroupOutput,
 } from "./check-group.js";
+import { NAME_FILES_4X, NAME_FILES_5X } from "./named-item.js";
 import { fileOf } from "./pack-kit.js";
 import { flagsUnread4x, publishing4x } from "./publishing-4x.js";
+import { look4x } from "./theme-4x.js";
+import { DEFAULT_THEMES, defaultTheme5x, look5x } from "./theme-5x.js";
 import type { RuleId } from "./types.js";
 
 const THEME_SYMPTOMS: ReadonlySet<SymptomId> = new Set([
@@ -102,6 +106,7 @@ function themeSourceFinding(input: GroupInputBase): Finding {
 export function runTheme4x(input: GroupInputBase): GroupOutput {
   if (!runs(input)) return { rows: [], causes: [] };
   return collect("4.x", [
+    ...look4x(input),
     ...customCssFindings(input),
     themeSourceFinding(input),
   ]);
@@ -146,6 +151,8 @@ function closedWidget(release: string | undefined): {
 export function runTheme5x(input: GroupInputBase): GroupOutput {
   if (!runs(input)) return { rows: [], causes: [] };
   return collect("5.x", [
+    ...defaultTheme5x(input),
+    ...look5x(input),
     {
       ...row("TH5-C-21", "C-21", "fonts"),
       label: "Apty's fonts: not checked against this page's security policy",
@@ -165,17 +172,27 @@ const pack = (
   version: AptyVersion,
   run: (input: GroupInputBase) => GroupOutput,
   files: string[],
+  also: Partial<Record<SymptomId, string[]>>,
 ): CheckGroupPack<GroupInputBase> => ({
   id: `theme-${version === "4.x" ? "4x" : "5x"}`,
   version,
   groups: ["Platform"],
   files: (v: AptyVersion, symptom: SymptomId) =>
-    v === version && THEME_SYMPTOMS.has(symptom) ? files : [],
+    v === version && THEME_SYMPTOMS.has(symptom)
+      ? [...files, ...(also[symptom] ?? [])]
+      : [],
   run,
 });
 
-export const theme4x = pack("4.x", runTheme4x, [
-  "custom-css.css",
-  "feature-flag.json",
-]);
-export const theme5x = pack("5.x", runTheme5x, []);
+export const theme4x = pack(
+  "4.x",
+  runTheme4x,
+  ["custom-css.css", "feature-flag.json"],
+  { "S-LOOK": ["themes.json", ...NAME_FILES_4X] },
+);
+
+const THEMES_5X = ["app-data.json", "theme.json", DEFAULT_THEMES];
+export const theme5x = pack("5.x", runTheme5x, [], {
+  "S-WIDGET": THEMES_5X,
+  "S-LOOK": [...THEMES_5X, ...NAME_FILES_5X],
+});

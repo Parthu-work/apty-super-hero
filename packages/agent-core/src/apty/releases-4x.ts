@@ -147,6 +147,13 @@ export const RELAUNCH_KEEPS_STEP_FROM = "4.29.19";
 export const BAD_STORAGE_VALUE_SKIPPED_FROM = "4.29.11";
 
 /**
+ * A theme's own custom CSS wraps the validation icon too
+ * (rc-4.29.11:player3.0/src/components/tools-ui/common/validation-indicator/validation-indicator.tsx:139).
+ * Before, only the message (rc-4.29.10:same file:137).
+ */
+export const THEME_CSS_ON_VALIDATION_ICON_FROM = "4.29.11";
+
+/**
  * A change inside a shadow root starts a new look for the elements
  * (rc-4.29.14:player3.0/src/services/dom-tracking.service.ts:487-493;
  * rc-4.29.13:467-486 only watches the hosts it adds).

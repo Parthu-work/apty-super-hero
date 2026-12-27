@@ -128,6 +128,7 @@ export {
 export { hasRedactionPlaceholder } from "./apty/redaction-placeholder.js";
 export type { RegexOutcome, RegexOutcomes } from "./apty/regex.js";
 export {
+  BUTTONS_PRIMARY_FROM,
   type Change5x,
   CODE_PINS,
   changedIn5x,
@@ -178,6 +179,7 @@ export {
   SPA_RERUN_FROM,
   STEP_EVENTS_KEEP_STEP_FROM,
   SVAL_FROM,
+  THEME_CSS_ON_VALIDATION_ICON_FROM,
   WINDOW_VARIABLES_FROM,
 } from "./apty/releases-4x.js";
 export * as rules from "./apty/rules/index.js";
