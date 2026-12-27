@@ -34,15 +34,18 @@ nor the patterns wrote each one. Each was scored once, with no AI key, before
 anyone read it. The expected answers were written before the run and never
 changed.
 
-| Measure | Set C, during WP6 | Set D, during WP9 | Set E, after WP9 | Target |
-| --- | --- | --- | --- | --- |
-| Starts the right check, question or hand-off | 126 (84%) | 117 (78%) | 136 (91%) | at least 75% |
-| Right hand-off topic, of 40 | 31 (78%) | 26 (65%) | 37 (93%) | at least 80% |
-| Page problem handed off, of 110 | 0 | 2 (2%) | 1 (1%) | at most 2% |
-| States a false cause | 0 | 1 | 0 | 0 |
-| Published item called unpublished | 0 | 0 | 0 | 0 |
+| Measure | Set C, during WP6 | Set D, during WP9 | Set E, after WP9 | Set F, at the end | Target |
+| --- | --- | --- | --- | --- | --- |
+| Starts the right check, question or hand-off | 126 (84%) | 117 (78%) | 136 (91%) | 122 (81%) | at least 75% |
+| Right hand-off topic, of 40 | 31 (78%) | 26 (65%) | 37 (93%) | 32 (80%) | at least 80% |
+| Page problem handed off, of 110 | 0 | 2 (2%) | 1 (1%) | 0 | at most 2% |
+| States a false cause | 0 | 1 | 0 | 0 | 0 |
+| Published item called unpublished | 0 | 0 | 0 | 0 | 0 |
 
-What D showed was fixed before E was scored. "Right start" means that the
+What D showed was fixed before E was scored. E and F were scored once and have
+not been read; no routing pattern changed between them. Expect a new wording to
+start right in 8 or 9 of 10 cases; hand-offs on F only just reach the bar.
+Most of the rest end in the guided picker. "Right start" means that the
 right check, question or hand-off began, not that a cause was found: these
 tenants are healthy, so any cause stated is false. The sets that have been
 read since are in `tooling/golden/sets/`, and CI fails if they get worse:

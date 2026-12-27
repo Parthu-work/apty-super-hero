@@ -237,6 +237,9 @@ extension (see [`tooling/e2e/README.md`](../tooling/e2e/README.md)).
   - Measured on synthetic tenants only: the numbers and how to repeat them are
     in [`READINESS.md`](release/READINESS.md). No real tenant was used, and the
     product rules come from the code of both players, not from a running one.
+  - `audit:apty-coverage`: 472 conditions, every cited range hash-matched, and
+    470 with a rule. The two without only affect analytics: nothing
+    shows on the page.
   - What only people can finish is in
     [`OWNER_CHECKLIST.md`](release/OWNER_CHECKLIST.md).
 - A bare file request ("get segments.json") is answered the same way,
