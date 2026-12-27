@@ -337,7 +337,7 @@ function keptRowLabels(panel) {
 /**
  * How many finished checklists the fullest stored chat holds. While its rows
  * still arrive an answer shows them without a `checklist` of its own, and the
- * chat is saved a second after its last change.
+ * chat is saved just after the answer finishes.
  */
 async function keptChecklistsStored(panel) {
   const stored = JSON.parse(await extensionStorageText(panel));

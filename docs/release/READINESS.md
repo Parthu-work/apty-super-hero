@@ -4,7 +4,7 @@ What has been measured, and what has not. A line is **met** only with
 evidence someone can repeat; an estimate is never evidence. Update it in the
 pull request that changes the evidence.
 
-Last updated: 2026-12-26, in PR 5 of 5, on top of PRs 1 to 4 of 5.
+Last updated: 2026-12-26, after PRs 1 to 5 of 5 were merged.
 
 **Gate A: not met. Gate B: not met.**
 
@@ -12,7 +12,7 @@ Last updated: 2026-12-26, in PR 5 of 5, on top of PRs 1 to 4 of 5.
 
 | Condition | State | Evidence |
 | --- | --- | --- |
-| PRs 1 to 3 merged, CI green | not met | All three are open, none is merged |
+| PRs 1 to 3 merged, CI green | met | [PR 1](https://github.com/Parthu-work/apty-super-hero/pull/155), [PR 2](https://github.com/Parthu-work/apty-super-hero/pull/156) and [PR 3](https://github.com/Parthu-work/apty-super-hero/pull/157) are merged; CI passed on `main` after each of the last two (b5cc459, 3136a9c) |
 | The routing corpus meets its bar | met | `kb-phrasings` in the unit tests: no wording misrouted, and the direct share above its floor |
 | Golden set: nothing confidently wrong, at least 90% right | partial | `npm run golden`: 121 of 121 right, 0 safe misses, 0 confidently wrong. Synthetic tenants only, and the wordings are known: see below |
 | Live tickets: at least 85% right, at most 2% wrong | not measured | No live run yet; [ACCURACY.md](ACCURACY.md#results) is empty |
@@ -54,7 +54,7 @@ rule was restored:
 
 | Condition | State | Evidence |
 | --- | --- | --- |
-| Gate A, and PR 4 merged | not met | See above |
+| Gate A, and PR 4 merged | not met | [PR 4](https://github.com/Parthu-work/apty-super-hero/pull/158) is merged; Gate A is not met, see above |
 | `allowPersonalKeys: false` tested, and the example policy validates | met | `org-policy.e2e`: a stored personal key sends no request. `policy.test.mjs` validates [the example](enterprise-policy.example.json) in every generated format |
 | The security record reviewed | not met | Written ([DATA_FLOW.md](../security/DATA_FLOW.md#data-that-leaves-the-browser), [SECURITY_AUDIT.md](../security/SECURITY_AUDIT.md)); no second person has reviewed it |
 | The deployment guide tested on managed Chrome and Edge | not met | [ENTERPRISE_DEPLOY.md](ENTERPRISE_DEPLOY.md) has not been followed on a managed machine |

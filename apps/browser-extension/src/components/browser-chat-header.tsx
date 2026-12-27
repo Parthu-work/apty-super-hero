@@ -30,6 +30,9 @@ import { MenuDrawer } from "./shell/menu-drawer";
 
 const log = createLogger("BrowserChatHeader");
 
+/** A running answer changes many times a second; a finished one is saved at once. */
+const RUNNING_SAVE_DELAY_MS = 1000;
+
 export function BrowserChatHeader({
   title: _title,
   onSettingsClick: _onSettingsClick,
@@ -58,23 +61,30 @@ export function BrowserChatHeader({
     string | undefined
   >();
 
-  // Persistence: debounced save/update on messages change, plus an
-  // immediate flush used by Back (below) so leaving the conversation can
-  // never race the debounce timer and lose the last turn.
-  const saveTimeoutRef = useRef<NodeJS.Timeout | undefined>(undefined);
+  // A save keeps the chat it was made for, so one still running when the
+  // user switches chats never writes into the other. Saves run one at a
+  // time, so a new chat is stored once.
+  const chatRef = useRef<{ id?: string }>({});
+  const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
   const saveNowRef = useRef<() => Promise<void>>(async () => {});
+  const isRunning = status === "streaming" || status === "submitted";
+
+  const openChat = useCallback((id?: string) => {
+    chatRef.current = { id };
+    setCurrentConversationId(id);
+  }, []);
 
   useEffect(() => {
-    const saveNow = async () => {
+    const chat = chatRef.current;
+    const save = async () => {
       // Only save if we have non-system messages
       const nonSystemMessages = messages.filter((msg) => msg.role !== "system");
       if (nonSystemMessages.length === 0) return;
 
       try {
-        if (currentConversationId) {
-          // Update existing conversation
+        if (chat.id) {
           await conversationStorage.updateConversation(
-            currentConversationId,
+            chat.id,
             toStorageFormat(messages),
             sessionId ?? undefined,
           );
@@ -86,7 +96,10 @@ export function BrowserChatHeader({
             siteHost.current,
           );
           if (conversationId) {
-            setCurrentConversationId(conversationId);
+            chat.id = conversationId;
+            if (chatRef.current === chat) {
+              setCurrentConversationId(conversationId);
+            }
             log.debug("💾 New conversation created and saved:", conversationId);
           }
         }
@@ -94,22 +107,15 @@ export function BrowserChatHeader({
         console.error("❌ Failed to save conversation:", error);
       }
     };
+    const saveNow = () => {
+      saveQueueRef.current = saveQueueRef.current.then(save);
+      return saveQueueRef.current;
+    };
     saveNowRef.current = saveNow;
 
-    // Clear any pending save
-    if (saveTimeoutRef.current) {
-      clearTimeout(saveTimeoutRef.current);
-    }
-
-    // Debounce save for 1 second
-    saveTimeoutRef.current = setTimeout(saveNow, 1000);
-
-    return () => {
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current);
-      }
-    };
-  }, [messages, currentConversationId, sessionId]);
+    const timeout = setTimeout(saveNow, isRunning ? RUNNING_SAVE_DELAY_MS : 0);
+    return () => clearTimeout(timeout);
+  }, [messages, isRunning, sessionId]);
 
   const handleConversationSelect = async (conversationId: string) => {
     try {
@@ -126,7 +132,7 @@ export function BrowserChatHeader({
       }
 
       // Set the current conversation ID first
-      setCurrentConversationId(conversationId);
+      openChat(conversationId);
 
       // Restore messages to UI state (convert from storage format)
       setMessages(fromStorageFormat(conversation.messages));
@@ -160,7 +166,7 @@ export function BrowserChatHeader({
   const startFreshChat = useCallback(
     (draft?: ChatDraft) => {
       // Clear current conversation ID so next save creates new conversation
-      setCurrentConversationId(undefined);
+      openChat();
 
       // Release the outgoing session's tab binding (onNewChat below deletes
       // the session itself via useChat's reset()).
@@ -171,7 +177,7 @@ export function BrowserChatHeader({
       // Call the passed onNewChat (resets messages and sets the input)
       onNewChat?.(draft);
     },
-    [onNewChat, sessionId],
+    [onNewChat, openChat, sessionId],
   );
 
   const hasConversation =
@@ -182,7 +188,6 @@ export function BrowserChatHeader({
   // with a draft when one was handed over. False when the user cancels.
   const newChat = useCallback(
     async (draft?: ChatDraft): Promise<boolean> => {
-      const isRunning = status === "streaming" || status === "submitted";
       if (isRunning) {
         if (!window.confirm(t("shell.newChatConfirm"))) return false;
         await interrupt();
@@ -191,7 +196,7 @@ export function BrowserChatHeader({
       startFreshChat(draft);
       return true;
     },
-    [status, interrupt, startFreshChat, t],
+    [isRunning, interrupt, startFreshChat, t],
   );
 
   // A page's "Ask about this result" starts a new chat the same way.

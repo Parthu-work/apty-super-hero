@@ -6,6 +6,7 @@ full commit-level history.
 
 ## Unreleased
 
+- **The last answer is kept.** A chat is saved as soon as its answer finishes, not a second later, so reloading the panel right after an answer no longer loses it.
 - **Rollout and enterprise readiness.** What an SE sees:
   - Under every check result: "Was this verdict right?". The votes are counted on your device, by rule and version, with no text; **Copy verdict report** in Options → General → Feedback copies the table, and a thumbs down offers a report of that one verdict.
   - Options → General → **What I can and cannot check**, taken from the checks this version has. Topics handled elsewhere are listed, but the chat does not recognize each of them yet.
