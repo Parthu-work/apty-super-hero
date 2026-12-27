@@ -23,6 +23,16 @@ describe("a topic is where the problem is and what goes wrong there", () => {
       "someone deleted a workflow, is there a way to find out who",
       "AUDIT_TRAIL",
     ],
+    ["who switched the old banner off on Monday", "AUDIT_TRAIL"],
+    ["our new trainer needs editor rights", "ADMIN_ACCESS"],
+    ["please take two leavers off the apty user list", "ADMIN_ACCESS"],
+    ["which teams use apty the most", "ANALYTICS_BACKEND"],
+    ["I need proof that everybody read the notice", "ANALYTICS_BACKEND"],
+    ["the wildcard certificate runs out next week", "ONPREM_INFRA"],
+    ["publish keeps turning and never finishes", "PUBLISH_ERRORS"],
+    ["error 500 when I push the workflow to production", "PUBLISH_ERRORS"],
+    ["the pdf copy of the workflow has no pictures", "PDF_EXPORT"],
+    ["the migration left out 14 validations", "MIGRATION_SKIPS"],
   ])("%s: %s", (message, id) => {
     expect(idOf(message)).toBe(id);
   });
@@ -34,6 +44,13 @@ describe("a topic is where the problem is and what goes wrong there", () => {
     "the step to save a draft in our crm highlights the wrong button",
     "the link to the pdf in the widget gives a 404",
     "check who can see the tooltip, the new hires do not",
+    "the tooltip on the user role field in our admin form does not show",
+    "the widget is not there after single sign on",
+    "apty does not load for users who come in through okta",
+    "the button that opens the analytics tour does nothing",
+    "the notice about the android app pops up for desktop users too",
+    "our script that sets the user role returns undefined",
+    "the live page still shows the old draft of the banner",
   ])("what fails on the page is checked, wherever it was made: %s", (message) => {
     expect(idOf(message)).toBeUndefined();
   });

@@ -337,7 +337,8 @@ export async function ask(
     )(question, context);
   }
   if (!core.isLocalAnswer(answer)) return { route: "model", rules: {} };
-  const { result } = answer;
+  // A how-to's answer streams, and is all in its last part.
+  const { result } = answer.result ? answer : await answer.final;
   if (answer.toolName === "not_checked_here") {
     return {
       route: "handoff",

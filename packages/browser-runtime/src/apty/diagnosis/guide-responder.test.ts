@@ -1,3 +1,4 @@
+import { type AskDaptyOutcome, isLocalAnswer } from "@apty/agent-core";
 import { describe, expect, it, vi } from "vitest";
 
 (globalThis as { chrome?: unknown }).chrome = {
@@ -121,5 +122,39 @@ describe("what the classifier's request holds", () => {
       "Demo password=hunter2hunter2",
     );
     expect(body).not.toContain("hunter2hunter2");
+  });
+});
+
+describe("a how-to with no AI key", () => {
+  const answered = async (message: string, outcome: AskDaptyOutcome) => {
+    const respond = createGuideResponder(
+      async () => undefined,
+      { hasKey: async () => false },
+      {
+        pageUrlOf: async () => undefined,
+        askFirstOf: async () => false,
+        askDaptyOf: async () => outcome,
+      },
+    );
+    const answer = await respond(message, { runContext: {} });
+    if (!isLocalAnswer(answer) || !answer.final) {
+      throw new Error("expected Ask Dapty's streamed answer");
+    }
+    return answer.final;
+  };
+  const gaveUp: AskDaptyOutcome = { kind: "gave_up", text: "" } as never;
+
+  it("ends in what to collect when the KB has no answer on a topic outside the page", async () => {
+    const { result, transcript } = await answered(
+      "how do we back up the postgres of our own installation",
+      gaveUp,
+    );
+    expect(result).toMatchObject({ handoff: { id: "ONPREM_INFRA" } });
+    expect(transcript).toContain("To collect:");
+  });
+
+  it("adds none for something of the page", async () => {
+    const { result } = await answered("how do I add a tooltip", gaveUp);
+    expect(result).not.toHaveProperty("handoff");
   });
 });

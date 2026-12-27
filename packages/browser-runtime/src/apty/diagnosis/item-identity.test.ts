@@ -254,6 +254,32 @@ describe.each(VERSIONS)("the item of a message, %s", (version) => {
     });
   });
 
+  it("takes no words of the sentence for the validation's name", async () => {
+    const { result } = await ask(
+      "The red warning of our form check does not go away after the value is fixed",
+      version,
+      {
+        runCheck: {
+          packId: "route",
+          routeId: "WRONG_RESULT",
+          kind: "validation",
+        },
+        more: {
+          intakeOf: async (_context: unknown, { symptoms }: Intake) => ({
+            symptoms,
+            groups: [],
+            fields: [{ field: "version", value: version }],
+            missing: [],
+            ready: true,
+          }),
+        },
+      },
+    );
+    expect(result?.subject.kind).toBe("validation");
+    expect(result?.subject.query).toBeUndefined();
+    expect(JSON.stringify(result)).not.toContain("“red warning");
+  });
+
   it("asks which one, or scans them all, when the message names none", async () => {
     const wordings = Object.values(WORD).flatMap((word) =>
       [

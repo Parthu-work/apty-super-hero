@@ -22,10 +22,15 @@ import {
 } from "./handoffs.js";
 import { LANGUAGE_CODES } from "./languages.js";
 import { type Permalink, permalinkIn } from "./launch-5x.js";
-import { failsOnPage, outOfReach, saysItself } from "./out-of-reach.js";
+import {
+  failsOnPage,
+  isAboutOwnScript,
+  outOfReach,
+  saysItself,
+} from "./out-of-reach.js";
 import { kindOfRoute, type RouteId, routeSpec } from "./route-ids.js";
 import type { ContentKind } from "./types.js";
-import { widelyRead } from "./wide-wording.js";
+import { isVague, kindSaid, widelyRead } from "./wide-wording.js";
 import {
   BLANK_ICON,
   isUnderPage,
@@ -131,6 +136,9 @@ const WHAT_IS_WRONG =
 /** "Can you tell me why X is not visible" reports it too. */
 const ASKS_WHY =
   /^\s*(?:please )?(?:can|could) (?:you|someone|anyone|we|i) (?:tell|help|show|explain|find out|see|check|know)(?: (?:me|us|to me|to us))?(?: (?:understand|see|work out|figure out))? why\b/;
+/** "Can the icon be on the left, we set it and it stays on the right": asked, then reported. */
+const THEN_FAILS =
+  /[,;.] ?(?:[^.?!]{0,60}\b)?(?:but|and|yet|still) (?:it|they|that|this) (?:still |always |just |only )?(?:stays?|remains?|keeps?|never|won't|fails?|(?:does|is|are|do|did)(?:n't| not))\b/;
 /** "What do the logs say" asks to read them, not how they work. */
 const ASKS_WHAT_LOGS_SAY =
   /^\s*what (?:is|are|does|do)\b[^.?!]{0,30}\b(?:logs?|console)\b[^.?!]{0,30}\b(?:say|show|tell)\b/;
@@ -140,7 +148,8 @@ const HOW_TO = {
     !STATED_PROBLEM.test(lower) &&
     !ASKS_WHAT_LOGS_SAY.test(lower) &&
     !ASKS_WHY.test(lower) &&
-    !WHAT_IS_WRONG.test(lower),
+    !WHAT_IS_WRONG.test(lower) &&
+    !THEN_FAILS.test(lower),
 };
 
 const QUOTED = /(?:^|[\s(])["“'‘]([^"”'’\n]{2,80})["”'’](?=$|[\s.,!?;:)])/;
@@ -173,7 +182,7 @@ const KIND_ONLY = new RegExp(`^(?:${KIND_NOUN})$`, "i");
 const FAILS_AT_STEP =
   /\b(?:fails?|failing|failed|breaks?|broke)\s+(?:at|on|in)\s+step\s+\d{1,3}\b/;
 const NAME_FAILING_AT_STEP =
-  /^\s*(?:the\s+)?(.{2,60}?)\s+(?:fails?|failing|failed|breaks?|broke)\s+(?:at|on|in)\s+step\b/i;
+  /^\s*(?=\S)(?:the\s+)?(.{2,60}?)\s+(?:fails?|failing|failed|breaks?|broke)\s+(?:at|on|in)\s+step\b/i;
 
 /** One kind's own nouns, for a message that names two kinds and the SE chose one (owner 3b). */
 const NOUN_OF: Partial<Record<ContentKind, RegExp>> = {
@@ -826,10 +835,22 @@ export function topicsBeside(message: string): HandoffId[] {
 /** The topic of a wording that no page can be checked for. */
 function topicIn(wording: string, checked = false): Handoff | undefined {
   const known = handoffMatching(wording);
-  if (known && (saysItself(known.id) || !failsOnPage(wording))) return known;
+  if (
+    known &&
+    (saysItself(known.id) || !failsOnPage(wording)) &&
+    !(known.id === "ADMIN_ACCESS" && isAboutOwnScript(wording))
+  ) {
+    return known;
+  }
   if (checked) return undefined;
   const reach = outOfReach(wording);
   return reach && !reach.hint ? handoffOf(reach.id) : undefined;
+}
+
+/** The topic of a question about how something is done there, for when the KB has no answer. */
+export function topicAskedIn(message: string): HandoffId | undefined {
+  const wording = wordingForHandoff(message);
+  return handoffMatching(wording)?.id ?? outOfReach(wording)?.id;
 }
 
 /** The topic the picker opens on: the message names its place and says nothing that fails there. */
@@ -838,6 +859,10 @@ export function topicHintedIn(message: string): HandoffId | undefined {
   return reach?.hint ? reach.id : undefined;
 }
 
+/** What an item tells its readers about: "the notice about the Android app". */
+const TOLD_ABOUT =
+  /(?<=\b(?:notice|announcements?|news|pop-?ups?|message|tool-?tips?|guide|workflow|flow|walk-?through|article|banner|launcher|checklist) )(?:about|on|for|announcing|explaining) (?:the |our |a |an )?(?:[\w-]+ ){0,3}?(?:apps?|application|sdk|phones?|ios|android|mobile|store|program)\b/g;
+
 /**
  * The hand-off a message is about, when no check can answer it. Another
  * product (mobile, desktop) always wins; for the rest, a message that also
@@ -845,7 +870,7 @@ export function topicHintedIn(message: string): HandoffId | undefined {
  */
 export function handoffIn(message: string): Handoff | undefined {
   const lower = plain(message);
-  const wording = wordingForHandoff(message);
+  const wording = wordingForHandoff(message).replace(TOLD_ABOUT, " ");
   // "Can we see who changed it?" asks for a record, not for a how-to.
   if (HOW_TO.test(lower)) {
     return /\b(?:who|whom|which)\b/.test(lower) &&
@@ -887,15 +912,15 @@ export function handoffIn(message: string): Handoff | undefined {
 }
 
 /** Other words for a kind, read only when the message names none. */
-const KIND_SYNONYMS: Array<[ContentKind, RegExp]> = [
-  [
-    "workflow",
-    /\b(?:walk-?throughs?|guided tours?|tours?|guides?|step-by-step)\b/,
-  ],
-  ["launcher", /\b(?:beacons?|hot-?spots?)\b/],
-];
-const synonymKind = (lower: string): ContentKind | undefined =>
-  KIND_SYNONYMS.find(([, pattern]) => pattern.test(lower))?.[0];
+const WORKFLOW_SAID =
+  /\b(?:walk-?throughs?|guided tours?|tours?|guides?|step-by-step)\b/;
+/** The marks on the page: "the pulsing dot", "the button that opens the tour". */
+const MARKS: ReadonlySet<string | undefined> = new Set(["launcher", "tooltip"]);
+function synonymKind(lower: string): ContentKind | undefined {
+  const said = kindSaid(lower);
+  if (MARKS.has(said)) return said;
+  return WORKFLOW_SAID.test(lower) ? "workflow" : undefined;
+}
 
 /** A fixed route (`route-ids.ts`) as the symptoms and packs that answer it. */
 export function routesFor(
@@ -1011,6 +1036,7 @@ export function checkFor(
   chosen?: ContentKind,
 ): Route | undefined {
   const message = withoutMigration(given);
+  if (isVague(message.toLowerCase())) return undefined;
   const lower = message.toLowerCase();
   // A request to investigate wants the model's investigation, not a fixed check.
   if (HOW_TO.test(lower) || INVESTIGATE.test(lower)) return undefined;
@@ -1494,7 +1520,9 @@ export function routeSymptoms(
 export function checksFor(given: string, chosen?: ContentKind): SymptomRoute[] {
   const message = withoutMigration(given);
   const lower = message.toLowerCase();
-  if (HOW_TO.test(lower) || INVESTIGATE.test(lower)) return [];
+  if (HOW_TO.test(lower) || INVESTIGATE.test(lower) || isVague(lower)) {
+    return [];
+  }
   const rest = withoutAdminAsk(message);
   if (rest !== undefined) {
     const others = checksFor(rest, chosen);
@@ -1716,11 +1744,6 @@ export const itemKindIn = (message: string): ContentKind | undefined =>
 export const hasKindWord = (message: string): boolean =>
   kindIn(message.toLowerCase()) !== undefined;
 
-/** The content kind a message names, if any (K27, E5). */
-function contentKindOf(message: string): ContentKind | undefined {
-  return kindIn(message.toLowerCase());
-}
-
 const KINDS: ReadonlySet<string> = new Set(KIND_WORDS.map(([kind]) => kind));
 
 /**
@@ -1801,7 +1824,7 @@ export function withWorkflowSymptom(
 
 /** The words before the negative: "Create a lead is not playing" names "Create a lead". */
 const NEGATIVE_SUBJECT =
-  /^\s*(?:the\s+|our\s+|my\s+)?(.{2,60}?)\s+(?:is\s+not|isn't|(?:is|are|was)\s+never|is\s+broken|not|doesn't|does\s+not|won't|will\s+not|stopped|never|no\s+longer|fails?)\b/i;
+  /^\s*(?=\S)(?:the\s+|our\s+|my\s+)?(.{2,60}?)\s+(?:is\s+not|isn't|(?:is|are|was)\s+never|is\s+broken|not|doesn't|does\s+not|won't|will\s+not|stopped|never|no\s+longer|fails?)\b/i;
 const NOT_A_SUBJECT =
   /^(?:it|this|that|nothing|everything|apty|i|we|they|he|she|the page|this page|page|widget|the widget|apty widget|the apty widget)$/i;
 

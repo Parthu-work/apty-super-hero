@@ -63,6 +63,38 @@ describe("wordings that once started no check", () => {
   });
 });
 
+describe("other words for a kind", () => {
+  it.each([
+    ["launcher", "the button we placed on the page starts the wrong guide"],
+    ["launcher", "the pulsing dot is gone"],
+    ["tooltip", "the little i icons next to the fields are gone"],
+    ["announcement", "the message box at login comes back each morning"],
+    ["knowledge", "the pdf link in the help panel is gone"],
+    [
+      "validation",
+      "the red text under the postcode field stays although it is right",
+    ],
+  ])("%s: %s", (kind, message) => {
+    expect(widelyRead(message)?.kind).toMatch(new RegExp(`^${kind}`));
+  });
+});
+
+describe("a message that says only that something is wrong", () => {
+  it.each([
+    "issue with apty pls check",
+    "hi team, there is a problem with our apty",
+    "please help",
+  ])("starts no check, so the Agent asks: %s", (message) => {
+    expect(reading(message)).toBeUndefined();
+  });
+
+  it("is not one that also says what", () => {
+    expect(reading("problem with apty: the widget is not there")?.pack).toBe(
+      "widget-not-visible",
+    );
+  });
+});
+
 describe("widelyRead", () => {
   it("reads the subject and how it fails, in either order", () => {
     expect(widelyRead("our hint never turns up")).toMatchObject({

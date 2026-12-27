@@ -252,6 +252,7 @@ import {
   saysKind,
   symptomOfKind,
   tidied,
+  topicAskedIn,
   topicHintedIn,
   topicsBeside,
   widerRoute,
@@ -1901,6 +1902,25 @@ function pickedRoute(input: string, picked: Picked): Route {
   return (first as SymptomRoute).route;
 }
 
+const shownHandoff = ({
+  matchers: _matchers,
+  platform: _platform,
+  ...shown
+}: Handoff) => shown;
+
+const notCheckedNote = (handoff: Handoff): string =>
+  [
+    `Not checked here: ${handoff.title}. ${handoff.whyNotChecked}`,
+    "To collect:",
+    ...handoff.whatToCollect.map((line) => `- ${line}`),
+    `Who can fix it: ${handoff.whoFixes}.`,
+    handoff.kbPageIds.length > 0
+      ? `KB pages: ${handoff.kbPageIds.join(", ")}.`
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
 /**
  * What the Agent does not check, why, and what to collect: no check runs
  * and no file or page is read.
@@ -1912,25 +1932,14 @@ async function handoffAnswer(
   runContext: unknown,
 ) {
   await getRedactionMode();
-  const { matchers: _matchers, platform: _platform, ...shown } = handoff;
   return {
     toolName: HANDOFF_TOOL,
     params: applyResultPrivacy(
       { topic: handoff.id, query: input.slice(0, 300) },
       currentValuePolicy(),
     ) as { topic: string; query: string },
-    result: { handoff: shown },
-    transcript: [
-      `Not checked here: ${handoff.title}. ${handoff.whyNotChecked}`,
-      "To collect:",
-      ...handoff.whatToCollect.map((line) => `- ${line}`),
-      `Who can fix it: ${handoff.whoFixes}.`,
-      handoff.kbPageIds.length > 0
-        ? `KB pages: ${handoff.kbPageIds.join(", ")}.`
-        : "",
-    ]
-      .filter(Boolean)
-      .join("\n"),
+    result: { handoff: shownHandoff(handoff) },
+    transcript: notCheckedNote(handoff),
     decision: {
       route: "check",
       ...tabVersionOf(await sources.pageUrlOf(runContext)),
@@ -1969,7 +1978,13 @@ function withAlsoHandoffs<
 function wantsItem(input: string, found: CheckRoute | undefined): boolean {
   if (!found) return true;
   if (found.packId === "widget-not-visible") return true;
-  if (!("kind" in found)) return false;
+  if (!("kind" in found)) {
+    // "Quarter close: the text runs over the edge": how one item looks.
+    return (
+      !hasKindWord(input) &&
+      checksFor(input).some((s) => s.symptom === "S-LOOK")
+    );
+  }
   return (
     !found.query ||
     (!hasKindWord(input) &&
@@ -2035,7 +2050,11 @@ async function namedDespiteKind(
     kind === "checklist" &&
     input.trim().toLowerCase().startsWith(typed.toLowerCase()) &&
     /\bonboarding\b/.test(rest);
-  return onboardingLater || (!kindSaid(rest) && !hasKindWord(rest))
+  // "Start the tour hangs on the first balloon": a name said in full and first is the subject.
+  const leads =
+    typed.includes(" ") &&
+    input.trim().toLowerCase().startsWith(typed.toLowerCase());
+  return onboardingLater || ((leads || !kindSaid(rest)) && !hasKindWord(rest))
     ? item
     : undefined;
 }
@@ -3318,10 +3337,21 @@ async function howToAnswer(
         : Promise.resolve({ kind: "not_set_up", reason: "no_policy" }),
     push: (row) => channel.push(row),
   })
-    .then((summary) => ({
-      result: { askDapty: summary },
-      transcript: summary?.label ?? "",
-    }))
+    .then((summary) => {
+      const topic =
+        summary?.kind === "kb_answer"
+          ? undefined
+          : handoffOf(topicAskedIn(input) ?? "");
+      return {
+        result: {
+          askDapty: summary,
+          ...(topic ? { handoff: shownHandoff(topic) } : {}),
+        },
+        transcript: [summary?.label, topic && notCheckedNote(topic)]
+          .filter(Boolean)
+          .join("\n"),
+      };
+    })
     .finally(() => channel.close());
   return {
     toolName: ASK_DAPTY_RETRY_TOOL,
@@ -3498,7 +3528,7 @@ async function runCaseRoute(
   const query =
     "query" in route
       ? route.query
-      : symptoms.includes("S-SCRIPT")
+      : symptoms.includes("S-SCRIPT") && !("kind" in route)
         ? namesGivenIn(input)[0]
         : undefined;
   const pageUrl = await sources.pageUrlOf(runContext);

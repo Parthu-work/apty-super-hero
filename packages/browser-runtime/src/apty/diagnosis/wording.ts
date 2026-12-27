@@ -153,6 +153,8 @@ const LOOK = new RegExp(
     `\\b(?:wrong|lost|lose|loses|different|bad|no|old|default|missing)\\s+(?:\\w+ ){0,3}${LOOK_NOUN}\\b`,
     "\\b(?:wrong|old|default|missing|no) logo\\b|\\blogo\\b[^.?!]{0,30}\\b(?:missing|gone|wrong|old|not|never|default)\\b",
     BLANK_ICON.source,
+    "\\b(?:rounded corners?|shadows?|borders?|spacing|padding)\\b[^.?!]{0,40}\\b(?:lost|gone|missing|wrong|different|not|never|no longer|disappeared)\\b",
+    "\\blooks? (?:(?:all|so|very|really|quite|completely|totally|just) )?(?:flat|square|plain|awful|ugly|terrible|horrible|cheap|cramped|squashed|stretched|unprofessional)\\b",
     "\\b(?:text|words?|letters?|writing|wording)\\b[^.?!]{0,30}\\b(?:spills?|overflow(?:s|ing)?|clipped|truncated|cut off|sticks? out|runs? (?:off|out of|over))\\b",
     "\\b(?:gone|turned|went) (?:\\w+ and )?(?:square|round|gr[ea]y|white|black|blue|dark)\\b",
     "\\bunstyled\\b|\\b(?:no|without|lost (?:its|their|all)) styl(?:es?|ing)\\b",
@@ -274,5 +276,5 @@ export function problemOnly(wording: string): RouteId | undefined {
 
 /** Any sign that the message reports a problem, wider than a negation. */
 const TROUBLE =
-  /\b(?:problems?|issues?|trouble|wrong|weird|strange|odd|slow|late|broken|breaks?|broke|errors?|stuck|twice|again|missing|gone|lost|stops?|stopped|skips?|jumps?|disappear\w*|vanish\w*|fail\w*|bugs?|help with|not|never|no longer|nothing|cannot|unable|repeats?|keeps?|complain\w*|always|instead of|only|old|outdated|spills?|overflow\w*|clipped|truncated|cut off|off the (?:edge|side)|off-?screen)\b|n't\b/;
+  /\b(?:problems?|issues?|trouble|wrong|weird|strange|odd|slow|late|broken|breaks?|broke|errors?|stuck|twice|again|missing|gone|lost|stops?|stopped|skips?|jumps?|disappear\w*|vanish\w*|fail\w*|bugs?|help with|not|never|no longer|nothing|cannot|unable|repeats?|keeps?|complain\w*|always|instead of|only|old|outdated|spills?|overflow\w*|clipped|truncated|cut off|off the (?:edge|side)|off-?screen|nowhere|awful|terrible|was fine|used to|refus\w+|blank|empty)\b|n't\b/;
 export const reportsTrouble = (lower: string): boolean => TROUBLE.test(lower);

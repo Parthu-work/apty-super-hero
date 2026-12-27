@@ -139,7 +139,11 @@ export function HandoffCard({ tool }: ToolDisplaySlotProps) {
     >
       <h3 className="text-sm font-medium text-foreground">{heading}</h3>
       <HandoffDetails {...tool.output.handoff} />
-      <p className="text-xs text-muted-foreground">{t("handoff.nothingRun")}</p>
+      {!("askDapty" in tool.output) && (
+        <p className="text-xs text-muted-foreground">
+          {t("handoff.nothingRun")}
+        </p>
+      )}
       {typeof question === "string" && (
         <div className="flex flex-wrap gap-2">
           {partHere && (
