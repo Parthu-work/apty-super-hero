@@ -35,7 +35,15 @@ import {
   type Tool4xInput,
 } from "./item-gates-4x.js";
 import { locale4x } from "./load-4x.js";
-import { fileOf, isRec, jsonOf, type Rec, records, text } from "./pack-kit.js";
+import {
+  fileOf,
+  given,
+  isRec,
+  jsonOf,
+  type Rec,
+  records,
+  text,
+} from "./pack-kit.js";
 import {
   asksClient,
   clientVersionOf4x,
@@ -209,7 +217,7 @@ function validatorVerdict(
   }
   return never(
     "The validator's type is one the player knows",
-    `The validator's type ${String(validator.type)} is unknown to the 4.x player, which fails it every time.`,
+    `The validator's type ${given(validator.type)} is unknown to the 4.x player, which fails it every time.`,
     "In 4.x Studio, re-create the validator, publish and reload.",
   );
 }
@@ -223,7 +231,7 @@ function fieldRow(g: Item4x, input: Tool4xInput): Finding {
     group: "Element",
     label: "The field's identification type is one the player knows",
     status: "fail",
-    reason: `The field is identified by type ${String(g.item.elementIdentificationType)}, which the 4.x player does not know, so the validation never runs.`,
+    reason: `The field is identified by type ${given(g.item.elementIdentificationType)}, which the 4.x player does not know, so the validation never runs.`,
     fix: "In 4.x Studio, select the field again, publish and reload.",
   };
 }

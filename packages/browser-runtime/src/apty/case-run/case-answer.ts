@@ -23,6 +23,7 @@ import {
   environmentDiff5x,
   withEnvironmentDiff,
 } from "../diagnosis/environment-diff.js";
+import { failedFiles4x, failedFiles5x } from "../diagnosis/failed-files.js";
 import { withFrameCoverage4x } from "../diagnosis/frame-coverage.js";
 import { withIgnoreDomRegex } from "../diagnosis/ignore-dom.js";
 import { kc5x } from "../diagnosis/kc-5x.js";
@@ -250,14 +251,22 @@ export async function runWidgetPage(
       ? await runCase<PageFacts4x>({
           ...base,
           version,
-          groups: [widgetPage4x(question), theme4x as CaseGroup<PageFacts4x>],
+          groups: [
+            widgetPage4x(question),
+            failedFiles4x as CaseGroup<PageFacts4x>,
+            theme4x as CaseGroup<PageFacts4x>,
+          ],
           prepare: (evidence) => withRegexOutcomes(evidence, sources.pageUrl),
           pageOf: async () => pageFacts4x(await sources.readPage4x()),
         })
       : await runCase<PageFacts5x>({
           ...base,
           version,
-          groups: [widgetPage5x(question), theme5x as CaseGroup<PageFacts5x>],
+          groups: [
+            widgetPage5x(question),
+            failedFiles5x as CaseGroup<PageFacts5x>,
+            theme5x as CaseGroup<PageFacts5x>,
+          ],
           pageOf: async () => (await sources.readPage5x()) ?? {},
         });
   return ran.issues.length + ran.candidates.length > 0 ? ran : undefined;
@@ -495,6 +504,7 @@ export async function runCase5x(
       applicationScripts5x as CaseGroup<unknown>,
       userSession5x as CaseGroup<unknown>,
       publish5x as CaseGroup<unknown>,
+      failedFiles5x as CaseGroup<unknown>,
       tooltip5x as CaseGroup<unknown>,
       launcher5x as CaseGroup<unknown>,
       validation5x as CaseGroup<unknown>,

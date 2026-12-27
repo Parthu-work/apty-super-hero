@@ -106,14 +106,38 @@ describe("loadGroup5x", () => {
       },
     ]);
     expect(gone.causes[0]?.summary).toMatch(/No locale resources found/);
-    for (const strings of [
-      file("locales/fr.json", {}),
-      { name: "locales/fr.json", status: "not_observed" } as LoadedFile,
-    ]) {
-      expect(loadGroup5x(evidence(APP, LOCALES, strings)).gates).toMatchObject([
-        { id: "load-locales", status: "pass", reason: "localesEnabled" },
-      ]);
-    }
+    const unread = {
+      name: "locales/fr.json",
+      status: "not_observed",
+    } as LoadedFile;
+    expect(loadGroup5x(evidence(APP, LOCALES, unread)).gates).toMatchObject([
+      { id: "load-locales", status: "pass", reason: "localesEnabled" },
+    ]);
+  });
+
+  it("reads the strings the player's own check would reject as none, and one server error as open", () => {
+    const strings = (loaded: LoadedFile) =>
+      loadGroup5x(evidence(APP, LOCALES, loaded));
+    const partial = strings(file("locales/fr.json", {}));
+    expect(partial.causes[0]).toMatchObject({
+      ruleId: "LD5-03",
+      params: { variant: "stringsPartial" },
+    });
+    expect(
+      strings({
+        name: "locales/fr.json",
+        status: "unparsable",
+      } as LoadedFile).causes[0],
+    ).toMatchObject({ params: { variant: "stringsBroken" } });
+    const failing = strings({
+      name: "locales/fr.json",
+      status: "http_error",
+      httpStatus: 503,
+    } as LoadedFile);
+    expect(failing.causes).toEqual([]);
+    expect(failing.gates).toMatchObject([
+      { id: "load-locales", status: "unknown" },
+    ]);
   });
 
   it("decides a default theme outside theme.json from Apty's built-in themes once they are read", () => {
@@ -408,7 +432,7 @@ describe("every environment file 404 while the application's files load (hand te
     expect(result.verdict.headline).toMatch(/given for this case/);
   });
 
-  it("keeps the plain 404 when one file is missing but others of the environment load", () => {
+  it("says none of that kind is published when one file is missing but others of the environment load", () => {
     const evidence = evidenceFrom(capture());
     evidence.files["workflow.json"] = missing("workflow.json");
     const result = diagnoseContentNotVisible(
@@ -416,8 +440,10 @@ describe("every environment file 404 while the application's files load (hand te
       "workflow",
       "Create a lead",
     );
-    expect(result.verdict.status).toBe("no_data");
-    expect(result.verdict.causes).toEqual([]);
+    expect(result.verdict.status).toBe("cause_found");
+    expect(result.verdict.causes).toMatchObject([
+      { ruleId: "CNV-02", params: { variant: "notThere" } },
+    ]);
   });
 
   it("leaves it to LD5-01 when app-data.json is not published either", () => {

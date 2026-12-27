@@ -16,6 +16,7 @@
     "dev": "pnpm --filter @apty/browser-extension dev",
     "preflight": "npm run format:check && npm run lint && npm run audit:kb-cards && npm run typecheck && npm run golden -- --fast && npm run test && npm run test:coverage",
     "golden": "node tooling/scripts/golden-run.mjs",
+    "faults": "node tooling/scripts/fault-injection.mjs",
     "ci:local": "node tooling/scripts/ci-local.mjs",
     "fix": "npm run format && npm run lint:fix",
     "format": "biome format . --write",

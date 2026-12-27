@@ -380,6 +380,26 @@ describe("noData4x: a file the case cannot read (owner C14 gap, 4.x)", () => {
     );
   });
 
+  it("a list that was never published is one of none, unless the whole environment is missing", () => {
+    const evidence = withFile("announcement.json", {
+      status: "http_error",
+      httpStatus: 404,
+    });
+    expect(noData4x(evidence, true, ["S-ANNOUNCE"])).toBeUndefined();
+    const nothing = {
+      ...evidence,
+      files: Object.fromEntries(
+        Object.keys(evidence.files).map((name) => [
+          name,
+          { name, status: "http_error", httpStatus: 404 },
+        ]),
+      ),
+    } as ClientEvidence;
+    expect(noData4x(nothing, true, ["S-ANNOUNCE"])).toMatch(
+      /^Nothing is published for the environment this check read/,
+    );
+  });
+
   it("an empty list stays the groups' finding", () => {
     const evidence = withFile("announcement.json", {
       status: "empty",

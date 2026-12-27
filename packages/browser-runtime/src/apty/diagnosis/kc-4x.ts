@@ -26,6 +26,7 @@ import {
   fileOf,
   isRec,
   jsonOf,
+  listKnown,
   type Rec,
   records,
   tagNameIn,
@@ -169,7 +170,7 @@ function listFindings(ctx: Ctx): Finding[] {
     return out;
   }
   const tags = fileOf(input.evidence, "tags.json");
-  if (tags.status !== "ok" && tags.status !== "empty") {
+  if (!listKnown(tags)) {
     out.push({
       ...base,
       label: "Tags: tags.json not read",

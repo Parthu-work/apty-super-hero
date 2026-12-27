@@ -87,7 +87,7 @@ export async function withStartStepElement5x(
     const { checked, foundAfterMs } = await checkStep(
       evidence,
       query,
-      start.n,
+      start.order,
       probe,
       retry,
     );
@@ -95,7 +95,7 @@ export async function withStartStepElement5x(
     // The check names a step by its place in the file; the start step is
     // named by its order, as the start-step row and Studio number it.
     const label = `${decided ? "The start step" : "A possible start step"} (step ${start.order})`;
-    const placed = `Step ${start.n}:`;
+    const placed = `Step ${start.order}:`;
     const relabel = (line: string) =>
       line.startsWith(placed) ? `${label}:${line.slice(placed.length)}` : line;
     const params = { part: "start", n: start.order };

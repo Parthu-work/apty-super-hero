@@ -16,6 +16,7 @@
 
 import { card5x } from "./cards-5x.js";
 import { fileOf, makeGate, type Rec, records, text } from "./pack-kit.js";
+import { keptRows } from "./schema-causes.js";
 import type { Group5x } from "./steps-5x.js";
 import type { Cause, ClientEvidence, GateResult } from "./types.js";
 
@@ -48,7 +49,7 @@ export function localeField(
 export function defaultLanguage(evidence: ClientEvidence): string | undefined {
   const file = fileOf(evidence, "application-locales.json");
   if (file.status !== "ok") return undefined;
-  const rows = records(file.json).filter((row) => row.enabled === true);
+  const rows = keptRows(file).filter((row) => row.enabled === true);
   return text(
     (rows.find((row) => row.isDefault === true) ?? rows[0])?.localeCode,
   );

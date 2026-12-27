@@ -48,7 +48,7 @@ const FOUND = new Set([
 
 type Presence = "here" | "missing" | "open";
 
-/** Each step's element on this page, by its place in the steps file (1-based). */
+/** Each step's element on this page, by the step's number. */
 function presenceOf(gates: readonly GateResult[]): Map<number, Presence> {
   const out = new Map<number, Presence>();
   for (const g of gates) {
@@ -129,13 +129,13 @@ export async function withStepPages5x(
     probe,
   );
   const presence = presenceOf(all.gates);
-  if (presence.get(start.n) !== "missing") return result;
+  if (presence.get(start.order) !== "missing") return result;
 
   const name = text(workflow.name) ?? query;
-  const here: StepHere[] = steps.flatMap((step, i) => {
+  const here: StepHere[] = steps.flatMap((step) => {
     const order = orderOf(step);
     if (order === undefined || order === start.order) return [];
-    if (presence.get(i + 1) !== "here") return [];
+    if (presence.get(order) !== "here") return [];
     const ruleId = text(step.entryPointRuleId);
     return [
       {

@@ -84,6 +84,23 @@ describe("5.x validation rows (VD5)", () => {
     expect(row(unchecked, "VD5-V5-08")?.status).toBe("info");
   });
 
+  it("V5-09, V5-07: a check that is on with nothing to check never reports", () => {
+    const skipped = (ruleId: string, change: (validation: Rec) => void) =>
+      cause(run({ widgetHidden: false, element: "shown" }, change), ruleId);
+    expect(
+      skipped("VD5-V5-09", (v) => {
+        v.isRegexValidatorEnabled = true;
+        v.regexValidator = null;
+      })?.kind,
+    ).toBe("candidate");
+    expect(
+      skipped("VD5-V5-07", (v) => {
+        v.isCustomScriptValidatorEnabled = true;
+        v.customScriptValidator = null;
+      })?.kind,
+    ).toBe("candidate");
+  });
+
   it("V5-05: decides a length rule from its bounds", () => {
     const length = (min: unknown, max: unknown) => (v: Rec) =>
       Object.assign(v, {

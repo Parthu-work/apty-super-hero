@@ -11,6 +11,7 @@ import {
   resolveFlows,
 } from "../diagnosis/content-not-visible-4x.js";
 import { framePath4x } from "../diagnosis/element-frames-4x.js";
+import { failedFiles4x } from "../diagnosis/failed-files.js";
 import { flow4x } from "../diagnosis/flow-4x.js";
 import { anchorProbes4x } from "../diagnosis/frames-4x.js";
 import { hasIgnoreConditions4x } from "../diagnosis/ignore-dom.js";
@@ -27,6 +28,8 @@ import {
   fileOf,
   isRec,
   jsonOf,
+  listKnown,
+  notThere,
   type Rec,
   records,
   text,
@@ -43,6 +46,7 @@ import { stepButtons4x } from "../diagnosis/step-buttons.js";
 import { theme4x } from "../diagnosis/theme-rows.js";
 import { tooltip4x } from "../diagnosis/tooltip-4x.js";
 import type { ClientEvidence, LoadedFile } from "../diagnosis/types.js";
+import { environmentUnpublished4x } from "../diagnosis/unpublished-4x.js";
 import { userHistory4x } from "../diagnosis/user-history-4x.js";
 import { validation4x } from "../diagnosis/validation-4x.js";
 import type { Page4xRead, Page4xRequest } from "../probes/page-4x.js";
@@ -57,6 +61,7 @@ import type { CaseGroup } from "./orchestrator.js";
 
 export const GROUPS_4X: readonly CaseGroup<PageFacts4x>[] = [
   load4x,
+  failedFiles4x,
   flow4x,
   scripts4x,
   platform4x,
@@ -292,9 +297,6 @@ const OWN_FILE_4X: Partial<Record<SymptomId, string>> = {
   "S-ONBOARD": "onboarding.json",
 };
 
-const read = (file: LoadedFile) =>
-  file.status === "ok" || file.status === "empty";
-
 const problemOf = (file: LoadedFile) =>
   file.status === "ok" ? "" : FILE_PROBLEMS[file.status].text(file);
 
@@ -314,7 +316,9 @@ export function noData4x(
     .map((symptom) => OWN_FILE_4X[symptom])
     .find((name) => name !== undefined);
   const file = own ? fileOf(evidence, own) : undefined;
-  if (!read(flows) && !read(urls)) {
+  const environment = environmentUnpublished4x(evidence);
+  if (environment) return environment;
+  if (!listKnown(flows) && !listKnown(urls)) {
     const asked = [file, flows, urls].find(
       (f) => f && f.status !== "not_observed",
     );
@@ -323,7 +327,8 @@ export function noData4x(
       : "You're offline: the Agent couldn't reach Apty's content host.";
   }
   // A file the case never asked for is no failure of the item's own file.
-  if (!file || read(file) || file.status === "not_observed") return undefined;
+  if (!file || listKnown(file) || file.status === "not_observed")
+    return undefined;
   return online
     ? problemOf(file)
     : "You're offline: the Agent couldn't reach Apty's content host.";

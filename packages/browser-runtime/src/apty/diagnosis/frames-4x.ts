@@ -13,7 +13,7 @@ import type { RegexOutcomes } from "@apty/agent-core";
 import type { FrameStep4x } from "../probes/frame-elements-4x.js";
 import type { Finding, GroupInputBase } from "./check-group.js";
 import { type Presence4x, presence4x } from "./element-frames-4x.js";
-import { fileOf, isRec, type Rec, records, text } from "./pack-kit.js";
+import { fileOf, given, isRec, type Rec, records, text } from "./pack-kit.js";
 import type { PageFacts4x } from "./page-facts-4x.js";
 
 /** `FrameIdentificationType` (editor-ui `api-models.types.ts:1005-1011`; the player's comes from extension-core). */
@@ -41,7 +41,7 @@ export function frameVerdict(frame: Rec | undefined): FrameVerdict {
   const name = FRAME_TYPES[type];
   if (!name) {
     return {
-      never: `its identification type ${String(frame.frameIdentificationType)} is unknown to the player`,
+      never: `its identification type ${given(frame.frameIdentificationType)} is unknown to the player`,
     };
   }
   const count = (v: unknown) => (Array.isArray(v) ? v.length : 0);

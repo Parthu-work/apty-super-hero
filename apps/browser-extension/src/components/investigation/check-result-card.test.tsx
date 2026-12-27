@@ -500,7 +500,7 @@ describe("CheckResultCard", () => {
         />,
       );
       expect(screen.getByTestId("named-as")).toHaveTextContent(
-        "No workflow is named “deal”: this checks “Close a deal”, the only one whose name contains it. If you meant another, give its full name.",
+        "No workflow is named “deal”: this checks “Close a deal”, the only one whose name contains it. If “deal” is the exact name, it is not published in this environment.",
       );
     });
 

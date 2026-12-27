@@ -13,6 +13,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
+import { PLAYER_STRINGS, playerLanguage } from "../golden/player-strings.mjs";
 import {
   launchBrowser,
   openSidePanel,
@@ -168,16 +169,8 @@ before(async () => {
   const routes = {
     [`${tenant}/content-config.json`]: "{}",
     [`${app}/app-data.json`]: widgetForAll(files["app-data.json"]),
-    "/locales/en.json": "{}",
-    [`${app}/application-locales.json`]: JSON.stringify([
-      {
-        id: "1a000000-0000-7000-8000-000000000001",
-        localeCode: "en",
-        name: "English",
-        enabled: true,
-        isDefault: true,
-      },
-    ]),
+    "/locales/en.json": JSON.stringify(PLAYER_STRINGS),
+    [`${app}/application-locales.json`]: JSON.stringify([playerLanguage("en")]),
     ...Object.fromEntries(
       Object.entries(files).map(([name, text]) => [
         `${app}/env-${ENV}/${name}`,

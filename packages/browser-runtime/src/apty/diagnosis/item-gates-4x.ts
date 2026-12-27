@@ -9,9 +9,19 @@ import type { Finding, GroupInputBase } from "./check-group.js";
 import { flowNames, resolveFlows } from "./content-not-visible-4x.js";
 import { elementWhere4x, framePath4x, placeText } from "./element-frames-4x.js";
 import { frameVerdict } from "./frames-4x.js";
-import { fileOf, type Rec, records, text } from "./pack-kit.js";
+import {
+  emptyAs,
+  fileOf,
+  given,
+  listKnown,
+  notThere,
+  type Rec,
+  records,
+  text,
+} from "./pack-kit.js";
 import type { ElementOnPage, PageFacts4x } from "./page-facts-4x.js";
 import { flagsUnread4x, publishing4x } from "./publishing-4x.js";
+import { droppedItemCause } from "./schema-causes.js";
 import type { ClientEvidence, RuleId } from "./types.js";
 
 const DAY = 86_400_000;
@@ -170,13 +180,23 @@ export function frameRow(
       ...base,
       label: `"${g.name}" is attached to no page`,
       status: "fail",
-      reason: `"${g.name}" names no page (frame), and the player shows a ${g.noun} only on an active one, so it never shows.`,
+      reason: `"${g.name}" names no page (frame), and the player shows each ${g.noun} only on an active one, so it never shows.`,
       fix: `In 4.x Studio, attach the ${g.noun} to its page, publish and reload.`,
       evidence: [`${file}: no frame id`],
     };
   }
   const id = String(formId);
   const forms = fileOf(evidence, "form.json");
+  if (notThere(forms) || forms.status === "empty") {
+    return {
+      ...base,
+      label: `"${g.name}" needs a page, and form.json holds none`,
+      status: "fail",
+      reason: `form.json ${emptyAs(forms)}, so the player knows no page and none is ever active: no tooltip, launcher, validation or announcement shows.`,
+      fix: "In 4.x Studio, publish the application's pages (or publish all its content again), then reload.",
+      evidence: [`form.json: ${forms.status === "empty" ? "empty" : "404"}`],
+    };
+  }
   if (forms.status !== "ok") {
     return {
       ...base,
@@ -217,6 +237,62 @@ export function frameRow(
   };
 }
 
+/** The field that holds what each identification type looks for (`badge-service.helpers.ts:14-31`). */
+const ELEMENT_FIELD: Record<number, string> = {
+  1: "element",
+  2: "customScript",
+  3: "CSS",
+  4: "XPath",
+  5: "element",
+};
+
+/**
+ * An item whose element cannot be looked for at all. No type means element
+ * selection (`badge-service.helpers.ts:16`), an unknown one has no lookup
+ * and no state (`element-identification.helpers.ts:57-76`), and an empty
+ * script or XPath finds nothing (lines 25-46). What the closed selection
+ * library does with an empty selector is not known, so that is a candidate.
+ */
+function noLookupRow(g: Item4x, condition: string): Finding | undefined {
+  const raw = g.item.elementIdentificationType;
+  const type = Number(raw) || 1;
+  const base = {
+    ...at(g, condition, "Element"),
+    label: `"${g.name}" says how to find its element`,
+    fix: `In 4.x Studio, select the ${g.noun}'s element again, publish and reload.`,
+  };
+  const kind = ELEMENT_TYPES[type];
+  const field =
+    g.noun === "validation" && (type === 1 || type === 5)
+      ? "inputElement"
+      : ELEMENT_FIELD[type];
+  if (!kind || !field) {
+    return {
+      ...base,
+      status: "fail",
+      reason: `The ${g.noun}'s element is identified by type ${given(raw)}, which the 4.x player does not know, so it never finds the element and the ${g.noun} does not show.`,
+      evidence: [`${g.noun}.json: elementIdentificationType = ${given(raw)}`],
+    };
+  }
+  if (g.item[field]) return undefined;
+  const reason = `The ${g.noun} finds its element by ${kind}, but none is saved`;
+  const evidence = [`${g.noun}.json: ${field} is not set`];
+  return type === 2 || type === 4
+    ? {
+        ...base,
+        status: "fail",
+        reason: `${reason}, so the player finds nothing and does not show it.`,
+        evidence,
+      }
+    : {
+        ...base,
+        status: "unknown",
+        candidate: true,
+        reason: `${reason}, so the player most likely finds nothing and does not show it.`,
+        evidence,
+      };
+}
+
 const ELEMENT_TYPES: Record<number, string> = {
   1: "element selection",
   2: "custom script",
@@ -251,7 +327,7 @@ export function elementRow(
         status: "pass",
         evidence: [`data-apty-${g.noun}-${String(g.item.id)} is on the page`],
       }
-    : probedElementRow(g, condition, page);
+    : (noLookupRow(g, condition) ?? probedElementRow(g, condition, page));
 }
 
 function probedElementRow(
@@ -259,9 +335,9 @@ function probedElementRow(
   condition: string,
   page: PageFacts4x,
 ): Finding {
-  const type = Number(g.item.elementIdentificationType);
+  const type = Number(g.item.elementIdentificationType) || 1;
   const kind =
-    ELEMENT_TYPES[type] ?? `type ${String(g.item.elementIdentificationType)}`;
+    ELEMENT_TYPES[type] ?? `type ${given(g.item.elementIdentificationType)}`;
   const base = { ...at(g, condition, "Element"), source: "page" as const };
   const label = `The ${g.noun}'s element is on the page and visible (${kind})`;
   const path = framePath4x(g.item);
@@ -392,10 +468,7 @@ export function ruleRow(
   const id = String(attached.id);
   const base = at(g, condition, "Rules");
   const file = fileOf(evidence, "rules.json");
-  const known =
-    file.status === "ok" || file.status === "empty"
-      ? records(file.json)
-      : undefined;
+  const known = listKnown(file) ? records(file.json) : undefined;
   const rule = known?.find((r) => String(r.id) === id);
   if (known && !rule) {
     return {
@@ -463,7 +536,7 @@ export function audienceRow(
 ): Finding {
   const base = { ...at(g, condition, "Audience"), source: "page" as const };
   const file = fileOf(input.evidence, "segments.json");
-  if (file.status !== "ok" && file.status !== "empty") {
+  if (!listKnown(file)) {
     return {
       ...base,
       label: "Segments: not read",
@@ -571,14 +644,18 @@ export function notPublishedRows4x(
     query,
     symptoms,
   }: { evidence: ClientEvidence; query?: string; symptoms: readonly string[] },
-  g: Pick<Item4x, "family" | "noun"> & { file: string },
+  g: Pick<Item4x, "family" | "noun"> & {
+    file: string;
+    /** The rule for a published item the player drops from this file. */
+    dropped?: { ruleId: RuleId; condition: string };
+  },
   namesOf: (item: Rec) => string[] = flowNames,
 ): Finding[] {
   const wanted = query?.trim();
   // A question that may be about another kind says nothing of this one's empty file.
   if (!wanted && symptoms.length > 1) return [];
   const file = fileOf(evidence, g.file);
-  if (file.status !== "ok" && file.status !== "empty") return [];
+  if (!listKnown(file)) return [];
   const items = records(file.json);
   if (!wanted && items.length > 0) return [];
   const matches = wanted ? resolveFlows(items, wanted, namesOf) : [];
@@ -604,7 +681,25 @@ export function notPublishedRows4x(
       },
     ];
   }
-  if (matches.length > 0) return [];
+  const [only] = matches;
+  if (only) {
+    const name = namesOf(only)[0] ?? String(only.id);
+    const drop = g.dropped && droppedItemCause(file, only, g.noun, name, "");
+    return g.dropped && drop
+      ? [
+          {
+            ...g.dropped,
+            group: "Item",
+            subject: String(only.id),
+            label: `The ${g.noun} "${name}" is one the player keeps`,
+            status: "fail",
+            reason: drop.summary,
+            fix: drop.fix,
+            evidence: drop.evidence,
+          },
+        ]
+      : [];
+  }
   const base = {
     ruleId: `${g.family}-D-42` as RuleId,
     condition: "D-42",
@@ -633,7 +728,7 @@ export function notPublishedRows4x(
     {
       ...base,
       status: "fail",
-      reason: `${missing} is published in this environment: ${g.file} holds none.`,
+      reason: `${missing} is published in this environment: ${g.file} ${notThere(file) ? "was never published (404)" : "holds none"}.`,
       fix: `In 4.x Studio, publish the ${g.noun} to this environment (check its name), then reload.`,
     },
   ];

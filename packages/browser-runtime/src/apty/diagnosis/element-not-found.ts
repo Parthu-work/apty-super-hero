@@ -44,9 +44,11 @@ import {
   fileOf,
   fileParams,
   labelOf,
+  listKnown,
   localJsonOf,
   looks4x,
   makeGate,
+  notThere,
   type Rec,
   records,
   resolveItems,
@@ -79,6 +81,7 @@ import {
   type ClientEvidence,
   type ContentKind,
   type DiagnosisResult,
+  type FileStatus,
   type GateId,
   type GateReason,
   type GateResult,
@@ -234,11 +237,15 @@ function stepRows(stepFile: unknown): Rec[] {
     : roots;
 }
 
+/** A step's number is its `order`, whatever its place in the file (apty-dap @7136bd44 libs/client/workflow-engine/src/run/workflow-step.service.ts:137,150-153). */
+export const stepNumber5x = (step: Rec, index: number) =>
+  typeof step.order === "number" ? step.order : index + 1;
+
 function partsOf(kind: ElementKind, item: Rec, stepFile?: unknown): Part[] {
   if (kind === "workflow") {
     return stepRows(stepFile).map((step, i) => ({
       part: "step",
-      n: i + 1,
+      n: stepNumber5x(step, i),
       element: step.element,
       ...(typeof step.stepType === "string" ? { stepType: step.stepType } : {}),
       // flow-step.mapper.ts:172: disablePerformHit is showWhenOutsideViewPort.
@@ -1440,9 +1447,12 @@ async function checkElementNotFound(
   const kind = q.kind;
   const spec = KINDS[kind];
   const kindFile = fileOf(evidence, spec.file);
-  // An empty list is the environment's published list: the item is not published here.
-  if (kindFile.status !== "ok" && kindFile.status !== "empty") {
-    const problem = FILE_PROBLEMS[kindFile.status];
+  const environment = notThere(kindFile)
+    ? environmentUnpublished5x(evidence)
+    : undefined;
+  // An empty list, or none, is what this environment publishes: the item is not published here.
+  if (environment || !listKnown(kindFile)) {
+    const problem = FILE_PROBLEMS[kindFile.status as Exclude<FileStatus, "ok">];
     const data = gate(
       "data",
       "fail",
@@ -1451,12 +1461,11 @@ async function checkElementNotFound(
       problem.text(kindFile),
       fileParams(kindFile),
     );
-    const env = environmentUnpublished5x(evidence);
-    if (env) {
-      return finish(q, evidence, [data, env.gate], {
+    if (environment) {
+      return finish(q, evidence, [data, environment.gate], {
         status: "cause_found",
-        headline: env.cause.summary,
-        causes: [env.cause],
+        headline: environment.cause.summary,
+        causes: [environment.cause],
         nextCheck: "checkEnvironmentId",
       });
     }
@@ -1758,7 +1767,8 @@ async function checkElementNotFound(
           nextCheck: "checkStepTiming",
           stepWait: stepWaitText5x(
             evidence,
-            (q.step ? stepRows(stepFile)[q.step - 1] : undefined) ?? {},
+            stepRows(stepFile).find((s, i) => stepNumber5x(s, i) === q.step) ??
+              {},
           ),
         }
       : decided;

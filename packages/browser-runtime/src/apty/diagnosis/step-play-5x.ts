@@ -504,7 +504,7 @@ export function splitTargetCauses(
 
 /**
  * The element check's result for a 5.x workflow step with the Steps rows
- * added: the order gap (ST5-01), and how the named step waits, advances,
+ * added: the order gap (ST5-01), a run with no start (LC5-01), and how the named step waits, advances,
  * branches and sits in frames.
  */
 export function withStepPlay5x(
@@ -524,7 +524,9 @@ export function withStepPlay5x(
   const splits = splitTargetCauses(evidence, workflow, name);
   const played = stepPlayGates(evidence, workflow, stepOrder);
   const gap = [
-    ...steps.causes.filter((c) => c.ruleId === "ST5-01"),
+    ...steps.causes.filter(
+      (c) => c.ruleId === "ST5-01" || c.ruleId === "LC5-01",
+    ),
     ...splits.causes,
     ...played
       .filter((g) => g.reason === "stepWaitTooShort")
@@ -556,7 +558,9 @@ export function withStepPlay5x(
       ),
   ];
   const gates = [
-    ...steps.gates.filter((g) => g.id === "steps" && g.status === "fail"),
+    ...steps.gates.filter(
+      (g) => (g.id === "steps" || g.id === "start-step") && g.status === "fail",
+    ),
     ...played,
     ...splits.gates,
   ];

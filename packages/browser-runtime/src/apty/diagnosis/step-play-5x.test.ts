@@ -379,9 +379,12 @@ describe("withStepPlay5x", () => {
   };
 
   it("makes a Workflow wait time below 1 s the cause on a player that reads it", () => {
-    const files = evidence([{ order: 2, enableOptional: false }], {
-      playerRelease: "5.3.0",
-    });
+    const files = evidence(
+      [{ order: 1 }, { order: 2, enableOptional: false }],
+      {
+        playerRelease: "5.3.0",
+      },
+    );
     files.files["app-data.json"] = {
       name: "app-data.json",
       status: "ok",

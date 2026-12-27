@@ -8,7 +8,8 @@
  *   application found" (`cdn/cdn.service.ts:181-185`;
  *   `libs/shared/cdn-api/src/application-environment-files.ts:251-256`);
  * - `application-locales.json` falls back to `[]`; disabled rows are
- *   dropped, and with none left the player throws "No language found"
+ *   dropped, as are rows that fail their schema, and with none left the
+ *   player throws "No language found"
  *   (`cdn.service.ts:208-226`, `locale/locale.service.ts:30-54`);
  * - the language's strings, the root file `locales/{code}.json`, fall back
  *   to `null` and the player throws "No locale resources found"
@@ -28,18 +29,18 @@ import type { Finding } from "./check-group.js";
 import { defaultLanguage } from "./list-5x.js";
 import {
   fileOf,
+  isRec,
   jsonOf,
   makeGate,
+  notThere,
   type Rec,
   records,
   text,
 } from "./pack-kit.js";
+import { keptRows } from "./schema-causes.js";
 import type { Group5x } from "./steps-5x.js";
 import { DEFAULT_THEMES, defaultThemeIdOf } from "./theme-5x.js";
 import type { Cause, ClientEvidence, GateResult, LoadedFile } from "./types.js";
-
-const notPublished = (file: LoadedFile) =>
-  file.status === "http_error" && file.httpStatus === 404;
 
 const gate = (
   id: GateResult["id"],
@@ -72,12 +73,12 @@ const localeFile = (evidence: ClientEvidence) => {
   return code && LOCALE_CODE.test(code) ? `locales/${code}.json` : undefined;
 };
 
-const defaultThemeId = (evidence: ClientEvidence) => {
+export const defaultThemeId = (evidence: ClientEvidence) => {
   const appData = fileOf(evidence, "app-data.json");
   return appData.status === "ok" ? defaultThemeIdOf(appData.json) : undefined;
 };
 
-const inThemes = (file: LoadedFile, themeId: string) =>
+export const inThemes = (file: LoadedFile, themeId: string) =>
   records(file.json).some((t) => t.id === themeId);
 
 /**
@@ -369,7 +370,7 @@ export function environmentUnpublished5x(
   const files = Object.values(evidence.files).filter(
     (f) => !f.name.includes("/") && !ABOVE_ENVIRONMENT.has(f.name),
   );
-  if (files.length < 2 || !files.every(notPublished)) return undefined;
+  if (files.length < 2 || !files.every(notThere)) return undefined;
   const env = evidence.envId?.replace(/^env-/, "") ?? "?";
   const given = Boolean(evidence.idsGiven || evidence.fromReplay);
   const names = files.map((f) => f.name).join(", ");
@@ -398,13 +399,158 @@ export function environmentUnpublished5x(
   };
 }
 
+/** The sections every 5.x release requires in a language's strings (`libs/shared/contracts/src/dap/locale/locale.schema.ts:231-249`@7136bd44; the ones all six releases read share). */
+const STRING_SECTIONS = [
+  "widgetWheelOptions",
+  "aiAssistant",
+  "reminders",
+  "configurations",
+  "helpLibrary",
+  "buttons",
+  "validations",
+  "workflows",
+  "emptyWidget",
+  "toolNames",
+  "needHelp",
+  "checklists",
+];
+
+/** Why the player reads the language's strings as none, when the file shows it. */
+function stringsFault(
+  file: LoadedFile,
+): { variant: string; what: string } | undefined {
+  if (notThere(file)) {
+    return { variant: "strings", what: "are not published" };
+  }
+  if (file.status === "unparsable") {
+    return { variant: "stringsBroken", what: "are not valid JSON" };
+  }
+  if (file.status !== "ok" && file.status !== "empty") return undefined;
+  const missing = isRec(file.json)
+    ? STRING_SECTIONS.filter((key) => !isRec((file.json as Rec)[key]))
+    : STRING_SECTIONS;
+  const [first] = missing;
+  return first
+    ? { variant: "stringsPartial", what: `have no "${first}" section` }
+    : undefined;
+}
+
+function localeRows(
+  evidence: ClientEvidence,
+  gates: GateResult[],
+  causes: Cause[],
+) {
+  const locales = fileOf(evidence, "application-locales.json");
+  const stops = (
+    reason: GateResult["reason"],
+    params: GateResult["params"],
+    summary: string,
+    fix: string,
+    seen: string,
+  ) => {
+    gates.push(gate("load-locales", "fail", "LD5-03", reason, summary, params));
+    causes.push(cause("LD5-03", params ?? {}, summary, fix, [seen]));
+  };
+  const unread = (file: LoadedFile, error: string) =>
+    gates.push(
+      gate(
+        "load-locales",
+        "unknown",
+        "LD5-03",
+        "localesUnread",
+        `The content host answered HTTP ${file.httpStatus} for ${file.name}. If the player gets the same, it stops (“${error}”) and shows nothing.`,
+        { file: file.name, httpStatus: String(file.httpStatus) },
+      ),
+    );
+  if (locales.status === "ok" || locales.status === "empty") {
+    const rows = records(locales.json);
+    const kept = keptRows(locales);
+    const enabled = kept.filter((l) => l.enabled === true);
+    const strings = localeFile(evidence);
+    const stringsFile = strings ? fileOf(evidence, strings) : undefined;
+    const fault = stringsFile && stringsFault(stringsFile);
+    const [drop] = locales.dropped ?? [];
+    if (enabled.length > 0 && strings && fault) {
+      stops(
+        fault.variant === "strings"
+          ? "localeStringsMissing"
+          : "localeStringsBroken",
+        { variant: fault.variant, file: strings, what: fault.what },
+        `The default language's player strings (${strings}) ${fault.what}, so the player stops (“No locale resources found”) and shows nothing.`,
+        "Ask Apty to publish the language's player strings to the content CDN, or set a default language that has them, then reload the page.",
+        fault.variant === "strings"
+          ? `${strings}: HTTP 404`
+          : `${strings}: the strings ${fault.what}`,
+      );
+    } else if (enabled.length > 0 && defaultLanguage(evidence) === undefined) {
+      stops(
+        "localeNoCode",
+        { variant: "noCode" },
+        "The default language in application-locales.json has no code, so the player finds no strings for it, stops (“No locale resources found”) and shows nothing.",
+        "In Admin, add the language to the application again and publish.",
+        "application-locales.json: localeCode is blank",
+      );
+    } else if (stringsFile?.status === "http_error") {
+      unread(stringsFile, "No locale resources found");
+    } else if (enabled.length > 0) {
+      gates.push(
+        gate(
+          "load-locales",
+          "pass",
+          "LD5-03",
+          "localesEnabled",
+          `${enabled.length} enabled language(s).`,
+          {
+            languages: enabled.map((l) => text(l.localeCode) ?? "?").join(", "),
+          },
+        ),
+      );
+    } else if (drop && kept.length === 0) {
+      const what = `${drop.field} ${drop.reason}`;
+      stops(
+        "localesDropped",
+        { variant: "dropped", what },
+        `The player drops every language in application-locales.json (${what}), so it has none and stops (“No language found”).`,
+        "In Admin, save the application's languages again and publish.",
+        `application-locales.json item ${drop.index + 1}: ${what}`,
+      );
+    } else {
+      stops(
+        "localesNoneEnabled",
+        {},
+        "The application has no enabled language in application-locales.json, so the player stops (“No language found”) and shows nothing.",
+        "In Admin, enable at least one language for the application and publish.",
+        `application-locales.json: ${rows.length} rows, none enabled`,
+      );
+    }
+  } else if (notThere(locales)) {
+    stops(
+      "localesMissing",
+      { variant: "missing" },
+      "application-locales.json is not published, so the player has no language and stops (“No language found”).",
+      "In Admin, check the application's languages and publish again.",
+      "application-locales.json: HTTP 404",
+    );
+  } else if (locales.status === "unparsable") {
+    stops(
+      "localesBroken",
+      { variant: "broken" },
+      "application-locales.json is not valid JSON, so the player has no language and stops (“No language found”).",
+      "In Admin, publish the application's languages again, then reload the page.",
+      "application-locales.json: not JSON",
+    );
+  } else if (locales.status === "http_error") {
+    unread(locales, "No language found");
+  }
+}
+
 /** The Load rows for a 5.x application, with their causes. */
 export function loadGroup5x(evidence: ClientEvidence): Group5x {
   const gates: GateResult[] = [];
   const causes: Cause[] = [];
 
   const appData = fileOf(evidence, "app-data.json");
-  if (notPublished(appData)) {
+  if (notThere(appData)) {
     const summary =
       "app-data.json is not published for this application, so the player stops (“No application found”) and shows nothing.";
     gates.push(
@@ -421,84 +567,7 @@ export function loadGroup5x(evidence: ClientEvidence): Group5x {
     );
   }
 
-  const locales = fileOf(evidence, "application-locales.json");
-  if (locales.status === "ok" || locales.status === "empty") {
-    const enabled = records(locales.json).filter((l) => l.enabled === true);
-    const strings = localeFile(evidence);
-    if (
-      enabled.length > 0 &&
-      strings &&
-      notPublished(fileOf(evidence, strings))
-    ) {
-      const summary = `The default language's player strings (${strings}) are not published, so the player stops (“No locale resources found”) and shows nothing.`;
-      gates.push(
-        gate(
-          "load-locales",
-          "fail",
-          "LD5-03",
-          "localeStringsMissing",
-          summary,
-          {
-            file: strings,
-          },
-        ),
-      );
-      causes.push(
-        cause(
-          "LD5-03",
-          { variant: "strings", file: strings },
-          summary,
-          "Ask Apty to publish the language's player strings to the content CDN, or set a default language that has them, then reload the page.",
-          [`${strings}: HTTP 404`],
-        ),
-      );
-    } else if (enabled.length > 0) {
-      gates.push(
-        gate(
-          "load-locales",
-          "pass",
-          "LD5-03",
-          "localesEnabled",
-          `${enabled.length} enabled language(s).`,
-          {
-            languages: enabled.map((l) => text(l.localeCode) ?? "?").join(", "),
-          },
-        ),
-      );
-    } else {
-      const summary =
-        "The application has no enabled language in application-locales.json, so the player stops (“No language found”) and shows nothing.";
-      gates.push(
-        gate("load-locales", "fail", "LD5-03", "localesNoneEnabled", summary),
-      );
-      causes.push(
-        cause(
-          "LD5-03",
-          {},
-          summary,
-          "In Admin, enable at least one language for the application and publish.",
-          [
-            `application-locales.json: ${records(locales.json).length} rows, none enabled`,
-          ],
-        ),
-      );
-    }
-  } else if (notPublished(locales)) {
-    const summary =
-      "application-locales.json is not published, so the player has no language and stops (“No language found”).";
-    gates.push(
-      gate("load-locales", "fail", "LD5-03", "localesMissing", summary),
-    );
-    causes.push(
-      cause(
-        "LD5-03",
-        { variant: "missing" },
-        summary,
-        "In Admin, check the application's languages and publish again.",
-        ["application-locales.json: HTTP 404"],
-      ),
-    );
-  }
+  localeRows(evidence, gates, causes);
 
   const themes = fileOf(evidence, "theme.json");
   const themeId = defaultThemeId(evidence);

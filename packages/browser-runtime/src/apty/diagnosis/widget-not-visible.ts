@@ -26,6 +26,7 @@ import {
   FILE_PROBLEMS,
   fileOf,
   fileParams,
+  given,
   isRead,
   jsonOf,
   looks4x,
@@ -587,7 +588,7 @@ function decidedAudience(
 }
 
 function audienceOf(evidence: ClientEvidence, setting: DisplaySetting): Step {
-  const display = String(setting.display);
+  const display = given(setting.display);
   const shape = [`${setting.where}.display = ${display}`];
   if (setting.display === "All") {
     return {

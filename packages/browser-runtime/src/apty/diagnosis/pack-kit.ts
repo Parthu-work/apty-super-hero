@@ -47,6 +47,12 @@ export const records = (value: unknown): Rec[] =>
 export const text = (value: unknown): string | undefined =>
   typeof value === "string" && value.trim() !== "" ? value : undefined;
 
+/** A published value as an answer names it, also when the file does not give it. */
+export const given = (value: unknown): string =>
+  value === undefined || value === null || value === ""
+    ? "(not set)"
+    : String(value);
+
 export const texts = (value: unknown): string[] =>
   Array.isArray(value)
     ? value.flatMap((x) =>
@@ -206,6 +212,23 @@ export const FILE_PROBLEMS: Record<
     text: (f) => `${f.name} is not valid JSON.`,
   },
 };
+
+/** The content host has no such file: it was never published. */
+export const notThere = (file: LoadedFile): boolean =>
+  file.status === "http_error" && file.httpStatus === 404;
+
+/**
+ * Whether a list file says what is published. A list that was never
+ * published is an empty one to both players (apty-dap @7136bd44
+ * `libs/shared/cdn-api/src/cdn-reader-api.ts:50-73`; apty-assist @bbb4cbc
+ * `player3.0/src/api/http.ts:251-290`, `api/backend.ts:300-356`).
+ */
+export const listKnown = (file: LoadedFile): boolean =>
+  file.status === "ok" || file.status === "empty" || notThere(file);
+
+/** How a list file with nothing in it reads in an answer. */
+export const emptyAs = (file: LoadedFile): string =>
+  notThere(file) ? "was never published (404)" : "is an empty list";
 
 /** A private bucket answers a missing key with 403, not the 4.x host's not-found page. */
 export const forbiddenNote4x = (file: LoadedFile): string =>

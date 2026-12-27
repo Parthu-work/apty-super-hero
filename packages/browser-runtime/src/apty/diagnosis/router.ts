@@ -57,6 +57,8 @@ export type Route =
       typed?: string;
       /** `query` is the only published item of the kind; the message names none. */
       onlyOne?: true;
+      /** The kind the message calls the item, when only another kind has it. */
+      saidKind?: ContentKind;
     }
   | { packId: "widget-not-visible" }
   | {
@@ -69,6 +71,8 @@ export type Route =
       typed?: string;
       /** `query` is the only published item of the kind; the message names none. */
       onlyOne?: true;
+      /** The kind the message calls the item, when only another kind has it. */
+      saidKind?: ContentKind;
       /** The message is about Studio capturing the element (CAP rows). */
       capture?: true;
     }
@@ -383,8 +387,19 @@ function asksForLogs(lower: string): Route | undefined {
  * workflow's listing. "The tooltip on the workflow step isn't showing" is the
  * tooltip's, so a step after another kind's noun is where it sits, not what fails.
  */
-const STEP_NOT_SHOWN =
-  "(?<!\\b(?:tool-?tips?|launchers?|announcements?|validations?|checklists?)\\b[^.?!]{0,40})\\bstep\\b[^.?!]{0,60}?(?:\\bnot|n't|\\bnever)\\s+(?:coming|showing|shown|appearing|displayed|visible|highlighted)\\b";
+const OTHER_THAN_STEPS =
+  "\\b(?:tool-?tips?|launchers?|announcements?|validations?|checklists?";
+const STEP_NOT_SHOWN = new RegExp(
+  `(?<!${OTHER_THAN_STEPS})\\b[^.?!]{0,40})\\bstep\\b(?:(?!${OTHER_THAN_STEPS}|widget)\\b)[^.?!]){0,60}?(?:(?:\\bnot|n't|\\bnever)\\s+(?:coming|showing|shows?|shown|appear(?:s|ing)?|display(?:s|ed)?|come up|visible|highlighted)|\\b(?:is |are |was )?(?:missing|invisible)(?! (?:from|in|on) the (?:widget|list)))\\b`,
+);
+/** "step 2 of the Widget tour workflow": what stands between is the workflow's name. */
+const STEP_OF_WORKFLOW =
+  /(\bstep(?: \d{1,3})?) (?:of|in) (?:the |a |my |our )?[^.?!]{1,60}? work ?flow\b/g;
+/** A kind's noun or "step" inside a quoted name says nothing about what fails. */
+const stepNotShown = (lower: string): boolean =>
+  STEP_NOT_SHOWN.test(
+    lower.replace(QUOTED_ALL, " ").replace(STEP_OF_WORKFLOW, "$1"),
+  );
 /**
  * The 4.x "WorkFlow Error" modal: a playing flow's step was not found or not
  * shown in time (`checkForStepFailure`). The 5.x player logs a step it did
@@ -404,7 +419,6 @@ const ELEMENT_PROBLEM = new RegExp(
     "\\bstep\\b(?!\\s+that\\b)[^.?!]{0,30}\\b(?:fails?|failing|failed|errors?|breaks?|broke|stuck)\\b",
     FAILS_AT_STEP.source,
     "\\bmissing after (?:a |the )?(?:page )?(?:reload|refresh)\\b",
-    STEP_NOT_SHOWN,
     WORKFLOW_ERROR,
   ].join("|"),
 );
@@ -1021,7 +1035,7 @@ export function checkFor(
     chosen ??
     kindIn(lower) ??
     (FAILS_AT_STEP.test(lower) ? "workflow" : undefined);
-  if (kind && ELEMENT_PROBLEM.test(lower))
+  if (kind && (ELEMENT_PROBLEM.test(lower) || stepNotShown(lower)))
     return elementRoute(message, kind, chosen);
   if (!kind) {
     if (PAGE_SELECTION.test(lower)) return { packId: "page-readiness" };
@@ -1228,7 +1242,6 @@ const STEP_PROBLEM = new RegExp(
   [
     "\\bstep\\s*\\d*\\b[^.?!]{0,40}\\b(?:stuck|broken|break|hangs?|freezes?|freezing|frozen|wrong (?:element|place|branch)|ends? (?:early|too soon)|skips?|jumps?|spinn)",
     "\\b(?:stuck|hangs?|ends? early|wrong branch|broken|breaking|failing|failed)\\b[^.?!]{0,30}\\bstep\\b",
-    STEP_NOT_SHOWN,
     WORKFLOW_ERROR,
     HIGHLIGHT_STAYS.source,
   ].join("|"),
@@ -1507,7 +1520,7 @@ export function checksFor(given: string, chosen?: ContentKind): SymptomRoute[] {
     kind: "workflow",
     ...(query ? { query } : {}),
   };
-  if (workflow && STEP_PROBLEM.test(lower))
+  if (workflow && (STEP_PROBLEM.test(lower) || stepNotShown(lower)))
     add("S-STEP", elementRoute(message, "workflow", chosen));
   if (workflow && AUTO_START.test(lower) && NOT_HAPPENING.test(lower)) {
     add("S-AUTO", workflowRoute);

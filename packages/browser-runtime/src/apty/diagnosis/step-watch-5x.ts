@@ -13,6 +13,7 @@ import {
   diagnoseElementNotFound,
   type Probe,
   stepFileFor,
+  stepNumber5x,
 } from "./element-not-found.js";
 import {
   fileOf,
@@ -59,7 +60,7 @@ function seenOf(result: DiagnosisResult): Seen {
   return lookups.some((g) => g.status === "pass") ? "found" : "other";
 }
 
-/** The step at position `n` of the workflow's steps file, as the element check numbers steps. */
+/** Step `n` in the workflow's steps file. */
 function stepAt(
   evidence: ClientEvidence,
   query: string,
@@ -73,7 +74,7 @@ function stepAt(
   const steps = roots.some((r) => Array.isArray(r.steps))
     ? roots.flatMap((r) => records(r.steps))
     : roots;
-  return steps[n - 1];
+  return steps.find((step, i) => stepNumber5x(step, i) === n);
 }
 
 function timingOf(
@@ -217,7 +218,7 @@ export async function withStepWatch5x(
   if (!workflow || others.length > 0) return result;
   const starts =
     named === undefined ? startStepCandidates5x(evidence, workflow) : [];
-  const n = named ?? (starts.length === 1 ? starts[0]?.n : undefined);
+  const n = named ?? (starts.length === 1 ? starts[0]?.order : undefined);
   if (n === undefined) return result;
   const step = stepAt(evidence, query, workflow, n);
   if (!step || step.stepType === "FLOATING") return result;

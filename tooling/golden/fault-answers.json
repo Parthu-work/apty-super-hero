@@ -1,0 +1,1245 @@
+{
+  "5.x": {
+    "stated": {
+      "WNV-00": { "app-urls.json": ["not published"] },
+      "WNV-01": {
+        "app-urls.json": ["emptied", "removed"],
+        "app-urls.json id": ["removed"],
+        "app-urls.json environments": ["removed"],
+        "app-urls.json environments.id": ["removed"],
+        "app-urls.json environments.order": ["removed"],
+        "app-urls.json environments.name": ["removed", "empty"],
+        "app-urls.json environments.urls": ["removed", "empty"],
+        "app-urls.json environments.enableUserProfile": ["removed"],
+        "app-urls.json environments.enableWidget": ["removed"]
+      },
+      "SCH-02": {
+        "app-urls.json id": ["removed"],
+        "app-urls.json environments": ["removed"],
+        "app-urls.json environments.id": ["removed"],
+        "app-urls.json environments.order": ["removed"],
+        "app-urls.json environments.name": ["removed", "empty"],
+        "app-urls.json environments.urls": ["removed", "empty"],
+        "app-urls.json environments.enableUserProfile": ["removed"],
+        "app-urls.json environments.enableWidget": ["removed"],
+        "app-data.json": ["emptied"],
+        "app-data.json createdAt": ["removed"],
+        "app-data.json updatedAt": ["removed"],
+        "app-data.json createdBy": ["removed"],
+        "app-data.json updatedBy": ["removed"],
+        "app-data.json id": ["removed"],
+        "app-data.json name": ["removed", "empty"],
+        "app-data.json applicationLaunchURL": ["removed"],
+        "app-data.json environments": ["removed"],
+        "app-data.json environments.id": ["removed"],
+        "app-data.json environments.order": ["removed"],
+        "app-data.json environments.name": ["removed", "empty"],
+        "app-data.json environments.urls": ["removed", "empty"],
+        "app-data.json environments.enableUserProfile": ["removed"],
+        "app-data.json environments.enableWidget": ["removed"],
+        "app-data.json config": ["removed"],
+        "app-data.json processGroups": ["removed"],
+        "app-data.json baselineJourneys": ["removed"],
+        "app-data.json defaultThemeId": ["removed"],
+        "workflow-<id>.json createdAt": ["removed"],
+        "workflow-<id>.json updatedAt": ["removed"],
+        "workflow-<id>.json createdBy": ["removed"],
+        "workflow-<id>.json updatedBy": ["removed"],
+        "workflow-<id>.json id": ["removed"],
+        "workflow-<id>.json sourceId": ["removed"],
+        "workflow-<id>.json stepType": ["removed", "empty"],
+        "workflow-<id>.json order": ["removed"],
+        "workflow-<id>.json enableEntryPoint": ["removed"],
+        "workflow-<id>.json focusLock": ["removed"],
+        "workflow-<id>.json locales": ["removed"],
+        "workflow-<id>.json locales.locale": ["removed"],
+        "workflow-<id>.json locales.name": ["empty"],
+        "workflow-<id>.json locales.contentHTML": ["empty"],
+        "workflow-<id>.json workflowId": ["removed"],
+        "workflow-<id>.json scrollToElement": ["removed"],
+        "workflow-<id>.json autoPosition": ["removed"],
+        "workflow-<id>.json showWhenOutsideViewPort": ["removed"],
+        "workflow-<id>.json enableOptional": ["removed"],
+        "workflow-<id>.json distance": ["removed"],
+        "workflow-<id>.json position": ["removed"],
+        "workflow-<id>.json advanceOn": ["removed", "emptied"],
+        "workflow-<id>.json element": ["removed"],
+        "workflow-<id>.json toolPosition": ["removed"],
+        "workflow-<id>.json ctas": ["removed"]
+      },
+      "WNV-02": {
+        "app-urls.json environments": ["removed", "emptied"],
+        "app-urls.json environments.urls": ["removed", "emptied"],
+        "page and release": ["page: another site"]
+      },
+      "WNV-07": {
+        "app-urls.json environments.id": ["dangling"],
+        "app-data.json environments": ["removed", "emptied"],
+        "app-data.json environments.id": ["removed", "dangling"],
+        "app-data.json environments.widgetDisplayConfig": ["removed"],
+        "app-data.json environments.widgetDisplayConfig.display": [
+          "removed",
+          "empty"
+        ]
+      },
+      "LD5-01": { "app-data.json": ["not published"] },
+      "TP5-TI5-01": {
+        "app-data.json environments": ["removed", "emptied"],
+        "app-data.json environments.id": ["removed", "dangling"],
+        "app-data.json environments.widgetDisplayConfig": ["removed"],
+        "app-data.json environments.widgetDisplayConfig.display": [
+          "removed",
+          "empty"
+        ]
+      },
+      "LN5-TI5-01": {
+        "app-data.json environments": ["removed", "emptied"],
+        "app-data.json environments.id": ["removed", "dangling"],
+        "app-data.json environments.widgetDisplayConfig": ["removed"],
+        "app-data.json environments.widgetDisplayConfig.display": [
+          "removed",
+          "empty"
+        ]
+      },
+      "VD5-TI5-01": {
+        "app-data.json environments": ["removed", "emptied"],
+        "app-data.json environments.id": ["removed", "dangling"],
+        "app-data.json environments.widgetDisplayConfig": ["removed"],
+        "app-data.json environments.widgetDisplayConfig.display": [
+          "removed",
+          "empty"
+        ]
+      },
+      "LD5-02": {
+        "app-data.json defaultThemeId": ["dangling"],
+        "theme.json": ["not published", "emptied", "removed"],
+        "theme.json id": ["removed", "dangling"]
+      },
+      "CNV-07": { "segment.json isActive": ["flipped"] },
+      "CNV-08": {
+        "segment.json ruleId": ["dangling"],
+        "rule.json": ["emptied", "removed"],
+        "rule.json createdAt": ["removed"],
+        "rule.json updatedAt": ["removed"],
+        "rule.json createdBy": ["removed"],
+        "rule.json updatedBy": ["removed"],
+        "rule.json name": ["removed", "empty"],
+        "rule.json definition": ["removed"],
+        "rule.json definition.type": ["removed", "empty"],
+        "rule.json definition.operator": ["removed", "empty"],
+        "rule.json definition.children": ["removed", "emptied"],
+        "rule.json definition.children.type": ["removed", "empty"],
+        "rule.json definition.children.operator": ["removed", "empty"],
+        "rule.json definition.children.left": ["removed"],
+        "rule.json definition.children.left.kind": ["removed", "empty"],
+        "rule.json definition.children.left.source": ["removed", "empty"],
+        "rule.json definition.children.left.key": ["removed", "empty"],
+        "rule.json definition.children.right.kind": ["removed", "empty"],
+        "rule.json definition.children.right.value": ["removed"],
+        "rule.json summary": ["removed"],
+        "rule.json id": ["removed", "dangling"],
+        "rule.json ruleContextPool": ["removed"],
+        "rule.json ruleContextPool.elementPool": ["removed"]
+      },
+      "CNV-12": {
+        "rule.json": ["not published", "emptied", "removed"],
+        "rule.json definition.children.right": ["removed"],
+        "rule.json definition.children.right.value": ["empty"],
+        "rule.json id": ["removed", "dangling"],
+        "workflow.json visibilityRuleId": ["dangling"],
+        "tooltip.json visibilityRuleId": ["dangling"],
+        "launcher.json visibilityRuleId": ["dangling"],
+        "validation.json visibilityRuleId": ["dangling"],
+        "announcement.json visibilityRuleId": ["dangling"],
+        "checklist.json visibilityRuleId": ["dangling"],
+        "knowledge-content.json visibilityRuleId": ["dangling"],
+        "page and release": ["page: other user"]
+      },
+      "SCH-04": {
+        "rule.json createdAt": ["removed"],
+        "rule.json updatedAt": ["removed"],
+        "rule.json createdBy": ["removed"],
+        "rule.json updatedBy": ["removed"],
+        "rule.json name": ["removed", "empty"],
+        "rule.json definition": ["removed"],
+        "rule.json definition.type": ["removed", "empty"],
+        "rule.json definition.operator": ["removed", "empty"],
+        "rule.json definition.children": ["removed", "emptied"],
+        "rule.json definition.children.type": ["removed", "empty"],
+        "rule.json definition.children.operator": ["removed", "empty"],
+        "rule.json definition.children.left": ["removed"],
+        "rule.json definition.children.left.kind": ["removed", "empty"],
+        "rule.json definition.children.left.source": ["removed", "empty"],
+        "rule.json definition.children.left.key": ["removed", "empty"],
+        "rule.json definition.children.right.kind": ["removed", "empty"],
+        "rule.json definition.children.right.value": ["removed"],
+        "rule.json summary": ["removed"],
+        "rule.json ruleContextPool": ["removed"],
+        "rule.json ruleContextPool.elementPool": ["removed"]
+      },
+      "CNV-09": {
+        "rule.json definition.children.right": ["removed"],
+        "rule.json definition.children.right.value": ["empty"],
+        "page and release": ["page: other user"]
+      },
+      "AT5-02": {
+        "rule.json definition.children.right": ["removed"],
+        "rule.json definition.children.right.value": ["empty"],
+        "page and release": ["page: other user"]
+      },
+      "CNV-02": {
+        "workflow.json": ["not published", "emptied"],
+        "tooltip.json": ["not published", "emptied", "removed"],
+        "tooltip.json name": ["removed", "empty"],
+        "launcher.json": ["not published", "emptied", "removed"],
+        "launcher.json name": ["removed", "empty"],
+        "validation.json": ["not published", "emptied", "removed"],
+        "validation.json name": ["removed", "empty"],
+        "announcement.json": ["not published", "emptied", "removed"],
+        "checklist.json": ["not published", "emptied", "removed"],
+        "checklist.json locales": ["removed", "emptied"],
+        "checklist.json locales.name": ["removed", "empty"],
+        "knowledge-content.json": ["not published", "emptied", "removed"],
+        "knowledge-content.json locales": ["removed", "emptied"],
+        "knowledge-content.json locales.name": ["removed", "empty"]
+      },
+      "AT5-01": {
+        "workflow.json": ["removed"],
+        "workflow.json locales": ["removed", "emptied"],
+        "workflow.json locales.name": ["removed", "empty"],
+        "workflow.json stepsAutoTrigger": ["removed", "emptied"],
+        "workflow.json stepsAutoTrigger.attachedRule": ["removed"],
+        "workflow.json stepsAutoTrigger.attachedRule.id": ["removed"],
+        "workflow.json stepsAutoTrigger.attachedRule.ruleAction": ["removed"],
+        "workflow.json stepsAutoTrigger.attachedRule.ruleAction.toolDetails": [
+          "removed"
+        ],
+        "workflow.json stepsAutoTrigger.attachedRule.ruleAction.toolDetails.stepId": [
+          "removed"
+        ]
+      },
+      "SCH-01": {
+        "workflow.json createdAt": ["removed"],
+        "workflow.json updatedAt": ["removed"],
+        "workflow.json createdBy": ["removed"],
+        "workflow.json updatedBy": ["removed"],
+        "workflow.json sourceId": ["removed"],
+        "workflow.json id": ["removed"],
+        "workflow.json enableAutoPilot": ["removed"],
+        "workflow.json autoPilotDelay": ["removed"],
+        "workflow.json enablePreviousButton": ["removed"],
+        "workflow.json enableVoiceOver": ["removed"],
+        "workflow.json segmentIds": ["removed"],
+        "workflow.json tagIds": ["removed"],
+        "workflow.json hideFromWidget": ["removed"],
+        "workflow.json locales.locale": ["removed"],
+        "workflow.json locales.successMessage": ["empty"],
+        "workflow.json locales.feedbackMessage": ["empty"],
+        "workflow.json isAiRecommended": ["removed"],
+        "workflow.json enableSuccess": ["removed"],
+        "workflow.json enableFeedback": ["removed"],
+        "workflow.json versionNumber": ["removed"],
+        "workflow.json visibilityRuleId": ["removed"],
+        "workflow.json visibilityRuleAction": ["removed", "empty"],
+        "workflow.json stepsAutoTrigger.id": ["removed"],
+        "workflow.json stepsAutoTrigger.attachedRule": ["removed"],
+        "workflow.json stepsAutoTrigger.attachedRule.id": ["removed"],
+        "workflow.json stepsAutoTrigger.attachedRule.ruleAction": ["removed"],
+        "workflow.json stepsAutoTrigger.attachedRule.ruleAction.type": [
+          "removed",
+          "empty"
+        ],
+        "workflow.json stepsAutoTrigger.attachedRule.ruleAction.metaData": [
+          "removed"
+        ],
+        "workflow.json stepsAutoTrigger.attachedRule.ruleAction.metaData.action": [
+          "removed",
+          "empty"
+        ],
+        "workflow.json stepsAutoTrigger.attachedRule.ruleAction.metaData.delay": [
+          "removed"
+        ],
+        "workflow.json stepsAutoTrigger.attachedRule.ruleAction.toolDetails": [
+          "removed"
+        ],
+        "workflow.json stepsAutoTrigger.attachedRule.ruleAction.toolDetails.toolType": [
+          "removed",
+          "empty"
+        ],
+        "workflow.json stepsAutoTrigger.attachedRule.ruleAction.toolDetails.toolId": [
+          "removed"
+        ],
+        "workflow.json stepsAutoTrigger.attachedRule.ruleAction.toolDetails.stepId": [
+          "removed"
+        ],
+        "tooltip.json createdAt": ["removed"],
+        "tooltip.json updatedAt": ["removed"],
+        "tooltip.json createdBy": ["removed"],
+        "tooltip.json updatedBy": ["removed"],
+        "tooltip.json toolType": ["removed", "empty"],
+        "tooltip.json applicationId": ["removed"],
+        "tooltip.json publish": ["removed"],
+        "tooltip.json id": ["removed"],
+        "tooltip.json sourceId": ["removed"],
+        "tooltip.json segmentIds": ["removed"],
+        "tooltip.json tagIds": ["removed"],
+        "tooltip.json visibilityRuleId": ["removed"],
+        "tooltip.json visibilityRuleAction": ["removed", "empty"],
+        "tooltip.json versionNumber": ["removed"],
+        "tooltip.json isAiRecommended": ["removed"],
+        "tooltip.json locales": ["removed"],
+        "tooltip.json locales.locale": ["removed"],
+        "tooltip.json locales.contentHTML": ["removed", "empty"],
+        "tooltip.json screenshotConfig": ["removed"],
+        "tooltip.json screenshotConfig.pixelRatio": ["removed"],
+        "tooltip.json screenshotConfig.screenDimension": ["removed"],
+        "tooltip.json screenshotConfig.screenDimension.screenWidth": [
+          "removed"
+        ],
+        "tooltip.json screenshotConfig.screenDimension.screenHeight": [
+          "removed"
+        ],
+        "tooltip.json screenshotConfig.elementRect": ["removed"],
+        "tooltip.json screenshotConfig.elementRect.top": ["removed"],
+        "tooltip.json screenshotConfig.elementRect.left": ["removed"],
+        "tooltip.json screenshotConfig.elementRect.width": ["removed"],
+        "tooltip.json screenshotConfig.elementRect.height": ["removed"],
+        "tooltip.json autoPosition": ["removed"],
+        "tooltip.json distance": ["removed"],
+        "tooltip.json position": ["removed"],
+        "tooltip.json enableAutoPilot": ["removed"],
+        "tooltip.json element": ["removed"],
+        "tooltip.json element.pickedSelector": ["removed"],
+        "tooltip.json element.cssSelector": ["removed"],
+        "tooltip.json element.xPath": ["removed"],
+        "tooltip.json element.jquerySelector": ["removed"],
+        "tooltip.json element.customScript": ["removed"],
+        "tooltip.json element.iframesPath": ["removed"],
+        "tooltip.json element.shadowRootSelectors": ["removed"],
+        "tooltip.json element.elementDefinition": ["removed"],
+        "tooltip.json element.elementDefinition.tagName": ["removed"],
+        "tooltip.json element.elementDefinition.nodeType": ["removed"],
+        "tooltip.json element.elementDefinition.rect": ["removed"],
+        "tooltip.json element.elementDefinition.rect.top": ["removed"],
+        "tooltip.json element.elementDefinition.rect.left": ["removed"],
+        "tooltip.json element.elementDefinition.rect.width": ["removed"],
+        "tooltip.json element.elementDefinition.rect.height": ["removed"],
+        "launcher.json createdAt": ["removed"],
+        "launcher.json updatedAt": ["removed"],
+        "launcher.json createdBy": ["removed"],
+        "launcher.json updatedBy": ["removed"],
+        "launcher.json toolType": ["removed", "empty"],
+        "launcher.json applicationId": ["removed"],
+        "launcher.json publish": ["removed"],
+        "launcher.json id": ["removed"],
+        "launcher.json sourceId": ["removed"],
+        "launcher.json segmentIds": ["removed"],
+        "launcher.json tagIds": ["removed"],
+        "launcher.json visibilityRuleId": ["removed"],
+        "launcher.json visibilityRuleAction": ["removed", "empty"],
+        "launcher.json versionNumber": ["removed"],
+        "launcher.json isAiRecommended": ["removed"],
+        "launcher.json locales": ["removed"],
+        "launcher.json locales.locale": ["removed"],
+        "launcher.json screenshotConfig": ["removed"],
+        "launcher.json screenshotConfig.pixelRatio": ["removed"],
+        "launcher.json screenshotConfig.screenDimension": ["removed"],
+        "launcher.json screenshotConfig.screenDimension.screenWidth": [
+          "removed"
+        ],
+        "launcher.json screenshotConfig.screenDimension.screenHeight": [
+          "removed"
+        ],
+        "launcher.json screenshotConfig.elementRect": ["removed"],
+        "launcher.json screenshotConfig.elementRect.top": ["removed"],
+        "launcher.json screenshotConfig.elementRect.left": ["removed"],
+        "launcher.json screenshotConfig.elementRect.width": ["removed"],
+        "launcher.json screenshotConfig.elementRect.height": ["removed"],
+        "launcher.json launcherAction": ["removed"],
+        "launcher.json launcherAction.launcherType": ["removed", "empty"],
+        "launcher.json launcherAction.toolId": ["removed"],
+        "launcher.json launcherAction.stepId": ["removed"],
+        "launcher.json autoPosition": ["removed"],
+        "launcher.json distance": ["removed"],
+        "launcher.json position": ["removed"],
+        "launcher.json element": ["removed"],
+        "launcher.json element.pickedSelector": ["removed"],
+        "launcher.json element.cssSelector": ["removed"],
+        "launcher.json element.xPath": ["removed"],
+        "launcher.json element.jquerySelector": ["removed"],
+        "launcher.json element.customScript": ["removed"],
+        "launcher.json element.iframesPath": ["removed"],
+        "launcher.json element.shadowRootSelectors": ["removed"],
+        "launcher.json element.elementDefinition": ["removed"],
+        "launcher.json element.elementDefinition.tagName": ["removed"],
+        "launcher.json element.elementDefinition.nodeType": ["removed"],
+        "launcher.json element.elementDefinition.rect": ["removed"],
+        "launcher.json element.elementDefinition.rect.top": ["removed"],
+        "launcher.json element.elementDefinition.rect.left": ["removed"],
+        "launcher.json element.elementDefinition.rect.width": ["removed"],
+        "launcher.json element.elementDefinition.rect.height": ["removed"],
+        "validation.json createdAt": ["removed"],
+        "validation.json updatedAt": ["removed"],
+        "validation.json createdBy": ["removed"],
+        "validation.json updatedBy": ["removed"],
+        "validation.json toolType": ["removed", "empty"],
+        "validation.json applicationId": ["removed"],
+        "validation.json publish": ["removed"],
+        "validation.json id": ["removed"],
+        "validation.json sourceId": ["removed"],
+        "validation.json visibilityRuleId": ["removed"],
+        "validation.json visibilityRuleAction": ["removed", "empty"],
+        "validation.json versionNumber": ["removed"],
+        "validation.json locales.locale": ["removed"],
+        "validation.json screenshotConfig": ["removed"],
+        "validation.json screenshotConfig.pixelRatio": ["removed"],
+        "validation.json screenshotConfig.screenDimension": ["removed"],
+        "validation.json screenshotConfig.screenDimension.screenWidth": [
+          "removed"
+        ],
+        "validation.json screenshotConfig.screenDimension.screenHeight": [
+          "removed"
+        ],
+        "validation.json screenshotConfig.elementRect": ["removed"],
+        "validation.json screenshotConfig.elementRect.top": ["removed"],
+        "validation.json screenshotConfig.elementRect.left": ["removed"],
+        "validation.json screenshotConfig.elementRect.width": ["removed"],
+        "validation.json screenshotConfig.elementRect.height": ["removed"],
+        "validation.json autoPosition": ["removed"],
+        "validation.json distance": ["removed"],
+        "validation.json position": ["removed"],
+        "validation.json showUntouchedIcon": ["removed"],
+        "validation.json isRequiredValidator": ["removed"],
+        "validation.json element": ["removed"],
+        "validation.json element.pickedSelector": ["removed"],
+        "validation.json element.cssSelector": ["removed"],
+        "validation.json element.xPath": ["removed"],
+        "validation.json element.jquerySelector": ["removed"],
+        "validation.json element.customScript": ["removed"],
+        "validation.json element.iframesPath": ["removed"],
+        "validation.json element.shadowRootSelectors": ["removed"],
+        "validation.json element.elementDefinition": ["removed"],
+        "validation.json element.elementDefinition.tagName": ["removed"],
+        "validation.json element.elementDefinition.nodeType": ["removed"],
+        "validation.json element.elementDefinition.rect": ["removed"],
+        "validation.json element.elementDefinition.rect.top": ["removed"],
+        "validation.json element.elementDefinition.rect.left": ["removed"],
+        "validation.json element.elementDefinition.rect.width": ["removed"],
+        "validation.json element.elementDefinition.rect.height": ["removed"],
+        "announcement.json createdAt": ["removed"],
+        "announcement.json updatedAt": ["removed"],
+        "announcement.json createdBy": ["removed"],
+        "announcement.json updatedBy": ["removed"],
+        "announcement.json toolType": ["removed", "empty"],
+        "announcement.json applicationId": ["removed"],
+        "announcement.json publish": ["removed"],
+        "announcement.json id": ["removed"],
+        "announcement.json sourceId": ["removed"],
+        "announcement.json segmentIds": ["removed"],
+        "announcement.json tagIds": ["removed"],
+        "announcement.json visibilityRuleId": ["removed"],
+        "announcement.json visibilityRuleAction": ["removed", "empty"],
+        "announcement.json versionNumber": ["removed"],
+        "announcement.json isAiRecommended": ["removed"],
+        "announcement.json name": ["removed", "empty"],
+        "announcement.json locales": ["removed"],
+        "announcement.json locales.locale": ["removed"],
+        "announcement.json locales.contentJSON": ["removed"],
+        "announcement.json locales.contentJSON.rows": ["removed"],
+        "announcement.json locales.contentJSON.x": ["removed"],
+        "announcement.json locales.contentJSON.y": ["removed"],
+        "announcement.json locales.contentJSON.width": ["removed"],
+        "announcement.json locales.contentJSON.height": ["removed"],
+        "announcement.json recurrenceConfig": ["removed"],
+        "announcement.json recurrenceConfig.summary": ["removed"],
+        "announcement.json recurrenceConfig.type": ["removed", "empty"],
+        "checklist.json createdAt": ["removed"],
+        "checklist.json updatedAt": ["removed"],
+        "checklist.json createdBy": ["removed"],
+        "checklist.json updatedBy": ["removed"],
+        "checklist.json toolType": ["removed", "empty"],
+        "checklist.json applicationId": ["removed"],
+        "checklist.json publish": ["removed"],
+        "checklist.json id": ["removed"],
+        "checklist.json sourceId": ["removed"],
+        "checklist.json segmentIds": ["removed"],
+        "checklist.json tagIds": ["removed"],
+        "checklist.json visibilityRuleId": ["removed"],
+        "checklist.json visibilityRuleAction": ["removed", "empty"],
+        "checklist.json versionNumber": ["removed"],
+        "checklist.json isAiRecommended": ["removed"],
+        "checklist.json locales.locale": ["removed"],
+        "checklist.json locales.successMessage": ["removed"],
+        "checklist.json enableSuccessMessage": ["removed"],
+        "checklist.json items": ["removed", "emptied"],
+        "checklist.json items.targetId": ["removed"],
+        "checklist.json items.order": ["removed", "other number"],
+        "knowledge-content.json createdAt": ["removed"],
+        "knowledge-content.json updatedAt": ["removed"],
+        "knowledge-content.json createdBy": ["removed"],
+        "knowledge-content.json updatedBy": ["removed"],
+        "knowledge-content.json toolType": ["removed", "empty"],
+        "knowledge-content.json applicationId": ["removed"],
+        "knowledge-content.json publish": ["removed"],
+        "knowledge-content.json id": ["removed"],
+        "knowledge-content.json sourceId": ["removed"],
+        "knowledge-content.json segmentIds": ["removed"],
+        "knowledge-content.json tagIds": ["removed"],
+        "knowledge-content.json visibilityRuleId": ["removed"],
+        "knowledge-content.json visibilityRuleAction": ["removed", "empty"],
+        "knowledge-content.json versionNumber": ["removed"],
+        "knowledge-content.json locales.locale": ["removed"],
+        "knowledge-content.json contentURL": ["removed"]
+      },
+      "AT5-06": {
+        "workflow.json sourceId": ["removed", "dangling"],
+        "workflow.json stepsAutoTrigger.attachedRule.ruleAction.toolDetails.toolId": [
+          "dangling"
+        ]
+      },
+      "CNV-03": {
+        "workflow.json hideFromWidget": ["flipped"],
+        "knowledge-content.json hideFromWidget": ["flipped"]
+      },
+      "LI5-01": { "workflow.json locales.locale": ["removed", "empty"] },
+      "CNV-05": {
+        "workflow.json locales.successMessage": ["removed", "empty"]
+      },
+      "LC5-01": {
+        "workflow-<id>.json": ["removed"],
+        "workflow-<id>.json order": ["other number"]
+      },
+      "SEL-02": {
+        "workflow-<id>.json element.cssSelector": ["removed", "empty"],
+        "tooltip.json element.cssSelector": ["empty"],
+        "launcher.json element.cssSelector": ["empty"],
+        "validation.json element.cssSelector": ["empty"]
+      },
+      "TP5-T5-02": {
+        "tooltip.json locales": ["removed", "emptied"],
+        "tooltip.json locales.locale": ["empty"]
+      },
+      "LN5-L5-02": { "launcher.json launcherAction.toolId": ["dangling"] },
+      "AN5-A5-02": {
+        "announcement.json locales": ["removed", "emptied"],
+        "announcement.json locales.locale": ["empty"]
+      },
+      "CL5-C-13": {
+        "checklist.json": ["not published", "emptied", "removed"],
+        "checklist.json createdAt": ["removed"],
+        "checklist.json updatedAt": ["removed"],
+        "checklist.json createdBy": ["removed"],
+        "checklist.json updatedBy": ["removed"],
+        "checklist.json toolType": ["removed", "empty"],
+        "checklist.json applicationId": ["removed"],
+        "checklist.json publish": ["removed"],
+        "checklist.json id": ["removed"],
+        "checklist.json sourceId": ["removed"],
+        "checklist.json segmentIds": ["removed"],
+        "checklist.json tagIds": ["removed"],
+        "checklist.json visibilityRuleId": ["removed"],
+        "checklist.json visibilityRuleAction": ["removed", "empty"],
+        "checklist.json versionNumber": ["removed"],
+        "checklist.json isAiRecommended": ["removed"],
+        "checklist.json locales": ["removed", "emptied"],
+        "checklist.json locales.locale": ["removed", "empty"],
+        "checklist.json locales.name": ["removed", "empty"],
+        "checklist.json locales.successMessage": ["removed"],
+        "checklist.json enableSuccessMessage": ["removed"],
+        "checklist.json items": ["removed", "emptied"],
+        "checklist.json items.targetId": ["removed", "dangling"],
+        "checklist.json items.order": ["removed", "other number"]
+      },
+      "CL5-W5-72": { "checklist.json items.targetId": ["dangling"] },
+      "KC5-K5-01": { "knowledge-content.json hideFromWidget": ["removed"] },
+      "KC5-K5-04": { "knowledge-content.json hideFromWidget": ["flipped"] },
+      "LD5-03": {
+        "locales/en.json": ["not published", "emptied", "not JSON"],
+        "locales/en.json widgetWheelOptions": ["removed"],
+        "locales/en.json aiAssistant": ["removed"],
+        "locales/en.json reminders": ["removed"],
+        "locales/en.json configurations": ["removed"],
+        "locales/en.json helpLibrary": ["removed"],
+        "locales/en.json buttons": ["removed"],
+        "locales/en.json validations": ["removed"],
+        "locales/en.json workflows": ["removed"],
+        "locales/en.json emptyWidget": ["removed"],
+        "locales/en.json toolNames": ["removed"],
+        "locales/en.json needHelp": ["removed"],
+        "locales/en.json checklists": ["removed"],
+        "application-locales.json": [
+          "not published",
+          "emptied",
+          "not JSON",
+          "removed"
+        ],
+        "application-locales.json createdAt": ["removed"],
+        "application-locales.json updatedAt": ["removed"],
+        "application-locales.json createdBy": ["removed"],
+        "application-locales.json updatedBy": ["removed"],
+        "application-locales.json id": ["removed"],
+        "application-locales.json name": ["removed"],
+        "application-locales.json localeCode": ["removed", "empty"],
+        "application-locales.json resources": ["removed"],
+        "application-locales.json isRTL": ["removed"],
+        "application-locales.json enabled": ["removed", "flipped"],
+        "application-locales.json isDefault": ["removed"]
+      },
+      "TP5-T5-04": { "page and release": ["element #owner: missing"] },
+      "LN5-L5-05": { "page and release": ["element #start: missing"] },
+      "VD5-V5-03": { "page and release": ["element #email: missing"] },
+      "LC5-05": { "page and release": ["element #new: missing"] },
+      "SEL-07": { "page and release": ["element #new: missing"] },
+      "SEL-09": { "page and release": ["element #new: not drawn"] }
+    },
+    "nothing": {
+      "app-urls.json id": ["dangling"],
+      "app-urls.json environments.order": ["other number"],
+      "app-urls.json environments.enableUserProfile": ["flipped"],
+      "app-urls.json environments.enableWidget": ["flipped"],
+      "app-data.json createdAt": ["future", "long past"],
+      "app-data.json updatedAt": ["future", "long past"],
+      "app-data.json createdBy": ["empty"],
+      "app-data.json updatedBy": ["empty"],
+      "app-data.json id": ["dangling"],
+      "app-data.json code": ["removed", "empty"],
+      "app-data.json applicationLaunchURL": ["empty"],
+      "app-data.json environments.order": ["other number"],
+      "app-data.json environments.urls": ["emptied"],
+      "app-data.json environments.enableUserProfile": ["flipped"],
+      "app-data.json environments.enableWidget": ["flipped"],
+      "app-data.json environments.widgetDisplayConfig.selectedSegments": [
+        "removed"
+      ],
+      "app-data.json config.widgetConfig.baseTag": ["removed", "empty"],
+      "app-data.json config.widgetConfig.display": ["removed", "empty"],
+      "app-data.json config.widgetConfig.selectedSegments": ["removed"],
+      "app-data.json config.widgetConfig.enabledForOtherUser": [
+        "removed",
+        "flipped"
+      ],
+      "app-data.json config.widgetConfig.restrictionPatterns": ["removed"],
+      "segment.json createdAt": ["future", "long past"],
+      "segment.json updatedAt": ["future", "long past"],
+      "segment.json createdBy": ["empty"],
+      "segment.json updatedBy": ["empty"],
+      "rule.json createdAt": ["future", "long past"],
+      "rule.json updatedAt": ["future", "long past"],
+      "rule.json createdBy": ["empty"],
+      "rule.json updatedBy": ["empty"],
+      "rule.json summary": ["empty"],
+      "workflow.json createdAt": ["future", "long past"],
+      "workflow.json updatedAt": ["future", "long past"],
+      "workflow.json createdBy": ["empty"],
+      "workflow.json updatedBy": ["empty"],
+      "workflow.json id": ["dangling"],
+      "workflow.json enableAutoPilot": ["flipped"],
+      "workflow.json autoPilotDelay": ["other number"],
+      "workflow.json enablePreviousButton": ["flipped"],
+      "workflow.json enableVoiceOver": ["flipped"],
+      "workflow.json segmentIds": ["emptied"],
+      "workflow.json processIds": ["removed"],
+      "workflow.json locales.description": ["removed"],
+      "workflow.json locales.feedbackMessage": ["removed"],
+      "workflow.json isAiRecommended": ["flipped"],
+      "workflow.json enableSuccess": ["flipped"],
+      "workflow.json versionNumber": ["other number"],
+      "workflow.json stepsAutoTrigger.id": ["dangling"],
+      "workflow.json stepsAutoTrigger.sourceId": ["removed", "dangling"],
+      "workflow.json stepsAutoTrigger.stepType": ["removed", "empty"],
+      "workflow.json stepsAutoTrigger.attachedRule.ruleAction.metaData.frequency": [
+        "removed",
+        "empty"
+      ],
+      "workflow.json stepsAutoTrigger.attachedRule.ruleAction.metaData.delay": [
+        "other number"
+      ],
+      "workflow.json stepsAutoTrigger.attachedRule.ruleAction.toolDetails.stepId": [
+        "dangling"
+      ],
+      "workflow.json baseVersionNumber": ["removed", "other number"],
+      "workflow-<id>.json createdAt": ["future", "long past"],
+      "workflow-<id>.json updatedAt": ["future", "long past"],
+      "workflow-<id>.json createdBy": ["empty"],
+      "workflow-<id>.json updatedBy": ["empty"],
+      "workflow-<id>.json id": ["dangling"],
+      "workflow-<id>.json sourceId": ["dangling"],
+      "workflow-<id>.json enableEntryPoint": ["flipped"],
+      "workflow-<id>.json focusLock": ["flipped"],
+      "workflow-<id>.json locales": ["emptied"],
+      "workflow-<id>.json locales.locale": ["empty"],
+      "workflow-<id>.json locales.name": ["removed"],
+      "workflow-<id>.json locales.contentHTML": ["removed"],
+      "workflow-<id>.json locales.additionalDescription": ["removed"],
+      "workflow-<id>.json workflowId": ["dangling"],
+      "workflow-<id>.json scrollToElement": ["flipped"],
+      "workflow-<id>.json autoPosition": ["flipped"],
+      "workflow-<id>.json showWhenOutsideViewPort": ["flipped"],
+      "workflow-<id>.json enableOptional": ["flipped"],
+      "workflow-<id>.json distance": ["other number"],
+      "workflow-<id>.json position": ["other number"],
+      "workflow-<id>.json highlightType": ["removed", "empty"],
+      "workflow-<id>.json highlightColor": ["removed", "empty"],
+      "workflow-<id>.json advanceOn": ["empty"],
+      "workflow-<id>.json element.pickedSelector": ["removed"],
+      "workflow-<id>.json element.xPath": ["removed"],
+      "workflow-<id>.json element.jquerySelector": ["removed"],
+      "workflow-<id>.json element.customScript": ["removed"],
+      "workflow-<id>.json element.iframesPath": ["removed"],
+      "workflow-<id>.json element.shadowRootSelectors": ["removed"],
+      "workflow-<id>.json element.elementDefinition": ["removed"],
+      "workflow-<id>.json element.elementDefinition.tagName": [
+        "removed",
+        "empty"
+      ],
+      "workflow-<id>.json element.elementDefinition.nodeType": [
+        "removed",
+        "other number"
+      ],
+      "workflow-<id>.json element.elementDefinition.rect": ["removed"],
+      "workflow-<id>.json element.elementDefinition.rect.top": [
+        "removed",
+        "other number"
+      ],
+      "workflow-<id>.json element.elementDefinition.rect.left": [
+        "removed",
+        "other number"
+      ],
+      "workflow-<id>.json element.elementDefinition.rect.width": [
+        "removed",
+        "other number"
+      ],
+      "workflow-<id>.json element.elementDefinition.rect.height": [
+        "removed",
+        "other number"
+      ],
+      "workflow-<id>.json element.id": ["removed", "dangling"],
+      "workflow-<id>.json toolPosition": ["empty"],
+      "tooltip.json createdAt": ["future", "long past"],
+      "tooltip.json updatedAt": ["future", "long past"],
+      "tooltip.json createdBy": ["empty"],
+      "tooltip.json updatedBy": ["empty"],
+      "tooltip.json applicationId": ["dangling"],
+      "tooltip.json id": ["dangling"],
+      "tooltip.json segmentIds": ["emptied"],
+      "tooltip.json processIds": ["removed"],
+      "tooltip.json versionNumber": ["other number"],
+      "tooltip.json isAiRecommended": ["flipped"],
+      "tooltip.json screenshotConfig.pixelRatio": ["other number"],
+      "tooltip.json screenshotConfig.screenDimension.screenWidth": [
+        "other number"
+      ],
+      "tooltip.json screenshotConfig.screenDimension.screenHeight": [
+        "other number"
+      ],
+      "tooltip.json screenshotConfig.elementRect.top": ["other number"],
+      "tooltip.json screenshotConfig.elementRect.left": ["other number"],
+      "tooltip.json screenshotConfig.elementRect.width": ["other number"],
+      "tooltip.json screenshotConfig.elementRect.height": ["other number"],
+      "tooltip.json type": ["removed", "empty"],
+      "tooltip.json autoPosition": ["flipped"],
+      "tooltip.json distance": ["other number"],
+      "tooltip.json position": ["other number"],
+      "tooltip.json enableAutoPilot": ["flipped"],
+      "tooltip.json element.elementDefinition.tagName": ["empty"],
+      "tooltip.json element.elementDefinition.nodeType": ["other number"],
+      "tooltip.json element.elementDefinition.rect.top": ["other number"],
+      "tooltip.json element.elementDefinition.rect.left": ["other number"],
+      "tooltip.json element.elementDefinition.rect.width": ["other number"],
+      "tooltip.json element.elementDefinition.rect.height": ["other number"],
+      "tooltip.json element.id": ["removed", "dangling"],
+      "launcher.json createdAt": ["future", "long past"],
+      "launcher.json updatedAt": ["future", "long past"],
+      "launcher.json createdBy": ["empty"],
+      "launcher.json updatedBy": ["empty"],
+      "launcher.json applicationId": ["dangling"],
+      "launcher.json id": ["dangling"],
+      "launcher.json segmentIds": ["emptied"],
+      "launcher.json processIds": ["removed"],
+      "launcher.json versionNumber": ["other number"],
+      "launcher.json isAiRecommended": ["flipped"],
+      "launcher.json locales": ["emptied"],
+      "launcher.json locales.locale": ["empty"],
+      "launcher.json locales.contentHTML": ["removed", "empty"],
+      "launcher.json screenshotConfig.pixelRatio": ["other number"],
+      "launcher.json screenshotConfig.screenDimension.screenWidth": [
+        "other number"
+      ],
+      "launcher.json screenshotConfig.screenDimension.screenHeight": [
+        "other number"
+      ],
+      "launcher.json screenshotConfig.elementRect.top": ["other number"],
+      "launcher.json screenshotConfig.elementRect.left": ["other number"],
+      "launcher.json screenshotConfig.elementRect.width": ["other number"],
+      "launcher.json screenshotConfig.elementRect.height": ["other number"],
+      "launcher.json type": ["removed", "empty"],
+      "launcher.json launcherAction.stepId": ["dangling"],
+      "launcher.json autoPosition": ["flipped"],
+      "launcher.json distance": ["other number"],
+      "launcher.json position": ["other number"],
+      "launcher.json element.elementDefinition.tagName": ["empty"],
+      "launcher.json element.elementDefinition.nodeType": ["other number"],
+      "launcher.json element.elementDefinition.rect.top": ["other number"],
+      "launcher.json element.elementDefinition.rect.left": ["other number"],
+      "launcher.json element.elementDefinition.rect.width": ["other number"],
+      "launcher.json element.elementDefinition.rect.height": ["other number"],
+      "launcher.json element.id": ["removed", "dangling"],
+      "validation.json createdAt": ["future", "long past"],
+      "validation.json updatedAt": ["future", "long past"],
+      "validation.json createdBy": ["empty"],
+      "validation.json updatedBy": ["empty"],
+      "validation.json applicationId": ["dangling"],
+      "validation.json id": ["dangling"],
+      "validation.json segmentIds": ["removed", "emptied"],
+      "validation.json tagIds": ["removed"],
+      "validation.json processIds": ["removed"],
+      "validation.json versionNumber": ["other number"],
+      "validation.json isAiRecommended": ["removed", "flipped"],
+      "validation.json locales": ["removed", "emptied"],
+      "validation.json locales.locale": ["empty"],
+      "validation.json locales.contentHTML": ["removed", "empty"],
+      "validation.json locales.requiredValidatorMessage": ["removed", "empty"],
+      "validation.json locales.regexValidatorMessage": ["removed", "empty"],
+      "validation.json screenshotConfig.pixelRatio": ["other number"],
+      "validation.json screenshotConfig.screenDimension.screenWidth": [
+        "other number"
+      ],
+      "validation.json screenshotConfig.screenDimension.screenHeight": [
+        "other number"
+      ],
+      "validation.json screenshotConfig.elementRect.top": ["other number"],
+      "validation.json screenshotConfig.elementRect.left": ["other number"],
+      "validation.json screenshotConfig.elementRect.width": ["other number"],
+      "validation.json screenshotConfig.elementRect.height": ["other number"],
+      "validation.json autoPosition": ["flipped"],
+      "validation.json distance": ["other number"],
+      "validation.json position": ["other number"],
+      "validation.json showUntouchedIcon": ["flipped"],
+      "validation.json isLengthValidatorEnabled": ["removed"],
+      "validation.json isCustomScriptValidatorEnabled": ["removed"],
+      "validation.json element.elementDefinition.nodeType": ["other number"],
+      "validation.json element.elementDefinition.rect.top": ["other number"],
+      "validation.json element.elementDefinition.rect.left": ["other number"],
+      "validation.json element.elementDefinition.rect.width": ["other number"],
+      "validation.json element.elementDefinition.rect.height": ["other number"],
+      "validation.json element.id": ["removed", "dangling"],
+      "announcement.json createdAt": ["future", "long past"],
+      "announcement.json updatedAt": ["future", "long past"],
+      "announcement.json createdBy": ["empty"],
+      "announcement.json updatedBy": ["empty"],
+      "announcement.json applicationId": ["dangling"],
+      "announcement.json id": ["dangling"],
+      "announcement.json segmentIds": ["emptied"],
+      "announcement.json processIds": ["removed"],
+      "announcement.json versionNumber": ["other number"],
+      "announcement.json isAiRecommended": ["flipped"],
+      "announcement.json locales.name": ["removed", "empty"],
+      "announcement.json locales.contentHTML": ["removed", "empty"],
+      "announcement.json locales.contentJSON.x": ["other number"],
+      "announcement.json locales.contentJSON.y": ["other number"],
+      "announcement.json locales.contentJSON.width": ["other number"],
+      "announcement.json locales.contentJSON.height": ["other number"],
+      "checklist.json createdAt": ["future", "long past"],
+      "checklist.json updatedAt": ["future", "long past"],
+      "checklist.json createdBy": ["empty"],
+      "checklist.json updatedBy": ["empty"],
+      "checklist.json applicationId": ["dangling"],
+      "checklist.json id": ["dangling"],
+      "checklist.json segmentIds": ["emptied"],
+      "checklist.json processIds": ["removed"],
+      "checklist.json versionNumber": ["other number"],
+      "checklist.json isAiRecommended": ["flipped"],
+      "checklist.json enableSuccessMessage": ["flipped"],
+      "checklist.json items.type": ["removed", "empty"],
+      "knowledge-content.json createdAt": ["future", "long past"],
+      "knowledge-content.json updatedAt": ["future", "long past"],
+      "knowledge-content.json createdBy": ["empty"],
+      "knowledge-content.json updatedBy": ["empty"],
+      "knowledge-content.json applicationId": ["dangling"],
+      "knowledge-content.json id": ["dangling"],
+      "knowledge-content.json segmentIds": ["emptied"],
+      "knowledge-content.json processIds": ["removed"],
+      "knowledge-content.json versionNumber": ["other number"],
+      "knowledge-content.json isAiRecommended": ["removed", "flipped"],
+      "knowledge-content.json type": ["removed", "empty"],
+      "themes/default-themes.json": [
+        "not published",
+        "emptied",
+        "not JSON",
+        "server error",
+        "removed"
+      ],
+      "themes/default-themes.json createdAt": [
+        "removed",
+        "future",
+        "long past"
+      ],
+      "themes/default-themes.json updatedAt": [
+        "removed",
+        "future",
+        "long past"
+      ],
+      "themes/default-themes.json createdBy": ["removed", "empty"],
+      "themes/default-themes.json updatedBy": ["removed", "empty"],
+      "themes/default-themes.json mode": ["removed", "empty"],
+      "themes/default-themes.json isSystem": ["removed", "flipped"],
+      "themes/default-themes.json workflow": ["removed"],
+      "themes/default-themes.json validation": ["removed"],
+      "themes/default-themes.json tooltip": ["removed"],
+      "themes/default-themes.json launcher": ["removed"],
+      "themes/default-themes.json widget": ["removed"],
+      "themes/default-themes.json button": ["removed"],
+      "themes/default-themes.json dialog": ["removed"],
+      "themes/default-themes.json dialog.backgroundColor": ["removed", "empty"],
+      "themes/default-themes.json palette": ["removed"],
+      "themes/default-themes.json palette.primary": ["removed", "empty"],
+      "themes/default-themes.json palette.secondary": ["removed", "empty"],
+      "themes/default-themes.json typography": ["removed"],
+      "themes/default-themes.json typography.fontFamily": ["removed", "empty"],
+      "themes/default-themes.json typography.textPrimaryColor": [
+        "removed",
+        "empty"
+      ],
+      "themes/default-themes.json typography.textSecondaryColor": [
+        "removed",
+        "empty"
+      ],
+      "themes/default-themes.json id": ["removed", "dangling"],
+      "themes/default-themes.json name": ["removed", "empty"],
+      "theme.json createdAt": ["removed", "future", "long past"],
+      "theme.json updatedAt": ["removed", "future", "long past"],
+      "theme.json createdBy": ["removed", "empty"],
+      "theme.json updatedBy": ["removed", "empty"],
+      "theme.json name": ["removed", "empty"],
+      "theme.json mode": ["removed", "empty"],
+      "theme.json isSystem": ["removed", "flipped"],
+      "theme.json workflow": ["removed"],
+      "theme.json validation": ["removed"],
+      "theme.json tooltip": ["removed"],
+      "theme.json launcher": ["removed"],
+      "theme.json widget": ["removed"],
+      "theme.json button": ["removed"],
+      "theme.json dialog": ["removed"],
+      "theme.json dialog.backgroundColor": ["removed", "empty"],
+      "theme.json palette": ["removed"],
+      "theme.json palette.primary": ["removed", "empty"],
+      "theme.json palette.secondary": ["removed", "empty"],
+      "theme.json typography": ["removed"],
+      "theme.json typography.fontFamily": ["removed", "empty"],
+      "theme.json typography.textPrimaryColor": ["removed", "empty"],
+      "theme.json typography.textSecondaryColor": ["removed", "empty"],
+      "application-locales.json createdAt": ["future", "long past"],
+      "application-locales.json updatedAt": ["future", "long past"],
+      "application-locales.json createdBy": ["empty"],
+      "application-locales.json updatedBy": ["empty"],
+      "application-locales.json id": ["dangling"],
+      "application-locales.json name": ["empty"],
+      "application-locales.json isRTL": ["flipped"],
+      "application-locales.json isDefault": ["flipped"],
+      "page and release": [
+        "page: another path",
+        "element #email: not drawn",
+        "element #save: missing",
+        "element #save: not drawn",
+        "element #field: missing",
+        "element #field: not drawn",
+        "release 5.2.4",
+        "release 5.3.0"
+      ]
+    }
+  },
+  "4.x": {
+    "stated": {
+      "W4X-01": {
+        "app-urls.json": ["not published", "emptied", "server error", "removed"]
+      },
+      "W4X-02": {
+        "app-urls.json environments": ["removed"],
+        "app-urls.json environments.1": ["removed"],
+        "app-urls.json environments.1.url": ["removed", "empty"],
+        "page and release": ["page: another site"]
+      },
+      "W4X-06": {
+        "app-data.json": ["emptied"],
+        "app-data.json config": ["removed"],
+        "app-data.json config.customConfig": ["removed"]
+      },
+      "AT4-F4-66": {
+        "app-data.json": ["emptied"],
+        "app-data.json userIdentification": ["removed"]
+      },
+      "W4X-04": {
+        "app-data.json environments": ["removed"],
+        "app-data.json environments.1": ["removed"],
+        "app-data.json environments.1.enablePlayer": ["removed", "flipped"]
+      },
+      "W4X-05": {
+        "app-data.json environments.1.widgetConfig.display": [
+          "removed",
+          "empty"
+        ]
+      },
+      "LD4-F4-64": {
+        "app-data.json environments.1.widgetConfig.display": [
+          "removed",
+          "empty"
+        ]
+      },
+      "LD4-F4-65": {
+        "app-data.json environments.1.widgetConfig.display": [
+          "removed",
+          "empty"
+        ]
+      },
+      "LD4-P4-10": { "feature-flag.json": ["not published", "not JSON"] },
+      "LD4-G4-01": {
+        "feature-flag.json": ["emptied"],
+        "feature-flag.json publishingSystem": ["removed"],
+        "feature-flag.json publishingSystem.status": ["removed", "flipped"]
+      },
+      "TP4-T4-02": {
+        "form.json": ["not published", "emptied", "removed"],
+        "form.json id": ["removed", "other number"],
+        "form.json frameIdentificationType": ["removed", "other number"],
+        "form.json URI": ["removed", "empty"],
+        "tooltip.json formId": ["removed", "other number"]
+      },
+      "AT4-F4-20": {
+        "rules.json": ["not published", "emptied", "removed"],
+        "rules.json id": ["removed", "other number"],
+        "flow.json": ["removed"],
+        "flow.json name": ["removed"],
+        "flow.json name.1": ["removed", "empty"],
+        "flow.json stepsAttachedRules": ["removed", "emptied"],
+        "flow.json stepsAttachedRules.isDecisionStep": ["flipped"],
+        "flow.json stepsAttachedRules.attachedRule": ["removed"],
+        "flow.json stepsAttachedRules.attachedRule.id": [
+          "removed",
+          "other number"
+        ],
+        "flow.json stepsAttachedRules.attachedRule.ruleAction": ["removed"],
+        "flow.json stepsAttachedRules.attachedRule.ruleAction.type": [
+          "removed",
+          "empty"
+        ]
+      },
+      "C4X-01": { "flow.json": ["not published", "emptied"] },
+      "FL4-F4-01": { "flow.json": ["not published", "emptied"] },
+      "AT4-01": {
+        "flow.json id": ["removed", "other number"],
+        "flow.json stepsAttachedRules.attachedRule.ruleAction.toolDetails": [
+          "removed"
+        ],
+        "flow.json stepsAttachedRules.attachedRule.ruleAction.toolDetails.toolId": [
+          "removed",
+          "other number"
+        ]
+      },
+      "C4X-03": { "flow.json hideInWidget": ["flipped"] },
+      "FL4-F4-05": { "flow.json hideInWidget": ["flipped"] },
+      "FL4-F4-76": {
+        "flow.json stepsAttachedRules.attachedRule.ruleAction.toolDetails.stepId": [
+          "other number"
+        ]
+      },
+      "FL4-F4-23": { "flow-1001.json": ["emptied"] },
+      "FL4-F4-31": {
+        "flow-1001.json elementIdentificationType": ["removed", "other number"],
+        "flow-1001.json CSS": ["removed", "empty"]
+      },
+      "TP4-D-42": {
+        "tooltip.json": ["not published", "emptied", "removed"],
+        "tooltip.json name": ["removed", "empty"]
+      },
+      "TP4-T4-03": {
+        "tooltip.json elementIdentificationType": ["other number"]
+      },
+      "TP4-T4-01": { "tooltip.json scheduleEnabled": ["flipped"] },
+      "TP4-T4-06": {
+        "tooltip.json hoverMessage": ["removed"],
+        "tooltip.json hoverMessage.1": ["removed"]
+      },
+      "LN4-D-42": {
+        "launcher.json": ["not published", "emptied", "removed"],
+        "launcher.json name": ["removed", "empty"]
+      },
+      "LN4-L4-02": {
+        "launcher.json formId": ["removed", "other number"],
+        "launcher.json elementIdentificationType": ["other number"],
+        "launcher.json scheduleEnabled": ["flipped"]
+      },
+      "LN4-L4-01": {
+        "launcher.json launcherType": ["removed", "other number"],
+        "launcher.json flowId": ["removed", "other number"]
+      },
+      "LN4-L4-04": {
+        "launcher.json hoverMessage": ["removed"],
+        "launcher.json hoverMessage.1": ["removed"]
+      },
+      "VD4-D-42": {
+        "validation.json": ["not published", "emptied", "removed"],
+        "validation.json name": ["removed", "empty"]
+      },
+      "VD4-V4-02": { "validation.json formId": ["removed", "other number"] },
+      "VD4-V4-03": {
+        "validation.json elementIdentificationType": ["removed", "other number"]
+      },
+      "VD4-V4-08": {
+        "validation.json validators.type": ["removed", "other number"]
+      },
+      "AN4-D-42": {
+        "announcement.json": ["not published", "emptied", "removed"],
+        "announcement.json name": ["removed", "empty"]
+      },
+      "AN4-A4-10": { "announcement.json formId": ["removed", "other number"] },
+      "AN4-A4-12": { "announcement.json conditions": ["removed"] },
+      "AN4-A4-15": {
+        "announcement.json properties": ["removed"],
+        "announcement.json properties.1": ["removed"]
+      }
+    },
+    "nothing": {
+      "app-urls.json name": ["removed", "empty"],
+      "app-urls.json environments.1.name": ["removed", "empty"],
+      "app-data.json id": ["removed"],
+      "app-data.json name": ["removed", "empty"],
+      "app-data.json locales": ["removed", "emptied"],
+      "app-data.json locales.id": ["removed", "other number"],
+      "app-data.json locales.code": ["removed", "empty"],
+      "app-data.json locales.name": ["removed", "empty"],
+      "app-data.json locales.isDefault": ["removed", "flipped"],
+      "app-data.json environments.1.name": ["removed", "empty"],
+      "app-data.json environments.1.url": ["removed", "empty"],
+      "app-data.json environments.1.widgetConfig": ["removed"],
+      "app-data.json environments.1.widgetConfig.selectedSegments": ["removed"],
+      "app-data.json environments.1.widgetConfig.enabledForOtherUser": [
+        "removed",
+        "flipped"
+      ],
+      "feature-flag.json regExpUrl": ["removed"],
+      "feature-flag.json regExpUrl.key": ["removed", "empty"],
+      "feature-flag.json regExpUrl.status": ["flipped"],
+      "feature-flag.json publishingSystem.key": ["removed", "empty"],
+      "feature-flag.json segmentOnTool": ["removed"],
+      "feature-flag.json segmentOnTool.key": ["removed", "empty"],
+      "feature-flag.json segmentOnTool.status": ["removed", "flipped"],
+      "themes.json": ["not published", "emptied", "not JSON", "server error"],
+      "themes.json themes": ["removed", "emptied"],
+      "themes.json themes.id": ["removed", "other number"],
+      "themes.json themes.name": ["removed", "empty"],
+      "themes.json themes.isDefault": ["removed", "flipped"],
+      "themes.json themes.isOTB": ["removed", "flipped"],
+      "themes.json themes.style": ["removed"],
+      "themes.json themes.customCSS": ["removed"],
+      "themes.json themes.options": ["removed"],
+      "themes.json themes.options.buttons": ["removed"],
+      "themes.json themes.options.buttons.primary": ["removed"],
+      "themes.json themes.options.buttons.primary.fillColor": [
+        "removed",
+        "empty"
+      ],
+      "themes.json themes.options.buttons.primary.fontColor": [
+        "removed",
+        "empty"
+      ],
+      "themes.json themes.options.dialogs": ["removed"],
+      "themes.json themes.options.dialogs.dialogShape": ["removed"],
+      "themes.json themes.options.dialogs.dialogShape.fillColor": [
+        "removed",
+        "empty"
+      ],
+      "themes.json themes.options.typography": ["removed"],
+      "themes.json themes.options.typography.body": ["removed"],
+      "themes.json themes.options.typography.body.fontColor": [
+        "removed",
+        "empty"
+      ],
+      "themes.json themes.options.typography.body.fontFamily": [
+        "removed",
+        "empty"
+      ],
+      "themes.json themes.options.tooltip": ["removed"],
+      "themes.json themes.options.tooltip.icon": ["removed"],
+      "themes.json themes.options.tooltip.icon.iconType": ["removed", "empty"],
+      "themes.json themes.options.launcher": ["removed"],
+      "themes.json themes.options.launcher.icon": ["removed"],
+      "themes.json themes.options.launcher.icon.iconType": ["removed", "empty"],
+      "themes.json defaultStyle": ["removed"],
+      "form.json name": ["removed", "empty"],
+      "form.json formIdentification": ["removed"],
+      "segments.json id": ["removed", "other number"],
+      "segments.json name": ["removed", "empty"],
+      "segments.json conditions.type": ["removed", "empty"],
+      "segments.json conditions.key": ["removed", "empty"],
+      "segments.json conditions.value": ["removed", "emptied", "empty"],
+      "segments.json conditions.relation": ["removed", "empty"],
+      "segments.json conditions.category": ["removed", "empty"],
+      "segments.json announcements": ["removed", "emptied", "other number"],
+      "rules.json name": ["removed", "empty"],
+      "rules.json rule": ["removed"],
+      "rules.json ruleContextPool": ["removed"],
+      "rules.json executeOn": ["removed", "empty"],
+      "rules.json attachedTools": ["removed"],
+      "flow.json hideInWidget": ["removed"],
+      "flow.json stepsAttachedRules.id": ["removed", "other number"],
+      "flow.json stepsAttachedRules.isDecisionStep": ["removed"],
+      "flow.json stepsAttachedRules.attachedRule.ruleAction.toolDetails.stepId": [
+        "removed"
+      ],
+      "flow.json stepsAttachedRules.attachedRule.ruleAction.metaData": [
+        "removed"
+      ],
+      "flow.json stepsAttachedRules.attachedRule.ruleAction.metaData.action": [
+        "removed",
+        "empty"
+      ],
+      "flow.json stepsAttachedRules.attachedRule.ruleAction.metaData.frequency": [
+        "removed",
+        "empty"
+      ],
+      "flow-1001.json": ["removed"],
+      "flow-1001.json id": ["removed", "other number"],
+      "flow-1001.json title": ["removed", "empty"],
+      "flow-1001.json stepType": ["removed", "empty"],
+      "flow-1001.json formId": ["removed", "other number"],
+      "tooltip.json scheduleEnabled": ["removed"],
+      "tooltip.json type": ["removed", "other number"],
+      "tooltip.json tooltipAppearance": ["removed", "empty"],
+      "launcher.json scheduleEnabled": ["removed"],
+      "launcher.json type": ["removed", "other number"],
+      "launcher.json stepId": ["removed", "other number"],
+      "launcher.json showButton": ["removed", "flipped"],
+      "launcher.json buttonLabelMessage": ["removed", "empty"],
+      "launcher.json hoverMessage.1": ["empty"],
+      "validation.json scheduleEnabled": ["removed"],
+      "validation.json triggers": ["removed"],
+      "validation.json validators.id": ["removed", "other number"],
+      "announcement.json id": ["removed", "other number"],
+      "announcement.json priority": ["removed", "other number"],
+      "announcement.json isAlert": ["removed"],
+      "announcement.json properties.1.title": ["removed", "empty"],
+      "knowledge-content.json": [
+        "not published",
+        "emptied",
+        "not JSON",
+        "server error"
+      ],
+      "onboarding.json": [
+        "not published",
+        "emptied",
+        "not JSON",
+        "server error"
+      ],
+      "page and release": [
+        "page: another path",
+        "element #new: missing",
+        "element #new: not drawn",
+        "element #save: missing",
+        "element #save: not drawn",
+        "element #field: missing",
+        "element #field: not drawn",
+        "release 4.29.20"
+      ]
+    }
+  }
+}

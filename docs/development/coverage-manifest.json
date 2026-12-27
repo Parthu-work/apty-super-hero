@@ -290,7 +290,11 @@
       "SB4-01/4x",
       "SB4-02/4x",
       "SB5-01/5x",
-      "SB5-02/5x"
+      "SB5-02/5x",
+      "AT5-06/5x",
+      "AT4-01/4x",
+      "LD5-05/5x",
+      "LD4-D-43/4x"
     ],
     "2": [
       "TI5-01",
@@ -20324,6 +20328,131 @@
       ],
       "note": "",
       "symptoms": ["S-LAUNCH", "S-STEP"]
+    },
+    {
+      "id": "AT5-06/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "The rule's action names this workflow's sourceId; another published workflow starts instead, and an unpublished one starts nothing.",
+      "decidedBy": "F",
+      "group": "Auto-trigger",
+      "status": "verified",
+      "ruleIds": ["AT5-06"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "7136bd44",
+          "path": "packages/apps/player/src/main-content-script/tool-items/workflow/workflow-autotrigger.service.ts",
+          "from": 188,
+          "to": 197,
+          "what": "starts the workflow the action names",
+          "sha256": "8a5cafed21647169584dc6eb74dbac930a10c520f3d5be9294de538e9ceac12c"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "7136bd44",
+          "path": "packages/libs/client/workflow-engine/src/run/workflow-engine.service.ts",
+          "from": 519,
+          "to": 535,
+          "what": "aborts when no visible workflow has the id",
+          "sha256": "84a212da4c8caec5387b5d36525f6aaddbe9fb6e3ef1ab436fbe26e5f14012f0"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-AUTO"]
+    },
+    {
+      "id": "AT4-01/4x",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "The rule's action names this flow's id; another published flow starts instead, and an unknown id shows the flow-error message.",
+      "decidedBy": "F",
+      "group": "Auto-trigger",
+      "status": "verified",
+      "ruleIds": ["AT4-01"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/app/rule-engine/rule-engine.effects.ts",
+          "from": 256,
+          "to": 331,
+          "what": "plays the flow the action names",
+          "sha256": "456a4cea72fc0cd5174a16796460e4d3df4ccf1e7782ff8169979ce496d7a0e4"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/player-ui/body/content/tool-list/flows/flows.effects.ts",
+          "from": 574,
+          "to": 601,
+          "what": "an unknown flow shows the error message",
+          "sha256": "d35ce24c6f0f69d1fc2ce22f28f398a415358be13476439ff119f300d3898b9c"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-AUTO"]
+    },
+    {
+      "id": "LD5-05/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "theme.json, rule.json or segment.json answers an error or no JSON: the player goes on with an empty one.",
+      "decidedBy": "F",
+      "group": "Load",
+      "status": "verified",
+      "ruleIds": ["LD5-05"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "7136bd44",
+          "path": "packages/libs/shared/axios-client/src/axios-client.ts",
+          "from": 74,
+          "to": 144,
+          "what": "an error or a body that fails its check gives the fallback",
+          "sha256": "864454f04a6b81316db33ba6c785f127e8cdb94b424de062455df99b278f0c4d"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "7136bd44",
+          "path": "packages/apps/player/src/main-content-script/themes/themes.service.ts",
+          "from": 28,
+          "to": 40,
+          "what": "the themes read, and mapThemes throws when the default one is missing",
+          "sha256": "3fc2910e7e20a6544b8001c6aae618ac0737ca8cfcc56a7624303214c53daa63"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-WIDGET", "S-LIST", "S-AUTO", "S-LAUNCH", "S-STEP"]
+    },
+    {
+      "id": "LD4-D-43/4x",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "form.json, rules.json or segments.json answers an error: the player goes on with an empty one.",
+      "decidedBy": "F",
+      "group": "Load",
+      "status": "verified",
+      "ruleIds": ["LD4-D-43"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/api/http.ts",
+          "from": 262,
+          "to": 285,
+          "what": "an error gives the fallback content",
+          "sha256": "ee986782725389944c24d0b627256bfa9f03a179d2155975e7388442bd5e60d5",
+          "release": {
+            "from": 320,
+            "to": 343,
+            "sha256": "5773cd8d25ea1eec55be251d402c6b1d2e5501ca03311851cbdf99ccc6696f5a",
+            "note": "Same behaviour: the release only adds player-log calls (PROD_LOGS_FROM)."
+          }
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-WIDGET", "S-LIST", "S-AUTO", "S-LAUNCH", "S-STEP"]
     }
   ],
   "examined": [

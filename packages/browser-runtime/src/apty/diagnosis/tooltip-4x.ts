@@ -109,6 +109,7 @@ export function runTooltip4x(input: Tool4xInput): GroupOutput {
         family: "TP4",
         noun: "tooltip",
         file: "tooltip.json",
+        dropped: { ruleId: "TP4-T4-06", condition: "T4-06" },
       }),
     );
   }

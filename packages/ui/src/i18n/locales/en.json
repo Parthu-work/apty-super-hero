@@ -2005,9 +2005,10 @@
     "scoreGrade": "{{score}} · {{grade}}"
   },
   "checkPack": {
-    "namedAsNearest": "No {{kind}} is named “{{typed}}”: this checks “{{name}}”, the nearest published name. If you meant another, give its full name.",
+    "namedAsNearest": "No {{kind}} is named “{{typed}}”: this checks “{{name}}”, the nearest published name. If “{{typed}}” is the exact name, it is not published in this environment.",
+    "saidKind": "No {{said}} is named “{{name}}”: it is a published {{kind}}, and this checks it.",
     "onlyOne": "This checks “{{name}}”, the only published {{kind}}.",
-    "namedAs": "No {{kind}} is named “{{typed}}”: this checks “{{name}}”, the only one whose name contains it. If you meant another, give its full name.",
+    "namedAs": "No {{kind}} is named “{{typed}}”: this checks “{{name}}”, the only one whose name contains it. If “{{typed}}” is the exact name, it is not published in this environment.",
     "notInVersion": {
       "title": "{{featureTitle}} in Apty {{version}}",
       "status": "Not in Apty {{version}}",
@@ -2365,6 +2366,8 @@
       "startOnOtherPage": "✗ “{{name}}” starts at step {{start}}, whose element is on another page",
       "noStepHere": "✗ No step of “{{name}}” has its element on this page",
       "autoTriggerSteps": "{{count}} auto-trigger step(s)",
+      "autoTriggerOther": "✗ Its auto-trigger starts “{{other}}” instead",
+      "autoTriggerNoTarget": "✗ Its auto-trigger starts workflow {{target}}, which is not published",
       "autoTriggerNone": "✗ “{{name}}” has no auto-trigger step",
       "autoTriggerUnused": "✗ “{{name}}” has auto-trigger fields on the workflow, which the 5.x player does not read, and no auto-trigger step",
       "autoTriggerRuleTrue": "✓ Auto-trigger rule “{{rule}}” true on this page",
@@ -2385,6 +2388,11 @@
       "localesNoneEnabled": "✗ No enabled language: the player stops",
       "localesMissing": "✗ application-locales.json is not published: the player stops",
       "localeStringsMissing": "✗ {{file}} is not published: the player stops",
+      "localeStringsBroken": "✗ The strings in {{file}} {{what}}: the player stops",
+      "localesDropped": "✗ The player drops every language ({{what}}) and stops",
+      "localesBroken": "✗ application-locales.json is not valid JSON: the player stops",
+      "localeNoCode": "✗ The default language has no code: the player stops",
+      "localesUnread": "? The content host answered HTTP {{httpStatus}} for {{file}}: if the player gets the same, it stops",
       "themeSystem": "Default theme is one of Apty's built-in themes",
       "themeMissing": "✗ The default theme is in neither theme.json nor Apty's built-in themes: the player stops",
       "oldPlayerDropsFiles": "✗ Player {{release}} rejects all of {{files}}: values older players do not know",
@@ -2504,6 +2512,10 @@
       "CNV-02": {
         "summary": "No {{kind}} named “{{name}}” is published in this environment.",
         "fix": "Publish it to the environment the user is on, or give its exact name or sourceId."
+      },
+      "CNV-02-notThere": {
+        "summary": "No {{kind}} is published in this environment: {{file}} was never published (404).",
+        "fix": "Publish it to the environment the user is on; each environment has its own published content."
       },
       "CNV-02-none": {
         "summary": "No {{kind}} is published in this environment: {{file}} is an empty list.",
@@ -2836,8 +2848,12 @@
         "summary": "The player is not switched on for {{env}}, so the widget does not show.",
         "fix": "In 4.x Admin, turn the player on for this environment, publish and reload."
       },
+      "C4X-01-notThere": {
+        "summary": "No flow is published in this environment: flow.json was never published (404).",
+        "fix": "In 4.x Studio, publish the flow to this environment, then reload."
+      },
       "C4X-01": {
-        "summary": "flow.json is an empty list: no flow is published in this environment.",
+        "summary": "No flow is published in this environment: flow.json is an empty list.",
         "fix": "In 4.x Studio, publish the flow to this environment, then reload."
       },
       "C4X-02": {
@@ -2891,6 +2907,14 @@
       "AT5-01": {
         "summary": "“{{name}}” has no auto-trigger step, so the player never starts it by itself.",
         "fix": "In Studio, attach an auto-trigger rule to the step that should open, and publish again."
+      },
+      "AT5-06": {
+        "summary": "The auto-trigger of “{{name}}” starts workflow {{target}}, which is not published, so nothing starts.",
+        "fix": "In Studio, attach the auto-trigger rule to the step again so it starts this workflow, and publish."
+      },
+      "AT5-06-other": {
+        "summary": "The auto-trigger of “{{name}}” starts “{{other}}”, not “{{name}}”.",
+        "fix": "In Studio, attach the auto-trigger rule to the step again so it starts this workflow, and publish."
       },
       "AT5-01-unused": {
         "summary": "“{{name}}” has auto-trigger fields on the workflow itself, but the 5.x player reads only auto-trigger steps, and it has none.",
@@ -2947,6 +2971,26 @@
       "LD5-C-1": {
         "summary": "This page runs player {{release}}, which rejects all of {{files}}: they hold values players before 5.2.2 do not know (EVERY_TIME, CUSTOM_SCRIPT), so everything in those files is missing.",
         "fix": "Update the player to 5.2.2 or later (republish the extension through GPO, or pin a newer version for the injected environments), or remove those values from the content and publish."
+      },
+      "LD5-03-stringsBroken": {
+        "summary": "The default language's player strings ({{file}}) {{what}}, so the player stops (“No locale resources found”) and shows nothing.",
+        "fix": "Ask Apty to publish the language's player strings to the content CDN, or set a default language that has them, then reload the page."
+      },
+      "LD5-03-stringsPartial": {
+        "summary": "The default language's player strings ({{file}}) {{what}}, so the player stops (“No locale resources found”) and shows nothing.",
+        "fix": "Ask Apty to publish the language's player strings to the content CDN, or set a default language that has them, then reload the page."
+      },
+      "LD5-03-dropped": {
+        "summary": "The player drops every language in application-locales.json ({{what}}), so it has none and stops (“No language found”).",
+        "fix": "In Admin, save the application's languages again and publish."
+      },
+      "LD5-03-broken": {
+        "summary": "application-locales.json is not valid JSON, so the player has no language and stops (“No language found”).",
+        "fix": "In Admin, publish the application's languages again, then reload the page."
+      },
+      "LD5-03-noCode": {
+        "summary": "The default language in application-locales.json has no code, so the player finds no strings for it, stops (“No locale resources found”) and shows nothing.",
+        "fix": "In Admin, add the language to the application again and publish."
       },
       "LD5-03-strings": {
         "summary": "The default language's player strings ({{file}}) are not published, so the player stops (“No locale resources found”) and shows nothing.",

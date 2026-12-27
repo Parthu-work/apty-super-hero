@@ -14,6 +14,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
+import { PLAYER_STRINGS, playerLanguage } from "../golden/player-strings.mjs";
 import {
   launchBrowser,
   ROOT,
@@ -131,15 +132,12 @@ const LAYOUT = {
   locales: [{ locale: "fr", translations: {} }],
 };
 
-const LOCALE = (localeCode, extra = {}) => ({
-  id: `1a000000-0000-7000-8000-0000000000${localeCode === "en" ? "01" : "02"}`,
-  localeCode,
-  name: localeCode,
-  enabled: true,
-  isDefault: localeCode === "en",
-  rtl: false,
-  ...extra,
-});
+const LOCALE = (localeCode, extra = {}) =>
+  playerLanguage(localeCode, {
+    id: `1a000000-0000-7000-8000-0000000000${localeCode === "en" ? "01" : "02"}`,
+    isDefault: localeCode === "en",
+    ...extra,
+  });
 
 function routes() {
   const appUrls = JSON.parse(files["app-urls.json"]).map((application) => ({
@@ -166,7 +164,7 @@ function routes() {
     [`${tenant}/content-config.json`]: "{}",
     [`${tenant}/app-urls.json`]: JSON.stringify(appUrls),
     [`${app}/app-data.json`]: files["app-data.json"],
-    "/locales/en.json": "{}",
+    "/locales/en.json": JSON.stringify(PLAYER_STRINGS),
     [`${app}/application-locales.json`]: JSON.stringify([LOCALE("en")]),
     [userPath]: "{}",
     ...Object.fromEntries(

@@ -170,6 +170,23 @@ describe.each(VERSIONS)("the item of a message, %s", (version) => {
     expect(missed).toEqual([]);
   });
 
+  it("checks the item under its own kind when the message calls it another", async () => {
+    const got = await ask(
+      'the "Start the tour" tooltip is not showing',
+      version,
+    );
+    expect(got.name).toBe("Start the tour");
+    expect(got.result).toMatchObject({
+      subject: { kind: "launcher" },
+      saidKind: "tooltip",
+    });
+    const same = await ask('the "Save hint" tooltip is not showing', version);
+    expect(same.result?.saidKind).toBeUndefined();
+    const gone = await ask('the "Month end" tooltip is not showing', version);
+    expect(gone.result?.saidKind).toBeUndefined();
+    expect(gone.result?.subject.kind).toBe("tooltip");
+  });
+
   it("asks which one, or scans them all, when the message names none", async () => {
     const wordings = Object.values(WORD).flatMap((word) =>
       [

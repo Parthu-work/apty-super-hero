@@ -158,7 +158,27 @@ function validatorVerdicts(
       );
     }
   }
+  const skipped = (
+    ruleId: string,
+    condition: string,
+    check: string,
+    holds: string,
+  ) =>
+    out.push({
+      finding: {
+        ...row(ruleId, condition, "Element", subject),
+        label: `The ${check} check has ${holds}`,
+        status: "unknown",
+        candidate: true,
+        reason: `The ${check} check is on but has no ${holds}, so the player skips it and lets every value pass it.`,
+        fix: `In Studio, give the ${check} check its ${holds}, then publish and reload.`,
+      },
+      neverPasses: false,
+    });
   const regex = text(item.regexValidator);
+  if (item.isRegexValidatorEnabled === true && !regex) {
+    skipped("VD5-V5-09", "V5-09", "format", "regular expression");
+  }
   if (item.isRegexValidatorEnabled === true && regex) {
     const outcome = input.evidence.validatorRegex?.[regex] ?? "unavailable";
     const base = row("VD5-V5-09", "V5-09", "Element", subject);
@@ -190,6 +210,9 @@ function validatorVerdicts(
     );
   }
   const script = text(item.customScriptValidator);
+  if (item.isCustomScriptValidatorEnabled === true && !script) {
+    skipped("VD5-V5-07", "V5-07", "custom", "script");
+  }
   if (item.isCustomScriptValidatorEnabled === true && script) {
     const base = row("VD5-V5-07", "V5-07", "Element", subject);
     const label = "The custom validator can pass";
@@ -367,7 +390,7 @@ export function runValidation5x(input: ToolGroupInput): GroupOutput {
               candidate: true,
               reason: `"${namesOf(item)[0] ?? subject}" has no validator, so every value is valid: it never marks the field and never blocks anything.`,
               fix: "In Studio, add a validator with the check and its message, then publish and reload.",
-              evidence: ["validation.json: validators is empty"],
+              evidence: ["validation.json: no check is on"],
             },
           ]
         : []),

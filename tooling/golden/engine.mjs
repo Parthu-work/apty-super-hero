@@ -121,7 +121,9 @@ const served = (name, json) =>
   json === undefined
     ? notPublished(name)
     : typeof json === "string"
-      ? { name, status: "ok", httpStatus: 200, text: json }
+      ? name.endsWith(".json")
+        ? { name, status: "unparsable", httpStatus: 200 }
+        : { name, status: "ok", httpStatus: 200, text: json }
       : json?.$status
         ? { name, status: json.$status, httpStatus: json.httpStatus }
         : {
