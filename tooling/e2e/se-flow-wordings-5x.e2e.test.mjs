@@ -23,7 +23,7 @@ describe("plain sentences with no AI key, 5.x", () => {
     [
       "OVER_VISIBLE",
       "the Lead source help tooltip is visible to the wrong users",
-      "The rules of “Lead source help”",
+      "Why “Lead source help” shows more widely than it should",
     ],
     ["SOME_PAGES", "Lead source help shows on one page but not another", TIP],
     ["LATE", "Lead source help appears late", TIP],
