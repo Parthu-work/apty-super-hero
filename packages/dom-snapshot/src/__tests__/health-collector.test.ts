@@ -76,18 +76,17 @@ describe("collectDomHealthSnapshot — element counts", () => {
     ).join("");
     setHtml(buttons);
 
-    const snapshot = await collectDomHealthSnapshot(
-      document,
-      process.env.DOM_SNAPSHOT_INSTRUMENTED ? { timeBudgetMs: 60_000 } : {},
-    );
+    // Only the time budget is raised: a slow machine must not look like a cap.
+    const snapshot = await collectDomHealthSnapshot(document, {
+      timeBudgetMs: 60_000,
+    });
 
     expect(snapshot.counts.interactiveElements).toBe(400);
     expect(snapshot.elementReports).toHaveLength(400);
     expect(snapshot.analysisCoverage.capped).toBe(false);
     expect(snapshot.analysisCoverage.candidatesFound).toBe(400);
     expect(snapshot.analysisCoverage.candidatesAnalyzed).toBe(400);
-    // 400 elements under coverage on a CI runner can pass the default 5 s.
-  }, 20_000);
+  }, 60_000);
 
   it("reports an explicit, honest cap when the runaway-safety ceiling is configured low and hit", async () => {
     const buttons = Array.from(
