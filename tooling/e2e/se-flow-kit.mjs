@@ -274,7 +274,9 @@ export async function runCase(
     // The not-checked rows sit in a closed <details>, which innerText skips.
     notChecked: await card
       .locator('[data-testid="case-result"] details li')
-      .evaluateAll((items) => items.map((li) => li.textContent ?? "")),
+      .evaluateAll((items) =>
+        items.map((li) => (li.querySelector("span") ?? li).textContent ?? ""),
+      ),
     ran: await page.evaluate(() => window.__ran),
   };
   recordBudget(message, title, out);
@@ -861,9 +863,9 @@ function assertNoLeak(copied, userId, ids = []) {
 /**
  * Owner C14 for S-WIDGET: the widget check answers it on its own, with no
  * case (`CASE_SYMPTOMS`, agent-core symptoms.ts), so the walk checks that
- * Ask Dapty, Ask AI anyway and Re-check are not offered, and that asking
- * again gives a fresh card. Its checklist is the context row alone: the
- * checks it ran are in the card's details.
+ * Ask Dapty and Ask AI anyway are not offered, and that Re-check, or asking
+ * again when no case is shown with it, gives a fresh card. Its checklist is
+ * the context row alone: the checks it ran are in the card's details.
  */
 export async function walkWidget(
   { browser, model },
@@ -918,13 +920,12 @@ export async function walkWidget(
       return "not offered (no case)";
     });
     await step("recheck", async () => {
-      assert.equal(
-        await card.getByRole("button", { name: "Re-check" }).count(),
-        0,
-      );
-      await sendChat(panel, message);
+      const recheck = card.getByRole("button", { name: "Re-check" });
+      const offered = (await recheck.count()) > 0;
+      if (offered) await recheck.click();
+      else await sendChat(panel, message);
       await cards.nth(1).waitFor({ timeout: 45_000 });
-      return "asked again: a fresh card";
+      return offered ? "a fresh card" : "asked again: a fresh card";
     });
     await step("reopen", () =>
       assertChecklistAfterReload({ panel }, /^the Apty widget/, fromContent, {

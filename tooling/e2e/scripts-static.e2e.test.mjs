@@ -91,6 +91,17 @@ before(async () => {
     },
   });
   files["rule.json"] = JSON.stringify(rules);
+  // A named item's check reports only the page keys its own rules read.
+  files["workflow.json"] = JSON.stringify(
+    JSON.parse(files["workflow.json"]).map((workflow) =>
+      workflow.locales?.some(({ name }) => name === "Create a lead")
+        ? {
+            ...workflow,
+            visibilityRuleId: "01000000-0000-7000-8000-0000000000c2",
+          }
+        : workflow,
+    ),
+  );
   const tenant = `/tenant-${TENANT}`;
   const app = `${tenant}/app-${APP}`;
   // The UAT environment lists the test page's origin, so the page URL picks it.

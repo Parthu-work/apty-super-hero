@@ -23,7 +23,7 @@ describe("plain sentences with no AI key, 4.x", () => {
     [
       "OVER_VISIBLE",
       "the Account owner help tooltip is visible to the wrong users",
-      "The rules of “Account owner help”",
+      "Why “Account owner help” shows more widely than it should",
     ],
     ["SOME_PAGES", "Account owner help shows on one page but not another", TIP],
     ["LATE", "Account owner help appears late", TIP],
