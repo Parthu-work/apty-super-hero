@@ -901,6 +901,10 @@ describe("Phase 3, 4.x: each symptom and its decided cause", () => {
   });
 
   it("owner 3b-F3: choose Checklist on 4.x, then Re-check runs onboarding again with no question; the reopened chat keeps the version note", async () => {
+    content.overrides.set(
+      `${env}/onboarding.json`,
+      JSON.stringify([{ ...TASK, name: { 1: "Sales workflow basics" } }]),
+    );
     const title =
       "Why the onboarding task “Sales workflow basics” may not show or tick";
     const run = await runCase(harness(), {
@@ -973,21 +977,18 @@ describe("Phase 3, 4.x: each symptom and its decided cause", () => {
 });
 
 describe("Phase 3, 4.x: the union, A-10, the IDs, a how-to and Re-check", () => {
-  it("the union: 'the popup keeps showing' runs the announcement and the auto-start rows", async () => {
+  it("'the popup keeps showing' runs the checks of what the name is: an announcement", async () => {
     const run = await phase3Case("/crm/app.html", {
       message: "the 'Quarter close' popup keeps showing",
-      // The workflow titles come first (Phase 3 step 4, the titles).
-      title: "Why “Quarter close” may not start by itself",
+      title: "Why “Quarter close” may not be visible",
     });
     assert.ok(families(run).has("AN4"), seen(run));
-    // The kit's flow.json has no flow of that name, so the auto-start side
-    // decides at FL4-F4-01 and has no auto-trigger rule to read.
-    assertIssue(run, "FL4-F4-01");
-    assert.match(run.text, /No flow named "Quarter close" is in flow\.json/);
+    // It is published as an announcement, so "no flow has that name" is no cause.
+    assert.ok(!run.issues.includes("FL4-F4-01"), seen(run));
     for (const file of ["announcement.json", "flow.json"]) {
       assert.ok(
         run.requests.some((r) => r.path === `${env}/${file}`),
-        `${file} read for the union`,
+        `${file} read to find what has the name`,
       );
     }
   });

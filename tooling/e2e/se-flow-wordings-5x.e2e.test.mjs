@@ -37,10 +37,15 @@ describe("plain sentences with no AI key, 5.x", () => {
     [
       "REPEATS",
       "the announcement repeats for some users only",
-      /^Visibility check/,
+      "Why “Quarter close reminder” may not be visible",
       { userId: "u-1" },
     ],
-    ["DOES_NOTHING", "clicking the launcher does nothing", /^Visibility check/],
+    [
+      "DOES_NOTHING",
+      "clicking the launcher does nothing",
+      // The only launcher published, so the one meant.
+      "Why “Start: Create a lead” may not be visible",
+    ],
     ["SCRIPT", "custom validator always passes", "Errors and logs"],
     ["LOAD", "Apty does not load at all", WIDGET_CARD],
     ["CLIENT_OLD", "users still have an old Apty Client", WIDGET_CARD],

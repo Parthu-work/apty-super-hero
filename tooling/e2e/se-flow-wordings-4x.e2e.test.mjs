@@ -40,7 +40,12 @@ describe("plain sentences with no AI key, 4.x", () => {
       /^Visibility check/,
       { userId: "u-1" },
     ],
-    ["DOES_NOTHING", "clicking the launcher does nothing", /^Visibility check/],
+    [
+      "DOES_NOTHING",
+      "clicking the launcher does nothing",
+      // The only launcher published, so the one meant.
+      "Why “Start lead tour” may not be visible",
+    ],
     ["SCRIPT", "custom validator always passes", "Errors and logs"],
     ["LOAD", "Apty does not load at all", WIDGET_CARD],
     ["CLIENT_OLD", "users still have an old Apty Client", WIDGET_CARD],

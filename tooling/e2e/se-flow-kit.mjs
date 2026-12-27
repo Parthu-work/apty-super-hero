@@ -1144,15 +1144,15 @@ export async function answerWithNoKey(
   };
   const whichItem = panel.getByTestId("which-item");
   await settled(result.or(handoff).or(picker).or(lookup).or(whichItem));
+  if (press) {
+    await picker.waitFor();
+    await press(picker);
+    await settled(result.or(handoff).or(whichItem));
+  }
   if (pickItem) {
     await whichItem.waitFor();
     await pickItem(whichItem);
     await settled(result);
-  }
-  if (press) {
-    await picker.waitFor();
-    await press(picker);
-    await settled(result.or(handoff));
   }
   const end = (await result.count())
     ? "check"

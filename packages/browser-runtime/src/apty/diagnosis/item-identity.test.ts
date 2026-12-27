@@ -268,6 +268,61 @@ describe.each(VERSIONS)("the item of a message, %s", (version) => {
     expect(got.asked).toMatchObject({ notListed: true, total: 4 });
   });
 
+  it("asks which one when a checklist's name is not published, and does not drop the name", async () => {
+    const intakeOf = async (
+      _context: unknown,
+      { symptoms }: { symptoms: Intake["symptoms"] },
+    ) =>
+      ({
+        symptoms,
+        groups: [],
+        fields: [{ field: "version", value: version }],
+        missing: [],
+        openPage: false,
+        userCopyStep: false,
+        ready: true,
+      }) as unknown as Intake;
+    const got = await ask("the Sales basics checklist isn't showing", version, {
+      more: { intakeOf },
+    });
+    expect(got.tool).toBe("which_item");
+    expect(got.names?.sort()).toEqual(NAMES.checklist);
+  });
+
+  it("answers from the files as they are now, not from the case's copy of an earlier question", async () => {
+    const reads: unknown[] = [];
+    const filesOf = async (
+      _context: unknown,
+      _id: unknown,
+      names: readonly string[],
+      options?: { fresh?: boolean },
+    ): Promise<ClientEvidence> => {
+      const { file } = kindFiles(version, "tooltip");
+      const first = reads.length === 0;
+      if (names.includes(file)) reads.push(options);
+      // The case's copy is from before the tooltip was published.
+      return {
+        ...evidenceOf(version, {
+          tooltip:
+            options?.fresh === false
+              ? ["Save hint"]
+              : ["Save hint", "First login hint"],
+        }),
+        ...(first ? {} : { fromReplay: true }),
+      };
+    };
+    const got = await ask(
+      "the First login hint tooltip is not showing",
+      version,
+      { more: { filesOf } },
+    );
+    expect(got.result?.verdict.causes.map((c) => c.ruleId)).not.toContain(
+      version === "5.x" ? "CNV-02" : "C4X-02",
+    );
+    // Asked for once more in the case, and not again after that.
+    expect(reads.filter((o) => o === undefined)).toHaveLength(2);
+  });
+
   it("reads no content file before Run checks with ask-first on", async () => {
     const intakeOf = async (
       _context: unknown,

@@ -67,7 +67,7 @@ describe("what plain text cannot settle, 5.x", () => {
     await page.close();
   });
 
-  it("two clicks in the picker start the picked check on the picked item, axe clean", async () => {
+  it("the kind, the problem and the item, each one click, start the picked check, axe clean", async () => {
     const page = await site.open("/a.html");
     const answer = await answerWithNoKey(
       site,
@@ -82,9 +82,12 @@ describe("what plain text cannot settle, 5.x", () => {
             .press("Enter");
           await picker.getByRole("button", { name: /skips/i }).press("Enter");
         },
+        pickItem: (card) =>
+          card.getByRole("button", { name: /^Take a tour/ }).press("Enter"),
       },
     );
     assert.equal(answer.end, "check", answer.text);
+    assert.match(answer.title, /Take a tour/);
     await answer.panel.close();
     await page.close();
   });

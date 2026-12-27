@@ -226,6 +226,7 @@ import {
   handoffIn,
   hasKindWord,
   isAboutAllOfKind,
+  isBesideKind,
   kindChoicesIn,
   mayHoldName,
   namesAptySubject,
@@ -1627,26 +1628,37 @@ async function nameEvidence(
 /**
  * Each file is asked for once a pass, with the pass's own freshness; a file
  * asked for again in the same pass comes from the case's cache, so Re-check
- * reads every file fresh exactly once whichever step reads it first.
+ * reads every file fresh exactly once whichever step reads it first. When
+ * the first read was made before the case was pinned, the case's own copy is
+ * an earlier question's, maybe from before a publish: it is asked for with
+ * the pass's freshness too.
  */
 function readingOncePerPass(sources: ResponderSources): ResponderSources {
   const filesOf = sources.filesOf;
   if (!filesOf) return sources;
   const asked = new Set<string>();
+  const inCase = new Set<string>();
   return {
     ...sources,
     filesOf: async (context, extensionId, names, options) => {
       const first = names.filter((name) => !asked.has(name));
       const again = names.filter((name) => asked.has(name));
       for (const name of first) asked.add(name);
-      const readFirst = (wanted: readonly string[]) =>
-        options
+      const readFirst = async (wanted: readonly string[]) => {
+        const got = await (options
           ? filesOf(context, extensionId, wanted, options)
-          : filesOf(context, extensionId, wanted);
+          : filesOf(context, extensionId, wanted));
+        if (got.fromReplay) for (const name of wanted) inCase.add(name);
+        return got;
+      };
       if (again.length === 0) return readFirst(names);
-      const cached = await filesOf(context, extensionId, again, {
+      const held = await filesOf(context, extensionId, again, {
         fresh: false,
       });
+      const cached =
+        held.fromReplay && again.some((name) => !inCase.has(name))
+          ? await readFirst(again)
+          : held;
       if (first.length === 0) return cached;
       const read = await readFirst(first);
       const envId = read.envId ?? cached.envId;
@@ -1888,7 +1900,9 @@ async function withItem(
     case "nothingListed":
       return { route: unnamed };
     case "ask":
-      return open ? { ask: identity.items, ...known } : { route: unnamed };
+      return open || (name && isBesideKind(input, name))
+        ? { ask: identity.items, ...known }
+        : { route: unnamed };
     case "item":
       if (identity.only && !open) return { route: unnamed };
       return {
