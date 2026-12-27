@@ -97,6 +97,31 @@ export interface AptyPageConfig {
   inFrame?: boolean;
 }
 
+/** Why Chrome let the extension read nothing of the page. */
+export type PageRefusal =
+  | "not-readable"
+  | "restricted-page"
+  | "page-blocked"
+  | "page-error";
+
+const STORES =
+  /^https:\/\/(?:chromewebstore\.google\.com|chrome\.google\.com\/webstore)(?:[/?#]|$)/;
+
+/** @internal Chrome's own message, and the address it is about, as one of the reasons an SE can act on. */
+export function refusalOf(url: string, message = ""): PageRefusal {
+  if (/showing error page/i.test(message)) return "page-error";
+  if (/ExtensionsSettings policy|blocked by .*policy/i.test(message)) {
+    return "page-blocked";
+  }
+  return (url && !/^(?:https?|file):/i.test(url)) ||
+    STORES.test(url) ||
+    /extensions gallery|(?:chrome|edge|about|devtools|chrome-extension):\/\//i.test(
+      message,
+    )
+    ? "restricted-page"
+    : "not-readable";
+}
+
 /** A Client the page runs, whose config file could not be read (A-14). */
 export interface ClientConfigUnreadable {
   ok: false;
@@ -112,7 +137,7 @@ export type AptyPageProbe =
   | {
       ok: false;
       /** `loading`: nothing yet, and the document has not finished loading (A-27). */
-      reason: "no-apty" | "no-config" | "not-readable" | "loading";
+      reason: "no-apty" | "no-config" | "loading" | PageRefusal;
     }
   | ClientConfigUnreadable;
 
@@ -614,15 +639,25 @@ export function tabAptyPage(tabId: number): AptyPage {
         const pageUrl = tab.url ?? "";
         const candidates = await clientCandidates().catch(() => []);
         const read = async () => {
+          let refused: string | undefined;
+          const noting = (error: unknown) => {
+            refused ??= error instanceof Error ? error.message : String(error);
+            return undefined;
+          };
           const [frames, isolated] = await Promise.all([
-            mainWorldFrames(tabId).catch(() => undefined),
+            mainWorldFrames(tabId).catch(noting),
             run(tabId, "ISOLATED", readIsolatedWorldInPage, [candidates]).catch(
-              () => undefined,
+              noting,
             ),
           ]);
           const main = frames?.top;
           if (!main && !isolated) {
-            return { probe: { ok: false, reason: "not-readable" } as const };
+            return {
+              probe: {
+                ok: false,
+                reason: refusalOf(pageUrl, refused),
+              } as const,
+            };
           }
           return {
             probe: probeFromFacts(main, isolated, pageUrl, frames?.children),

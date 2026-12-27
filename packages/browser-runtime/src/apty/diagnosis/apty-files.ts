@@ -165,52 +165,72 @@ const CLIENT_OFF: ClientEvidence = {
   files: {},
 };
 
+const GIVE_IDS =
+  "Give the version, tenant, application, environment and content host, or paste the URL of a content file the player requested";
+
 /**
  * Why the Agent's own read of Apty's files gave nothing (SE flow WP3), in
  * the SE's terms (master prompt §8: empty and error states).
  */
+const OWN_READ_WHY: Record<string, readonly [failure: string, why: string]> = {
+  "no-tab": [
+    "no_tab",
+    `no page is open for this chat. Open the page where it fails and ask again. ${GIVE_IDS}, to check without the page.`,
+  ],
+  "no-apty": [
+    "no_apty_on_page",
+    "this page doesn't show Apty. Give the version, tenant, application, environment and content host (or paste the URL of a content file the player requested), or open a page where Apty runs.",
+  ],
+  "restricted-page": [
+    "page_restricted",
+    "Chrome lets no extension read this page (its own pages, the web store and other extensions' pages), so neither the Agent nor Apty runs here. Open the application's page and ask again.",
+  ],
+  "page-blocked": [
+    "page_blocked",
+    `your organization's policy keeps extensions off this site. IT can allow it in the browser's extension policy (runtime_blocked_hosts). ${GIVE_IDS}, to check the files without the page.`,
+  ],
+  "page-error": [
+    "page_error",
+    "the browser shows an error page here: the site itself did not load. Reload it, and ask again once the application is up.",
+  ],
+  "not-readable": [
+    "page_unreadable",
+    `Chrome did not let the Agent read this page. In chrome://extensions, open the Agent's details and set its site access to “On all sites”, then reload the page and ask again. ${GIVE_IDS}, to check without the page.`,
+  ],
+  "no-config": [
+    "apty_files_unread",
+    `Apty is on this page, but its config could not be read, so its content host and tenant are not known. ${GIVE_IDS}.`,
+  ],
+  host_missing: [
+    "apty_files_unread",
+    "no content host is known for this case. Give the content host, such as https://client.app.apty.io (4.x) or https://client.app.apty.ai (5.x), or paste the URL of a content file the player requested.",
+  ],
+  "host-not-allowed": [
+    "content_host_not_allowed",
+    "that content host is neither an Apty content host (https://*.apty.io for 4.x, https://*.apty.ai for 5.x) nor one your organization's policy names (IT adds it to aptyContentOrigins).",
+  ],
+  loading: [
+    "apty_files_unread",
+    "this page was still loading, so Apty's config was not found yet. Ask again once the page has loaded, or give the version, tenant, application, environment and content host.",
+  ],
+  off: [
+    "apty_files_unread",
+    "reading Apty's published files is turned off in Settings → Apty Integration.",
+  ],
+  no_environment_match: [
+    "apty_files_unread",
+    // WNV-02's own wording: the widget check decides the same cause.
+    "no environment's URL pattern in app-urls.json matches this page, so nothing from Apty loads here. Open a page of the application, or give the tenant, application and environment to check another environment.",
+  ],
+};
+
 function ownReadFailed(why: string): ClientEvidence {
-  const [failure, message] =
-    why === "no-apty" || why === "no-tab"
-      ? [
-          "no_apty_on_page",
-          "this page doesn't show Apty. Give the version, tenant, application, environment and content host (or paste the URL of a content file the player requested), or open a page where Apty runs.",
-        ]
-      : why === "no-config" || why === "client-config-unreadable"
-        ? [
-            "apty_files_unread",
-            "Apty is on this page, but its config could not be read, so its content host and tenant are not known. Give the version, tenant, application, environment and content host, or paste the URL of a content file the player requested.",
-          ]
-        : why === "host_missing"
-          ? [
-              "apty_files_unread",
-              "no content host is known for this case. Give the content host, such as https://client.app.apty.io (4.x) or https://client.app.apty.ai (5.x), or paste the URL of a content file the player requested.",
-            ]
-          : why === "host-not-allowed"
-            ? [
-                "content_host_not_allowed",
-                "that content host is neither an Apty content host (https://*.apty.io for 4.x, https://*.apty.ai for 5.x) nor one your organization's policy names (IT adds it to aptyContentOrigins).",
-              ]
-            : why === "loading"
-              ? [
-                  "apty_files_unread",
-                  "this page was still loading, so Apty's config was not found yet. Ask again once the page has loaded, or give the version, tenant, application, environment and content host.",
-                ]
-              : why === "off"
-                ? [
-                    "apty_files_unread",
-                    "reading Apty's published files is turned off in Settings → Apty Integration.",
-                  ]
-                : why === "no_environment_match"
-                  ? [
-                      "apty_files_unread",
-                      // WNV-02's own wording: the widget check decides the same cause.
-                      "no environment's URL pattern in app-urls.json matches this page, so nothing from Apty loads here. Open a page of the application, or give the tenant, application and environment to check another environment.",
-                    ]
-                  : [
-                      "apty_files_unread",
-                      "Apty's published files could not be read for this page. Give the tenant, application and environment to check another environment.",
-                    ];
+  const [failure, message] = OWN_READ_WHY[
+    why === "client-config-unreadable" ? "no-config" : why
+  ] ?? [
+    "apty_files_unread",
+    "Apty's published files could not be read for this page. Give the tenant, application and environment to check another environment.",
+  ];
   return {
     connection: { ok: false, failure, message },
     observedNames: [],

@@ -55,6 +55,12 @@ export type IntakeIssue =
 export type IntakePageReason =
   | "no-tab"
   | "not-readable"
+  /** A page no extension may read: the browser's own, another extension's, the web store. */
+  | "restricted-page"
+  /** The organization's policy keeps extensions off this site. */
+  | "page-blocked"
+  /** The browser shows its error page: the site itself did not load. */
+  | "page-error"
   | "no-apty"
   | "no-config"
   | "client-config-unreadable"

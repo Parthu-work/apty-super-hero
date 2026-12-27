@@ -66,7 +66,8 @@ export type Excess = "people" | "pages" | "ended" | "often" | "script";
  * complaints: a validation that lets a wrong value through, an announcement
  * that comes back, knowledge content that does not open, a balloon away from
  * its element, a highlight that stays over the page, a step that goes when
- * it is started again or one that is passed over.
+ * it is started again or one that is passed over, or a button in its
+ * balloon that opens nothing.
  */
 export type Reported =
   | "not-blocking"
@@ -76,7 +77,8 @@ export type Reported =
   | "away"
   | "highlight-stays"
   | "relaunched"
-  | "skips";
+  | "skips"
+  | "step-button";
 
 /** What a message about how Apty looks complains of (S-LOOK), or what covers it (S-LAYER). */
 export interface Look {

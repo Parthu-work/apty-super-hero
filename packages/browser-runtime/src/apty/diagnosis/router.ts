@@ -1140,6 +1140,14 @@ const RELAUNCHED =
 const PASSED_OVER =
   /\b(?:skips?|skipped|skipping|passes over|jumps? over|jumped over|two steps)\b/;
 
+/** A button or link of a step's own, not its Next, Back or Close. */
+const STEP_BUTTON =
+  /\b(?:buttons?|links?|cta|call[- ]to[- ]action|custom action)\b[^.?!]{0,40}\b(?:step|balloon|workflow|flow)\b|\b(?:step|balloon)\b(?:'s)?[^.?!]{0,30}\b(?:buttons?|links?|cta|call[- ]to[- ]action|custom action)\b/;
+const PLAYER_BUTTON =
+  /\b(?:next|done|back|previous|close|finish|skip|cancel|start|play)\b[^.?!]{0,8}\b(?:button|link|arrow)\b|\bperma?-?link\b/;
+const OPENS_NOTHING =
+  /\bnothing\b|(?:\bnot|n't|\bnever)\s+(?:\w+\s+)?(?:open|launch|start|work|go|do|respond|react|lead)\w*\b|\b(?:dead|broken|unresponsive)\b/;
+
 const drawnWrong = (lower: string): Reported | undefined =>
   HIGHLIGHT_STAYS.test(lower)
     ? "highlight-stays"
@@ -1173,6 +1181,14 @@ export function reportedOf(
     )
   ) {
     return "relaunched";
+  }
+  if (
+    symptoms.some((s) => s === "S-LAUNCH" || s === "S-STEP") &&
+    STEP_BUTTON.test(lower) &&
+    !PLAYER_BUTTON.test(lower) &&
+    OPENS_NOTHING.test(lower)
+  ) {
+    return "step-button";
   }
   if (symptoms.includes("S-STEP")) {
     if (PASSED_OVER.test(lower)) return "skips";

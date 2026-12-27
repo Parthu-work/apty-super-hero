@@ -353,7 +353,9 @@ export function diagnoseWidgetNotVisible4x(
     );
   }
   const appUrls = fileOf(evidence, "app-urls.json");
-  if (appUrls.status === "http_error" || appUrls.status === "failed") {
+  // The Agent's own request getting no answer says nothing of the player's.
+  const playersOwn = !evidence.fromCdn && appUrls.status === "failed";
+  if (appUrls.status === "http_error" || playersOwn) {
     // api/http.ts:249-284: a network error, a 404 body or (injected build) any
     // non-2xx answer gives the empty-list fallback; either way no application.
     const cause: Cause = {

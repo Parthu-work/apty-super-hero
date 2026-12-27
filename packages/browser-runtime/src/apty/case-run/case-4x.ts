@@ -39,6 +39,7 @@ import { playerMarks4x } from "../diagnosis/player-marks-4x.js";
 import { routeChange4x } from "../diagnosis/route-change.js";
 import { ruleProbes4x } from "../diagnosis/rule-inputs-4x.js";
 import { keptRows } from "../diagnosis/schema-causes.js";
+import { stepButtons4x } from "../diagnosis/step-buttons.js";
 import { theme4x } from "../diagnosis/theme-rows.js";
 import { tooltip4x } from "../diagnosis/tooltip-4x.js";
 import type { ClientEvidence, LoadedFile } from "../diagnosis/types.js";
@@ -71,6 +72,7 @@ export const GROUPS_4X: readonly CaseGroup<PageFacts4x>[] = [
   knownDefects4x,
   theme4x,
   layering4x,
+  stepButtons4x,
   userHistory4x,
   pagePlayers4x,
   playerMarks4x,
@@ -308,15 +310,18 @@ export function noData4x(
 ): string | undefined {
   const flows = fileOf(evidence, "flow.json");
   const urls = fileOf(evidence, "app-urls.json");
-  if (!read(flows) && !read(urls)) {
-    return online
-      ? problemOf(flows)
-      : "You're offline: the Agent couldn't reach Apty's content host.";
-  }
   const own = symptoms
     .map((symptom) => OWN_FILE_4X[symptom])
     .find((name) => name !== undefined);
   const file = own ? fileOf(evidence, own) : undefined;
+  if (!read(flows) && !read(urls)) {
+    const asked = [file, flows, urls].find(
+      (f) => f && f.status !== "not_observed",
+    );
+    return online
+      ? problemOf(asked ?? flows)
+      : "You're offline: the Agent couldn't reach Apty's content host.";
+  }
   // A file the case never asked for is no failure of the item's own file.
   if (!file || read(file) || file.status === "not_observed") return undefined;
   return online

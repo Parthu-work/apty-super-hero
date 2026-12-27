@@ -79,12 +79,15 @@ function w4xFindings(input: Load4xInput): {
   let widgetHidden: GateResult["status"] | undefined;
   const findings = result.gates.map((g): Finding => {
     if (g.ruleId === "W4X-05") widgetHidden = g.status;
+    // A file the Agent could not read decides nothing about the content.
+    const status =
+      g.ruleId === "W4X-00" && g.status === "fail" ? "unknown" : g.status;
     return {
       ruleId: g.ruleId,
       condition: W4X_CONDITION[g.ruleId] ?? "P4-07",
       group: g.ruleId === "W4X-05" ? "Widget" : "Load",
       label: g.detail,
-      status: g.status,
+      status,
       evidence: g.evidence,
       ...(g.status === "fail" ? { reason: g.detail } : {}),
       ...(causes.get(g.ruleId)?.fix ? { fix: causes.get(g.ruleId)?.fix } : {}),

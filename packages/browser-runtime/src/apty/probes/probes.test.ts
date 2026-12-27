@@ -755,6 +755,50 @@ describe("the tab probe while the page is new (A-27)", () => {
   });
 });
 
+describe("a page Chrome lets the extension read nothing of", () => {
+  const probing = async (url: string, message: string) => {
+    vi.stubGlobal("chrome", {
+      runtime: { id: "self" },
+      tabs: { get: async () => ({ url }) },
+      scripting: {
+        executeScript: async () => {
+          throw new Error(message);
+        },
+      },
+      storage: { local: { get: async () => ({}) } },
+      permissions: { contains: async () => false },
+    });
+    const { tabAptyPage } = await import("./tab-page");
+    return tabAptyPage(7).probe();
+  };
+
+  it.each([
+    [
+      "chrome://extensions/",
+      "Cannot access a chrome:// URL",
+      "restricted-page",
+    ],
+    [
+      "https://chromewebstore.google.com/detail/x",
+      "The extensions gallery cannot be scripted.",
+      "restricted-page",
+    ],
+    [
+      PAGE,
+      "This page cannot be scripted due to an ExtensionsSettings policy.",
+      "page-blocked",
+    ],
+    [PAGE, "Frame with ID 0 is showing error page", "page-error"],
+    [
+      PAGE,
+      "Cannot access contents of the page. Extension manifest must request permission to access the respective host.",
+      "not-readable",
+    ],
+  ])("%s: %s → %s", async (url, message, reason) => {
+    expect(await probing(url, message)).toEqual({ ok: false, reason });
+  });
+});
+
 describe("the 5.x player release (C-1)", () => {
   it("reads it from the injected base URL, then the widget script", () => {
     expect(

@@ -160,7 +160,7 @@ export function world4x() {
   };
 }
 
-const id = (kind, n) =>
+export const id = (kind, n) =>
   `0${kind}000000-0000-7000-8000-${String(n).padStart(12, "0")}`;
 export const SEGMENT = id("5", 1);
 export const RULE = id("1", 1);

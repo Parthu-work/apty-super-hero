@@ -286,7 +286,11 @@
       "OVR-07/5x",
       "OVR-07/4x",
       "ST5-12/5x",
-      "REL5-01/5.x"
+      "REL5-01/5.x",
+      "SB4-01/4x",
+      "SB4-02/4x",
+      "SB5-01/5x",
+      "SB5-02/5x"
     ],
     "2": [
       "TI5-01",
@@ -20201,6 +20205,125 @@
       ],
       "note": "",
       "symptoms": ["S-LAYER"]
+    },
+    {
+      "id": "SB5-01/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "The target of a step's custom action (workflow, layout or content) is in its published file; otherwise the click does nothing.",
+      "decidedBy": "F",
+      "group": "Steps",
+      "status": "verified",
+      "ruleIds": ["SB5-01"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "7136bd44",
+          "path": "packages/libs/client/workflow-engine/src/run/workflow-engine.service.ts",
+          "from": 851,
+          "to": 883,
+          "what": "what each kind of button opens",
+          "sha256": "bd25ce3a7b6da896470579a218eb03eef55d783d65b41a7922e0a24ad3303e20"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "7136bd44",
+          "path": "packages/apps/player/src/main-content-script/cdn/cdn.service.ts",
+          "from": 470,
+          "to": 478,
+          "what": "content is looked up at the click",
+          "sha256": "5ff4ebb7543d25fafdaf90a61f67425312c58577500e24e3b89e0d160b1b34b8"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-LAUNCH", "S-STEP"]
+    },
+    {
+      "id": "SB5-02/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A workflow a step's button opens must pass its own visibility rule and segments; otherwise the start is aborted with a console warning only.",
+      "decidedBy": "P",
+      "group": "Steps",
+      "status": "verified",
+      "ruleIds": ["SB5-02"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "7136bd44",
+          "path": "packages/libs/client/workflow-engine/src/run/workflow-engine.service.ts",
+          "from": 519,
+          "to": 535,
+          "what": "aborts when the workflow is not visible",
+          "sha256": "84a212da4c8caec5387b5d36525f6aaddbe9fb6e3ef1ab436fbe26e5f14012f0"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "7136bd44",
+          "path": "packages/apps/player/src/main-content-script/cdn/cdn.service.ts",
+          "from": 446,
+          "to": 452,
+          "what": "the launch-time lookup",
+          "sha256": "68ea91b48aac65914f61ee428adc971d8eda3969a18925b6d05587478aa4fa04"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-LAUNCH", "S-STEP"]
+    },
+    {
+      "id": "SB4-01/4x",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "The target of a step's CTA is published, and a flow has a name in the reader's language; otherwise the click does nothing.",
+      "decidedBy": "F",
+      "group": "Steps",
+      "status": "verified",
+      "ruleIds": ["SB4-01"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/announcements/announcement-cta.effects.ts",
+          "from": 89,
+          "to": 94,
+          "what": "a step's button uses the announcement launch",
+          "sha256": "25bdc8c0d5f5aeef9a8648a0114307248655006771c8f06031f1e846d11b5f20"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/announcements/announcements.effects.ts",
+          "from": 340,
+          "to": 398,
+          "what": "looks the target up, else nothing",
+          "sha256": "903b919788b00a5a7f589a3601eef85d8e26f9cc55c78b5324147f6880f1b963"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-LAUNCH", "S-STEP"]
+    },
+    {
+      "id": "SB4-02/4x",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "The target of a step's CTA is listed by the user's active segments; otherwise the click does nothing.",
+      "decidedBy": "P",
+      "group": "Steps",
+      "status": "verified",
+      "ruleIds": ["SB4-02"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/segments/segments.selectors.ts",
+          "from": 37,
+          "to": 72,
+          "what": "no active segment lets everything pass",
+          "sha256": "0d986703ca80768f6762d09877f88a67e533fb58af1ff5555a14c719e45f0e1d"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-LAUNCH", "S-STEP"]
     }
   ],
   "examined": [

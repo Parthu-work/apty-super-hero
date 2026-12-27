@@ -17,14 +17,15 @@ import type { ClientEvidence, RuleId } from "./types.js";
 const DAY = 86_400_000;
 
 export interface Item4x {
-  family: "TP4" | "LN4" | "VD4" | "AN4" | "KC4" | "ON4";
+  family: "TP4" | "LN4" | "VD4" | "AN4" | "KC4" | "ON4" | "SB4";
   noun:
     | "tooltip"
     | "launcher"
     | "validation"
     | "announcement"
     | "knowledge content"
-    | "onboarding task";
+    | "onboarding task"
+    | "workflow";
   /** The file the item is read from, when it is not `<noun>.json`. */
   file?: string;
   item: Rec;

@@ -6,6 +6,14 @@ full commit-level history.
 
 ## Unreleased
 
+- **The answer starts with the cause.** Then come the fix, who can do it, and the evidence.
+  - Of several causes, the one that keeps all of Apty off the page comes first, and the answer says the others cannot be seen until it is fixed.
+  - A question about one item now also finds that no environment covers the page (5.x). It used to say "no cause in the files".
+  - A 4.x tooltip, launcher, validation or announcement is answered from its own checks. The first line used to call it out of scope.
+- **"The button in the step does nothing"** follows the button to what it opens, and says when that is not published, or not shown to this user or on this page.
+- **"No issue found" says what to do next.** It lists the areas that were checked and are fine, what was not decided and why, and the most likely remaining step for this symptom.
+- **When the Agent cannot read something, it says why and what to do**: a page Chrome keeps extensions off, a site your policy blocks, the browser's error page, site access that is not granted, no page open, or a content host this computer cannot reach.
+  - 4.x: a content host the Agent could not reach was given as the reason the widget is missing. It is no longer called a cause.
 - **Follow-ups keep the last question.** "What about the other tooltip?", "same for the launcher", "it also shows twice", "and on this page?" and "I published it, check again" are answered for the item, kind and problem of the last question, and the answer shows the question in full. A name typed after "Which item?" picks that item.
 - **Two problems in one message are both answered.** The Agent checks one and offers each other one as a button. A missing widget comes first, because nothing else shows without it.
 - **"Hidden behind our header" is checked on the page.** When something of the page covers the widget, a balloon, an icon or an announcement, the Agent finds Apty's boxes on the page and says which element lies over them.
