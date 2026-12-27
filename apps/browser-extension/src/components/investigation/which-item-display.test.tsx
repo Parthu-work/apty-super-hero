@@ -78,7 +78,7 @@ describe("the which-item question in the chat", () => {
     const question = "This tooltip is not showing";
     const sendMessage = show(
       "run_diagnosis",
-      { kind: "tooltip", name: "Regoin" },
+      { kind: "tooltip", name: "Regional" },
       output(question),
     );
     press("Region hint");
