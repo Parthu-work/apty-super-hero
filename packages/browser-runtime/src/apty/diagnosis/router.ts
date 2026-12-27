@@ -1448,6 +1448,14 @@ const QUOTED_ALL = new RegExp(QUOTED.source, "g");
 const firstKind = (text: string): ContentKind | undefined =>
   KIND_WORDS.find(([, pattern]) => pattern.test(text))?.[0];
 
+/** Whether the message says the kind's word outside a quoted name. */
+export const saysKind = (message: string, kind: ContentKind): boolean =>
+  KIND_WORDS.some(
+    ([own, pattern]) =>
+      own === kind &&
+      pattern.test(message.replace(QUOTED_ALL, " ").toLowerCase()),
+  );
+
 const TYPO_TARGETS = [
   "workflow",
   "tooltip",

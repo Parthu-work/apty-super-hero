@@ -3423,6 +3423,10 @@ describe("a feature this version names differently, or lacks (owner C15 step 4)"
     expect(await symptomsOf("the 'Owner help' tooltip isn't showing")).toEqual([
       "S-TOOLTIP",
     ]);
+    // A kind's word in the name names no second kind.
+    expect(
+      await symptomsOf("the 'New launcher guide' tooltip isn't showing"),
+    ).toEqual(["S-TOOLTIP"]);
   });
 
   it("5.x: 'the onboarding tasks aren't showing' runs the checklist checks with the note", async () => {
