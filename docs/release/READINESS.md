@@ -62,6 +62,40 @@ tenants every question (no cause stated) and 14 problems in 12 wordings with
 Of the 36 faults a move from 4.x to 5.x leaves behind, 36 are named or handed
 to the right place (`tooling/golden/cases-migration.mjs`).
 
+### Time and requests
+
+179 checks in the browser tests, on a machine that ran other tests at the same
+time:
+
+| Measure | Median | 95th percentile | Highest | Limit |
+| --- | --- | --- | --- | --- |
+| Content files asked for | 16 | 23 | 34 | 40 |
+| Files asked for at once | 1 | 1 | 1 | 6 |
+| First row shown | 0.4 s | 3.2 s | 7.2 s | none set |
+| Result shown | 1.4 s | 7.6 s | 16.9 s | none set |
+
+The slowest results watch the page for an element that never comes. Two checks
+go over the size limit for one file: their tests serve an oversized file on
+purpose, and the answer says that it was not read.
+
+Compared with `main` before this work, on 58 questions both could check: 18.4
+files on average instead of 17.9, 26 at most instead of 28. The 13 questions
+that read more need it for a cause they can now name: `popup.json` and
+`knowledge-content.json` for what a launcher or a step button opens,
+`theme.json` and `themes/default-themes.json` for the widget's look on 5.x,
+`custom-css.css` and `tenant-config.json` for the widget on 4.x, and the name
+files of the other kinds for an item called by the wrong kind.
+
+To repeat it (about 45 minutes):
+
+```bash
+SE_FLOW_BUDGETS=/tmp/budgets.jsonl node --test --test-concurrency=1 tooling/e2e/se-flow-*.e2e.test.mjs
+```
+
+```bash
+npm run report:se-flow-budgets -- /tmp/budgets.jsonl
+```
+
 ### Earlier sets, hand-offs only
 
 Three smaller sets, written the same way before this work, each scored once
