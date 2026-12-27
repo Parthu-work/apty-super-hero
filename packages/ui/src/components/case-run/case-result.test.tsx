@@ -86,7 +86,9 @@ describe("CaseResult (WP10)", () => {
     );
     expect(screen.getByText("Checked and fine: Load.")).toBeTruthy();
     expect(screen.getByText("Reload the page.")).toBeTruthy();
-    expect(screen.getByText("Its rule: It reads the cookie.")).toBeTruthy();
+    expect(screen.getByText("Its rule").closest("li")?.textContent).toBe(
+      "Its rule: It reads the cookie.",
+    );
   });
 
   it("names each of the other outcomes and the no-data reason", () => {

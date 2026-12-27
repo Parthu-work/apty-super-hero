@@ -196,7 +196,7 @@ export function CaseResult({
             <ul className="mt-1 list-disc pl-5 text-xs text-muted-foreground">
               {result.notChecked.map((label) => (
                 <li key={label}>
-                  {label}
+                  <span>{label}</span>
                   {reasonOf(result, label)}
                 </li>
               ))}

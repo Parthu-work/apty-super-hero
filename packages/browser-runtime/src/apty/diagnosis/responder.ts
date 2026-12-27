@@ -3630,6 +3630,13 @@ function endingText(caseRun: CaseRunResult): string[] {
   ];
 }
 
+/** What the item's own check could not read: still open whatever cause the case names. */
+const READS_OPEN: ReadonlySet<NextCheck> = new Set([
+  "flagsUnread4x",
+  "evidence4x",
+  "fileNotRead",
+]);
+
 /**
  * The item's own check found no cause and the case did, or the case is what
  * checks the item in this version: the verdict follows the case, so the
@@ -3698,15 +3705,22 @@ function ledByCase(
   ) {
     return settled;
   }
-  const { nextCheck: _superseded, ...rest } = verdict;
+  const { nextCheck, ...rest } = verdict;
+  const kept = (keeps: boolean) =>
+    nextCheck && !byCase && keeps ? { nextCheck } : {};
   const lead = {
     issues: {
       ...rest,
+      ...kept(
+        READS_OPEN.has(nextCheck as NextCheck) ||
+          (candidates.length > 0 && nextCheck !== "sendSupport"),
+      ),
       status: "cause_found" as const,
       headline: issues[0]?.summary ?? verdict.headline,
     },
     candidates: {
       ...rest,
+      ...kept(nextCheck !== "sendSupport"),
       status: "candidates" as const,
       headline: "Nothing certain in the files. These causes are possible:",
     },
