@@ -772,7 +772,10 @@ export const CASES_5X = [
       'users who are not in sales see the "Owner help" tooltip',
     ],
     world: (w) => {
-      item(w, "tooltip.json").visibilityRuleId = RULE;
+      Object.assign(item(w, "tooltip.json"), {
+        visibilityRuleId: RULE,
+        visibilityRuleAction: "SHOW",
+      });
       w.files["segment.json"] = [segment5x("tooltipIds", itemId(1))];
     },
     expect: candidate("OVR-04"),
@@ -789,13 +792,19 @@ export const CASES_5X = [
       item(w, "workflow.json").stepsAutoTrigger = [
         {
           id: w.files[STEPS_FILE][0].id,
+          stepType: "ATTACHED",
           sourceId: w.files[STEPS_FILE][0].sourceId,
           attachedRule: {
             id: RULE,
             ruleAction: {
               type: "AUTO_TRIGGER",
-              metaData: { frequency: "EVERY_TIME", delay: 0 },
+              metaData: {
+                action: "AUTO_TRIGGER",
+                frequency: "EVERY_TIME",
+                delay: 0,
+              },
               toolDetails: {
+                toolType: "WORKFLOW",
                 toolId: workflowId(1),
                 stepId: w.files[STEPS_FILE][0].sourceId,
               },
