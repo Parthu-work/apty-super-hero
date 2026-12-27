@@ -170,6 +170,49 @@ describe.each(VERSIONS)("the item of a message, %s", (version) => {
     expect(missed).toEqual([]);
   });
 
+  it("shows what it is reading when the file that names the item is slow, and answers the same", async () => {
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
+    const answer = await createDiagnosisResponder({
+      pageUrlOf: async () => undefined,
+      askFirstOf: async () => false,
+      streamRows: true,
+      filesOf: (async () => {
+        await arrived;
+        return evidenceOf(version);
+      }) as never,
+      intakeOf: async (_context, { symptoms }) =>
+        ({
+          symptoms,
+          groups: [],
+          fields: [{ field: "version", value: version }],
+          missing: [],
+          ready: true,
+        }) as unknown as Intake,
+    })('the "save hint" tooltip is not showing', {
+      runContext: { conversationId: `slow-${version}` },
+    });
+    if (!isLocalAnswer(answer) || !answer.progress) {
+      throw new Error("expected rows before the file arrived");
+    }
+    const rows = answer.progress[Symbol.asyncIterator]();
+    expect(answer.toolName).toBe("run_diagnosis");
+    expect((await rows.next()).value).toMatchObject({ id: "context" });
+    arrive();
+    const later = [];
+    for (let row = await rows.next(); !row.done; row = await rows.next()) {
+      later.push(row.value.id);
+    }
+    expect(later.some((id) => id.startsWith(`${version}:`))).toBe(true);
+    expect((await answer.final)?.result).toMatchObject({
+      packId: "content-not-visible",
+      subject: { kind: "tooltip", query: "Save hint" },
+      caseRun: expect.anything(),
+    });
+  });
+
   it("asks which one, or scans them all, when the message names none", async () => {
     const wordings = Object.values(WORD).flatMap((word) =>
       [
