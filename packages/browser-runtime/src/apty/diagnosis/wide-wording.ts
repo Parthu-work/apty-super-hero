@@ -198,7 +198,7 @@ export function kindSaid(wording: string): ContentKind | undefined {
 }
 
 /** What the message is about: the thing named first. */
-function subjectIn(wording: string): RouteSubject | undefined {
+export function subjectIn(wording: string): RouteSubject | undefined {
   let best: { at: number; subject: RouteSubject } | undefined;
   for (const [subject, pattern] of SUBJECTS) {
     const at = pattern.exec(wording)?.index;

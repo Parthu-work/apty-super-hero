@@ -683,7 +683,7 @@ export const KB_PHRASINGS: Phrasing[] = [
     "both",
     "",
     "the tooltip is missing and the launcher is missing",
-    go("S-TOOLTIP S-LAUNCHER"),
+    go("S-TOOLTIP"),
   ),
   // A problem with no subject.
   p("both", "", "visible to the wrong users", PICK),

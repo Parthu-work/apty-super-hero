@@ -428,6 +428,49 @@ describe.each(VERSIONS)("the item of a message, %s", (version) => {
     }
   });
 
+  it("asks before it checks again with ask-first on, and then reads fresh files", async () => {
+    let ready = false;
+    const more = {
+      askFirstOf: async () => true,
+      intakeOf: async (
+        _context: unknown,
+        { symptoms }: { symptoms: Intake["symptoms"] },
+      ) =>
+        ({
+          symptoms,
+          groups: [],
+          fields: ready ? [{ field: "version", value: version }] : [],
+          missing: [],
+          openPage: false,
+          userCopyStep: false,
+          askFirst: !ready,
+          ready,
+        }) as unknown as Intake,
+    };
+    const chat = `ask-first-again-${version}`;
+    const text = 'the "Ledger totals" tooltip is not showing';
+    const first = await ask(text, version, { more, in: chat });
+    ready = true;
+    const checked = await ask(text, version, {
+      more,
+      in: chat,
+      runCheck: first.runCheck as RunCheckRequest,
+    });
+    expect(checked.tool).toBe("run_diagnosis");
+    ready = false;
+    for (const followUp of [
+      "I published it, check again",
+      "and the launcher?",
+    ]) {
+      const card = await ask(followUp, version, { more, in: chat });
+      expect(card.tool).toBe("case_intake");
+      expect(card.filesOf).not.toHaveBeenCalled();
+      expect(Boolean((card.runCheck as RunCheckRequest).fresh)).toBe(
+        followUp.includes("again"),
+      );
+    }
+  });
+
   it("asks the model back about a name nothing published has, and corrects a slip", async () => {
     const sources = {
       clientExtensionId: async () => undefined,

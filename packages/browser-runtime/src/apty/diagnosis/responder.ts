@@ -259,6 +259,13 @@ import { withStepPages5x } from "./step-pages-5x.js";
 import { withStepPlay5x } from "./step-play-5x.js";
 import { withStepWatch5x } from "./step-watch-5x.js";
 import { stepsFileName5x } from "./steps-5x.js";
+import {
+  type FollowUp,
+  followUpIn,
+  type LastQuestion,
+  problemsIn,
+  questionOf,
+} from "./turns.js";
 import type {
   Cause,
   ClientEvidence,
@@ -2253,10 +2260,174 @@ async function intakeBeforeLookup(
  * without a model call. Anything else returns undefined and goes to the
  * model.
  */
+/** The question each conversation last ran a check for, or was asked its item for. */
+const lastQuestions = new Map<
+  string,
+  LastQuestion & { runCheck?: RunCheckRequest }
+>();
+onCaseForgotten((conversationId) => {
+  lastQuestions.delete(conversationId ?? "");
+});
+
+function rememberQuestion(
+  conversation: string,
+  input: string,
+  answer: LocalAnswer,
+  runCheck: RunCheckRequest | undefined,
+): void {
+  const which = answer.toolName === WHICH_ITEM_TOOL;
+  if (!which && answer.toolName !== RUN_DIAGNOSIS) return;
+  const { kind, name } = answer.params as { kind?: string; name?: string };
+  const asked = which
+    ? "result" in answer &&
+      (answer.result as WhichItemOutput | undefined)?.whichItem?.kind
+    : kind;
+  if (lastQuestions.size > 50) lastQuestions.clear();
+  lastQuestions.set(conversation, {
+    input,
+    ...(asked === "widget" || isContentKind(asked) ? { kind: asked } : {}),
+    ...(name ? { name } : {}),
+    ...(which ? { askedWhich: true as const } : {}),
+    runCheck: {
+      ...(runCheck ?? {
+        packId: answer.decision?.checkPackId ?? "",
+        ...(isContentKind(asked) ? { kind: asked } : {}),
+      }),
+      fresh: true,
+    },
+  });
+}
+
+/** The published item a follow-up means: the one it names, of any kind, or the only other one. */
+async function followedItem(
+  followUp: FollowUp,
+  last: LastQuestion,
+  sources: ResponderSources,
+  runContext: unknown,
+): Promise<Partial<Extract<FollowUp, { is: "about" }>>> {
+  if (
+    followUp.is !== "about" ||
+    followUp.quoted ||
+    followUp.kind === "widget" ||
+    !(followUp.name || followUp.other) ||
+    (await askFirstOn(sources))
+  ) {
+    return {};
+  }
+  const kind =
+    followUp.kind ??
+    (followUp.other && last.kind !== "widget" ? last.kind : undefined);
+  const read = await nameEvidence(sources, runContext, kind).catch(
+    () => undefined,
+  );
+  if (!read) return {};
+  const items = followUp.name
+    ? itemsSaid(followUp.name, read.evidence, read.version, kind)
+    : closeItemsIn("", read.evidence, read.version, kind, true).filter(
+        (item) => item.name.toLowerCase() !== last.name?.toLowerCase(),
+      );
+  const [item] = items;
+  return items.length === 1 && item
+    ? { name: item.name, kind: item.kind, quoted: true }
+    : {};
+}
+
+interface Turn {
+  input: string;
+  runCheck?: RunCheckRequest;
+  /** The question a follow-up was taken for. */
+  takenAs?: string;
+  /** The last question once more: its files are read afresh. */
+  again?: true;
+  /** The other problems the message reports, each to ask with a click. */
+  alsoAsked: string[];
+}
+
+/** What a typed message asks in its conversation; a button's question is asked as it is. */
+async function turnOf(
+  written: string,
+  runCheck: RunCheckRequest | undefined,
+  sources: ResponderSources,
+  runContext: unknown,
+): Promise<Turn> {
+  if (runCheck) return { input: written, runCheck, alsoAsked: [] };
+  const last = lastQuestions.get(conversationOf(runContext) ?? "");
+  const followUp = last && followUpIn(tidied(written), last);
+  if (last && followUp) {
+    if (followUp.is === "again") {
+      return {
+        input: last.input,
+        takenAs: last.input,
+        alsoAsked: [],
+        again: true,
+        // A `runCheck` counts as "Run checks" pressed, so ask-first asks again.
+        ...(last.runCheck && !last.askedWhich && !(await askFirstOn(sources))
+          ? { runCheck: last.runCheck }
+          : {}),
+      };
+    }
+    const item = await followedItem(followUp, last, sources, runContext);
+    const input = questionOf(
+      followUp.is === "about" ? { ...followUp, ...item } : followUp,
+      last,
+    );
+    return { input, takenAs: input, alsoAsked: [] };
+  }
+  const [input = written, ...alsoAsked] = problemsIn(written);
+  return { input, alsoAsked };
+}
+
+/** Answers each message as what it stands for in its conversation. */
+function inConversation(
+  respond: LocalResponder,
+  sources: ResponderSources,
+): LocalResponder {
+  return async (written, context) => {
+    const { runContext } = context;
+    const turn = await turnOf(written, context.runCheck, sources, runContext);
+    const answer = await respond(turn.input, {
+      ...context,
+      ...(turn.runCheck ? { runCheck: turn.runCheck } : {}),
+    });
+    if (!isLocalAnswer(answer)) return answer;
+    rememberQuestion(
+      conversationOf(runContext) ?? "",
+      turn.input,
+      answer,
+      turn.runCheck,
+    );
+    if (!turn.takenAs && turn.alsoAsked.length === 0) return answer;
+    const said = applyResultPrivacy(
+      {
+        ...(turn.takenAs ? { takenAs: turn.takenAs.slice(0, 300) } : {}),
+        ...(turn.alsoAsked.length > 0
+          ? { alsoAsked: turn.alsoAsked.map((q) => q.slice(0, 300)) }
+          : {}),
+      },
+      currentValuePolicy(),
+    ) as object;
+    const held =
+      turn.again && answer.toolName === CASE_INTAKE && "result" in answer
+        ? (answer.result as { runCheck: RunCheckRequest })
+        : undefined;
+    return {
+      ...answer,
+      params: { ...(answer.params as object), ...said },
+      ...(held
+        ? { result: { ...held, runCheck: { ...held.runCheck, fresh: true } } }
+        : {}),
+    };
+  };
+}
+
 export function createDiagnosisResponder(
   overrides: Partial<ResponderSources> = {},
 ): LocalResponder {
   const given = { ...DEFAULT_SOURCES, ...overrides };
+  return inConversation(answerQuestion(given), given);
+}
+
+function answerQuestion(given: ResponderSources): LocalResponder {
   return async (written, { runContext, runCheck: pressed }) => {
     const anyway = pressed?.packId === CHECK_ANYWAY_PACK;
     const runCheck = anyway ? undefined : pressed;
@@ -2745,7 +2916,7 @@ export function createGuideResponder(
   overrides: Partial<ResponderSources> = {},
 ): LocalResponder {
   const sources = { ...DEFAULT_SOURCES, ...overrides };
-  return async (written, context) => {
+  const answer: LocalResponder = async (written, context) => {
     const input = tidied(written);
     const { runContext, runCheck } = context;
     const asked =
@@ -2895,6 +3066,7 @@ export function createGuideResponder(
     }
     return guideAnswer(input, near, suggestion, sources, runContext);
   };
+  return inConversation(answer, sources);
 }
 
 const withoutName = (input: string, name: string | undefined): string => {

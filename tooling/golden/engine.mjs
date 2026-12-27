@@ -301,12 +301,14 @@ let conversation = 0;
 /**
  * What the Agent answered: the route it took and every rule's row and cause.
  * `guided` also runs what follows a message no pattern matched, with no AI
- * key: the guided picker ("guide") instead of "model".
+ * key: the guided picker ("guide") instead of "model". `model` stands for a
+ * key: it gets each classifier prompt and returns the reply. `conversation`
+ * keeps the turns of one chat together.
  */
 export async function ask(
   question,
   world,
-  { guided = false, runCheck, conversation: kept } = {},
+  { guided = false, runCheck, conversation: kept, model } = {},
 ) {
   const core = await loadEngine();
   conversation += 1;
@@ -315,7 +317,10 @@ export async function ask(
     read: async () => policyOf(world),
     watch: () => () => {},
   });
-  const sources = sourcesOf(core, world);
+  const sources = {
+    ...sourcesOf(core, world),
+    ...(model ? { askAiSlotsOf: async () => [{ complete: model }] } : {}),
+  };
   const diagnose = core.createDiagnosisResponder(sources);
   const context = {
     runContext: { conversationId: kept ?? `golden-${conversation}` },
@@ -325,7 +330,7 @@ export async function ask(
   if (guided && !core.isLocalAnswer(answer)) {
     answer = await core.createGuideResponder(
       diagnose,
-      { hasKey: async () => false },
+      { hasKey: async () => model !== undefined },
       sources,
     )(question, context);
   }
@@ -376,5 +381,7 @@ export async function ask(
       Object.entries(rules).map(([id, set]) => [id, [...set].sort()]),
     ),
     result,
+    params: answer.params,
+    transcript: answer.transcript,
   };
 }

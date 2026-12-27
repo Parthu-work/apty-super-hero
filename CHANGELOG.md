@@ -6,6 +6,8 @@ full commit-level history.
 
 ## Unreleased
 
+- **Follow-ups keep the last question.** "What about the other tooltip?", "same for the launcher", "it also shows twice", "and on this page?" and "I published it, check again" are answered for the item, kind and problem of the last question, and the answer shows the question in full. A name typed after "Which item?" picks that item.
+- **Two problems in one message are both answered.** The Agent checks one and offers each other one as a button. A missing widget comes first, because nothing else shows without it.
 - **"Hidden behind our header" is checked on the page.** When something of the page covers the widget, a balloon, an icon or an announcement, the Agent finds Apty's boxes on the page and says which element lies over them.
   - It tells apart a dialog, popover or full-screen element in the browser's top layer, which is above every z-index, an element with a higher z-index, and an overlay you can see through that takes the clicks.
   - 4.x: it says when Max Z-Index in Admin is what keeps Apty below the page.
