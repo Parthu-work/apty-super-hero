@@ -151,6 +151,7 @@ import {
 } from "./element-not-found.js";
 import { answerFileQuestion } from "./file-meaning.js";
 import {
+  CHECK_ANYWAY_PACK,
   GUIDE_PACK,
   GUIDE_TOOL,
   type GuideSuggestion,
@@ -223,9 +224,12 @@ import {
   asksHowTo,
   asksToCheck,
   bareItemName,
+  checkFor,
+  checksFor,
   handoffIn,
   hasKindWord,
   isAboutAllOfKind,
+  isAboutMigration,
   isBesideKind,
   kindChoicesIn,
   mayHoldName,
@@ -234,8 +238,6 @@ import {
   type Route,
   reportsProblem,
   routeCheck,
-  routeSymptom,
-  routeSymptoms,
   routesFor,
   type SymptomRoute,
   saysItsName,
@@ -1345,7 +1347,7 @@ function intakeSymptoms(
     return [...routeSpec(picked).symptoms(kindOfRoute(picked, chosen))];
   }
   const named = symptomsOfItem(
-    routeSymptoms(input, chosen).map((found) => found.symptom),
+    checksFor(input, chosen).map((found) => found.symptom),
     grounded,
   ).filter((symptom) => ENABLED_SYMPTOMS.has(symptom));
   if (named.length > 0) return named;
@@ -1811,6 +1813,25 @@ async function handoffAnswer(
   };
 }
 
+/** The answer with the migration advice below it, when the message says the problem came with one. */
+function withAlsoHandoffs<
+  T extends { result: DiagnosisResult; transcript?: string },
+>(settled: T, input: string): T {
+  if (!isAboutMigration(input) || settled.result.aptyVersion === "4.x") {
+    return settled;
+  }
+  const { title, whyNotChecked } = handoffOf("MIGRATION_SKIPS") as Handoff;
+  return {
+    ...settled,
+    result: { ...settled.result, alsoHandoffs: ["MIGRATION_SKIPS"] },
+    ...(settled.transcript
+      ? {
+          transcript: `${settled.transcript}\nAlso, not checked here: ${title}. ${whyNotChecked}`,
+        }
+      : {}),
+  };
+}
+
 /** A route the words leave without the item: none, the widget's, or a kind with no name. */
 function wantsItem(input: string, found: CheckRoute | undefined): boolean {
   if (!found) return true;
@@ -1820,7 +1841,7 @@ function wantsItem(input: string, found: CheckRoute | undefined): boolean {
     !found.query ||
     (!hasKindWord(input) &&
       !saysItsName(input, found.query) &&
-      !routeSymptoms(input).some((s) => WITHOUT_ITEM.has(s.symptom)))
+      !checksFor(input).some((s) => WITHOUT_ITEM.has(s.symptom)))
   );
 }
 
@@ -1997,8 +2018,8 @@ async function whichItemAnswer(
 
 /** The route for a kind the published content gave, with the item's own name. */
 function routeForNamed(input: string, kind: ContentKind, name: string): Route {
-  const route = routeSymptom(input, kind) ??
-    routeSymptoms(input, kind)[0]?.route ?? {
+  const route = checkFor(input, kind) ??
+    checksFor(input, kind)[0]?.route ?? {
       packId: "content-not-visible",
       kind,
     };
@@ -2103,7 +2124,9 @@ export function createDiagnosisResponder(
   overrides: Partial<ResponderSources> = {},
 ): LocalResponder {
   const given = { ...DEFAULT_SOURCES, ...overrides };
-  return async (written, { runContext, runCheck }) => {
+  return async (written, { runContext, runCheck: pressed }) => {
+    const anyway = pressed?.packId === CHECK_ANYWAY_PACK;
+    const runCheck = anyway ? undefined : pressed;
     let input = tidied(written);
     const said = conversationOf(runContext);
     if (said) {
@@ -2157,7 +2180,7 @@ export function createDiagnosisResponder(
     if (lookup && sources.filesOf) {
       return lookupAnswer(input, lookup, sources, runContext);
     }
-    let handoff = requested ? undefined : handoffIn(input);
+    let handoff = requested || anyway ? undefined : handoffIn(input);
     if (handoff) {
       const quoted = await withNameQuoted(input, sources, runContext);
       if (quoted) {
@@ -2170,8 +2193,8 @@ export function createDiagnosisResponder(
       !requested && asksAboutDapty(input)
         ? { packId: "dapty-conversation" }
         : undefined;
-    const decided = requested ?? daptyRoute ?? routeSymptom(input);
-    const guesses = decided ? [] : routeSymptoms(input).map((r) => r.route);
+    const decided = requested ?? daptyRoute ?? checkFor(input);
+    const guesses = decided ? [] : checksFor(input).map((r) => r.route);
     let found: CheckRoute | undefined = decided ?? guesses[0];
     // The item is looked up in the published content before the words
     // decide it: a name with no kind word, a typo or a name the patterns
@@ -2215,8 +2238,7 @@ export function createDiagnosisResponder(
         );
         if (named) rememberNamed(conversation, input, named);
         else if (!request.kind) {
-          found =
-            routeSymptom(input) ?? routeSymptoms(input)[0]?.route ?? found;
+          found = checkFor(input) ?? checksFor(input)[0]?.route ?? found;
         }
       }
     } else if (
@@ -2452,7 +2474,10 @@ export function createDiagnosisResponder(
             )
           : runRoute(of, sources, runContext, policy);
       const settled = await run(route);
-      return { ...settled, result: withRuleRegistry(settled.result) };
+      return withAlsoHandoffs(
+        { ...settled, result: withRuleRegistry(settled.result) },
+        input,
+      );
     };
     if (!sources.streamRows) {
       const running = checks();
@@ -2571,7 +2596,8 @@ export function createGuideResponder(
   return async (written, context) => {
     const input = tidied(written);
     const { runContext, runCheck } = context;
-    const asked = runCheck?.packId === GUIDE_PACK;
+    const asked =
+      runCheck?.packId === GUIDE_PACK || runCheck?.packId === CHECK_ANYWAY_PACK;
     if (!input.trim() || (runCheck && !asked)) return undefined;
     const key = await hasKey().catch(() => false);
     if (!asked) {

@@ -76,6 +76,7 @@ describe("what is not checked here", () => {
       "not_checked_here",
       {
         topic: "DESKTOP_STUDIO",
+        query: QUESTION,
         readAs: { label: "Apty Desktop Studio", question: QUESTION },
       },
       { handoff },
@@ -97,5 +98,38 @@ describe("what is not checked here", () => {
     expect(sendMessage).toHaveBeenCalledWith(QUESTION, undefined, undefined, {
       runCheck: { packId: "guide" },
     });
+    press("Check it anyway");
+    expect(sendMessage).toHaveBeenLastCalledWith(
+      QUESTION,
+      undefined,
+      undefined,
+      { runCheck: { packId: "check-anyway" } },
+    );
+  });
+
+  it("stays below a result as a closed note when a check answered the question", () => {
+    show(
+      "run_diagnosis",
+      { query: QUESTION },
+      {
+        packId: "widget-not-visible",
+        cardPageId: "1",
+        verifiedOn: "2026-01-01",
+        aptyVersion: "5.x",
+        subject: { kind: "widget", matched: [] },
+        gates: [],
+        verdict: { status: "no_cause_in_data", headline: "", causes: [] },
+        confidence: "unknown",
+        files: [],
+        notChecked: [],
+        alsoHandoffs: ["MIGRATION_SKIPS"],
+      },
+    );
+    const note = screen.getByTestId("also-handoff");
+    expect(note).not.toHaveAttribute("open");
+    expect(note).toHaveTextContent(
+      "Also, not checked here: Content left out by a migration",
+    );
+    expect(screen.queryByTestId("handoff-card")).toBeNull();
   });
 });

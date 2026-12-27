@@ -29,6 +29,12 @@ describe("what plain text cannot settle, 5.x", () => {
     assert.match(answer.text, /Collect this before you hand it over/);
     assert.match(answer.text, /No check ran/);
     assert.deepEqual(answer.requests, []);
+    const violations = await axeInBothThemes(answer.panel);
+    assert.deepEqual(violations, [], describeViolations(violations));
+    await answer.handoff
+      .getByRole("button", { name: "Check it anyway" })
+      .click();
+    await answer.picker.waitFor();
     await answer.panel.close();
     await page.close();
   });

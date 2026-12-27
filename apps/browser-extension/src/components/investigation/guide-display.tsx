@@ -1,5 +1,6 @@
-import type { RunCheckRequest } from "@apty/agent-core";
+import type { HandoffId, RunCheckRequest } from "@apty/agent-core";
 import {
+  CHECK_ANYWAY_PACK,
   GUIDE_PACK,
   type GuideOutput,
   type GuideSubject,
@@ -72,20 +73,14 @@ export function isHandoffOutput(
   );
 }
 
-/** What the Agent does not check, why, and what to collect instead. */
-export function HandoffCard({ tool }: ToolDisplaySlotProps) {
+function HandoffDetails({
+  whyNotChecked,
+  whatToCollect,
+  kbPageIds,
+}: Omit<ShownHandoff, "id" | "title">) {
   const { t } = useTranslation();
-  if (!isHandoffOutput(tool.output)) return null;
-  const { id, title, whyNotChecked, whatToCollect, kbPageIds } =
-    tool.output.handoff;
-  const heading = t("handoff.title", { topic: title });
   return (
-    <section
-      aria-label={heading}
-      className="space-y-2 rounded-lg border border-border bg-card p-3"
-      data-testid="handoff-card"
-    >
-      <h3 className="text-sm font-medium text-foreground">{heading}</h3>
+    <>
       <p className="text-sm text-foreground">{whyNotChecked}</p>
       <p className="text-sm font-medium">{t("handoff.collect")}</p>
       <ul className="list-disc space-y-1 pl-5 text-sm">
@@ -98,7 +93,58 @@ export function HandoffCard({ tool }: ToolDisplaySlotProps) {
           {t("handoff.pages", { ids: kbPageIds.join(", ") })}
         </p>
       )}
+    </>
+  );
+}
+
+/** A topic the question also mentions, closed below the result that answers it. */
+export function AlsoHandoff({ id }: { id: HandoffId }) {
+  const { t } = useTranslation();
+  const handoff = handoffOf(id);
+  if (!handoff) return null;
+  return (
+    <details
+      className="rounded-md border border-border px-2.5 py-1.5"
+      data-testid="also-handoff"
+    >
+      <summary className="cursor-pointer text-sm text-muted-foreground">
+        {t("handoff.also", { topic: handoff.title })}
+      </summary>
+      <div className="mt-2 space-y-2">
+        <HandoffDetails {...handoff} />
+      </div>
+    </details>
+  );
+}
+
+/** What the Agent does not check, why, and what to collect instead. */
+export function HandoffCard({ tool }: ToolDisplaySlotProps) {
+  const { t } = useTranslation();
+  const question = (tool.input as { query?: unknown } | undefined)?.query;
+  const { busy, run } = useRunCheck(tool, question);
+  if (!isHandoffOutput(tool.output)) return null;
+  const { id, title } = tool.output.handoff;
+  const heading = t("handoff.title", { topic: title });
+  return (
+    <section
+      aria-label={heading}
+      className="space-y-2 rounded-lg border border-border bg-card p-3"
+      data-testid="handoff-card"
+    >
+      <h3 className="text-sm font-medium text-foreground">{heading}</h3>
+      <HandoffDetails {...tool.output.handoff} />
       <p className="text-xs text-muted-foreground">{t("handoff.nothingRun")}</p>
+      {typeof question === "string" && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          onClick={() => run({ packId: CHECK_ANYWAY_PACK })}
+        >
+          {t("handoff.checkAnyway")}
+        </Button>
+      )}
       <VerdictFeedback
         keys={handoffVerdictKeys(id)}
         answerId={tool.toolCallId}

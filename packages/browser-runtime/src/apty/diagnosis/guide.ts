@@ -20,6 +20,8 @@ export const GUIDE_PACK = "guide";
 export const ROUTE_PACK = "route";
 export const HANDOFF_PACK = "handoff";
 export const OWN_WORDS_PACK = "own-words";
+/** A hand-off's "Check it anyway": the question is routed as if it were no hand-off. */
+export const CHECK_ANYWAY_PACK = "check-anyway";
 export const HANDOFF_TOOL = "not_checked_here";
 
 const MAX_ITEMS = 5;

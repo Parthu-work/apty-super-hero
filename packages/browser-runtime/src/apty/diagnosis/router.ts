@@ -264,10 +264,11 @@ const CLAUSE = /\b(?:is|are|was|were|but|when|if|because)\b/i;
  * (`bareItemName`), so the check gets the published spelling.
  */
 function itemName(
-  message: string,
+  given: string,
   kind?: ContentKind,
   bare = false,
 ): string | undefined {
+  const message = withoutMigration(given);
   const beforeKind = (m: string) => nameBeforeKind(m, kind, bare);
   const quoted = (m: string) => QUOTED.exec(m)?.[1];
   const readers: Array<(m: string) => string | undefined> = [
@@ -284,9 +285,9 @@ function itemName(
       ?.trim()
       .replace(TRAILING_STEP, "")
       .replace(LEADING_STEP, "");
-    const given =
+    const whole =
       raw === undefined ? undefined : withoutStrayQuotes(raw).trim();
-    const name = read === quoted ? given : given?.replace(NAME_STOP, "");
+    const name = read === quoted ? whole : whole?.replace(NAME_STOP, "");
     if (read === beforeKind && name && CLAUSE.test(name)) continue;
     if (
       name &&
@@ -672,6 +673,62 @@ const SEEN_ON_PAGE = new RegExp(
   `\\b${CONTENT_OR_STEP}\\b[^.?!]{0,40}\\b${SEEN}\\b`,
 );
 
+const APTY_VERSION = "(?:v|version )?[45](?:\\.[x\\d]+)?";
+const MIGRATION_WORDS = new RegExp(
+  "(?<![\\w-])(?:(?:ever since|since|after|when|because(?: of)?|now that|once|following|before|during|from|due to|with|post)[\\s-]+)?" +
+    "(?:(?:we|the|our|it|they|i|was|were|has|have|been|got|just|recently|and|a)\\s+){0,4}" +
+    `(?:${APTY_VERSION}\\s+(?:to\\s+${APTY_VERSION}\\s+)?)?` +
+    `(?<word>migrat(?:ions?|es?|ed|ing)|(?:mov|upgrad|switch|convert)(?:ed?|es|ing)?(?=\\s+(?:(?:from|to|over|us|everything|apty)\\s+){0,4}${APTY_VERSION}\\b))\\b` +
+    `(?:\\s+(?:(?:from|to|over|us|everything|apty|and now)\\b|${APTY_VERSION}(?![\\w.]))){0,6}`,
+  "gi",
+);
+/** "Was not migrated", "did not migrate": what the migration left out, not when a problem began. */
+const LEFT_OUT = /(?:\bnot|n't|\bnever)(?:\s+(?:been|get|got))?\s*$/i;
+const CAPITAL_WORD = /^\s*[A-Z]/;
+const AFTER_CAPITAL_WORD = /\b[A-Z][\w&-]*\s+$/;
+
+/**
+ * The message without the words that only say a migration came first; a name keeps them.
+ * @internal
+ */
+export function withoutMigration(message: string): string {
+  if (!/migrat|[45]/i.test(message)) return message;
+  const quoted = [...message.matchAll(QUOTED_ALL)].map((m) => [
+    m.index,
+    m.index + m[0].length,
+  ]);
+  const inQuotes = (at: number) =>
+    quoted.some(([from = 0, to = 0]) => at > from && at < to);
+  const rest = message.replace(MIGRATION_WORDS, (words, ...more) => {
+    const { word } = more.at(-1) as { word: string };
+    const at = more.at(-3) as number;
+    const before = message.slice(0, at + words.indexOf(word));
+    const after = message.slice(at + words.length);
+    const named =
+      /^[A-Z]/.test(word) &&
+      (CAPITAL_WORD.test(after) || AFTER_CAPITAL_WORD.test(before));
+    return named || inQuotes(before.length) || LEFT_OUT.test(before)
+      ? words
+      : " ";
+  });
+  return rest === message
+    ? message
+    : rest.replace(/\s+/g, " ").replace(/^[\s,;:.-]+|\s+$|\s+(?=[,.;?!])/g, "");
+}
+
+export const isAboutMigration = (message: string): boolean =>
+  withoutMigration(message) !== message;
+
+const LOST =
+  "(?:missing|gone|lost|skipped|left (?:out|behind)|disappeared|not (?:there|carried over))";
+/** What the migration itself left out: "the migration skipped …", its report, "9 launchers are missing", "items are missing". */
+const MIGRATION_LEFT_OUT = new RegExp(
+  "\\bmigration (?:report|tool|job|run|log)s?\\b|" +
+    "\\bmigration (?:\\w+ )?(?:skip|miss|drop|los[et]|left|leave|omit|exclud|ignor)|" +
+    `\\b(?:\\d+|some|several|many|most|half|a few|dozens|all)(?: of)?(?: (?:the|our|my|these))?(?: \\w+)? (?:${KIND_NOUN}|items?)s?\\b[^.?!]{0,30}\\b${LOST}\\b|` +
+    `\\bitems (?:are |were |went |have |got )?${LOST}\\b`,
+);
+
 /**
  * The hand-off a message is about, when no check can answer it. Another
  * product (mobile, desktop) always wins; for the rest, a message that also
@@ -689,11 +746,25 @@ export function handoffIn(message: string): Handoff | undefined {
   const lead = leadingRoute(wording, undefined);
   if (lead && ABOUT_SCRIPT.has(lead)) return undefined;
   if (!handoff) return undefined;
+  if (handoff.id === "MIGRATION_SKIPS") {
+    const rest = withoutMigration(message);
+    if (rest !== message) {
+      const other = handoffIn(rest);
+      if (other) return other;
+      if (
+        !MIGRATION_LEFT_OUT.test(lower) &&
+        (checksFor(rest).length > 0 ||
+          (hasKindWord(rest) && reportsProblem(rest)))
+      ) {
+        return undefined;
+      }
+    }
+  }
   const others = message
     .replace(/\s+/g, " ")
     .split(CLAUSE_END)
     .filter((clause) => !handoffMatching(wordingForHandoff(clause)));
-  return others.length > 0 && others.some((c) => routeSymptoms(c).length > 0)
+  return others.length > 0 && others.some((c) => checksFor(c).length > 0)
     ? undefined
     : handoff;
 }
@@ -786,12 +857,20 @@ export function routeSymptom(
   message: string,
   chosen?: ContentKind,
 ): Route | undefined {
+  return handoffIn(message) ? undefined : checkFor(message, chosen);
+}
+
+/** `routeSymptom` for a message already known to be no hand-off, or checked anyway. */
+export function checkFor(
+  given: string,
+  chosen?: ContentKind,
+): Route | undefined {
+  const message = withoutMigration(given);
   const lower = message.toLowerCase();
   // A request to investigate wants the model's investigation, not a fixed check.
   if (HOW_TO.test(lower) || INVESTIGATE.test(lower)) return undefined;
-  if (handoffIn(message)) return undefined;
   const rest = withoutAdminAsk(message);
-  if (rest !== undefined) return routeSymptom(rest, chosen) ?? ADMIN_ROUTE;
+  if (rest !== undefined) return checkFor(rest, chosen) ?? ADMIN_ROUTE;
   const capture = captureRoute(message, lower, chosen);
   if (capture) return capture;
   const lead = leadOf(message, chosen);
@@ -1118,17 +1197,23 @@ export interface SymptomRoute {
  * (SE flow WP6): an ambiguous message gives several, and the case runs the
  * union of their groups. `routeSymptom` stays the single route the chat
  * runs today.
+ * @internal
  */
 export function routeSymptoms(
   message: string,
   chosen?: ContentKind,
 ): SymptomRoute[] {
+  return handoffIn(message) ? [] : checksFor(message, chosen);
+}
+
+/** `routeSymptoms` for a message already known to be no hand-off, or checked anyway. */
+export function checksFor(given: string, chosen?: ContentKind): SymptomRoute[] {
+  const message = withoutMigration(given);
   const lower = message.toLowerCase();
   if (HOW_TO.test(lower) || INVESTIGATE.test(lower)) return [];
-  if (handoffIn(message)) return [];
   const rest = withoutAdminAsk(message);
   if (rest !== undefined) {
-    const others = routeSymptoms(rest, chosen);
+    const others = checksFor(rest, chosen);
     return [...others, { symptom: "S-ADMIN", route: ADMIN_ROUTE }];
   }
   const lead = captureRoute(message, lower, chosen)
@@ -1167,7 +1252,7 @@ export function routeSymptoms(
       add("S-AUTO", workflowRoute);
     }
   }
-  const single = routeSymptom(message, chosen);
+  const single = checkFor(message, chosen);
   if (single) {
     const symptom: SymptomId =
       single.packId === "widget-not-visible"
@@ -1360,7 +1445,7 @@ export function withWorkflowSymptom(
   }
   const permalink = permalinkIn(message);
   // "Does not start" is both: opening it also looks for its start step here.
-  const found = routeSymptoms(message, chosen).map((s) => s.symptom);
+  const found = checksFor(message, chosen).map((s) => s.symptom);
   const symptom =
     permalink || found.includes("S-LAUNCH")
       ? ("S-LAUNCH" as const)
@@ -1387,9 +1472,9 @@ const NOT_A_SUBJECT =
  * item, for the responder to look up in the workflow list (A-1): "Create a
  * lead is not playing" with no "workflow" in it.
  */
-function negativeSubject(message: string): string | undefined {
+function negativeSubject(given: string): string | undefined {
+  const message = withoutMigration(given);
   const lower = message.toLowerCase();
-  if (handoffIn(message)) return undefined;
   if (HOW_TO.test(lower) || INVESTIGATE.test(lower)) return undefined;
   if (kindIn(lower) || WIDGET.test(lower)) return undefined;
   const raw = NEGATIVE_SUBJECT.exec(message)?.[1];
@@ -1645,12 +1730,7 @@ export function workflowFallbackSymptoms(
   message: string,
 ): Array<"S-LAUNCH" | "S-AUTO"> {
   const lower = message.toLowerCase();
-  if (
-    HOW_TO.test(lower) ||
-    NOT_VISIBLE.test(lower) ||
-    !BROKEN.test(lower) ||
-    handoffIn(message)
-  ) {
+  if (HOW_TO.test(lower) || NOT_VISIBLE.test(lower) || !BROKEN.test(lower)) {
     return [];
   }
   return ["S-LAUNCH", "S-AUTO"];
