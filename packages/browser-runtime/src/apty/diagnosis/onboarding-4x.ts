@@ -430,9 +430,8 @@ export function runOnboarding4x(input: Onboarding4xInput): GroupOutput {
       : collect(
           V,
           notPublishedRows4x(
-            input.evidence,
+            input,
             { family: "ON4", noun: "onboarding task", file: FILE },
-            input.query,
             namesOf,
           ),
         );

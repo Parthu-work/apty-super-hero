@@ -40,6 +40,8 @@ export type Route =
       rulesOnly?: true;
       /** The name as typed, when `query` is the only published name that contains it. */
       typed?: string;
+      /** `query` is the only published item of the kind; the message names none. */
+      onlyOne?: true;
     }
   | { packId: "widget-not-visible" }
   | {
@@ -50,6 +52,8 @@ export type Route =
       step?: number;
       /** The name as typed, when `query` is the only published name that contains it. */
       typed?: string;
+      /** `query` is the only published item of the kind; the message names none. */
+      onlyOne?: true;
       /** The message is about Studio capturing the element (CAP rows). */
       capture?: true;
     }
@@ -96,7 +100,7 @@ const HOW_TO_WORDING =
  * visible" has no "is", so it stays a how-to.
  */
 const STATED_PROBLEM = new RegExp(
-  `\\b(?:${KIND_NOUN})\\s+(?:(?:is|are|was|were)\\s+(?:not|never|no longer)\\b|(?:isn't|aren't|wasn't|weren't|doesn't|won't)\\b)`,
+  `\\b(?:${KIND_NOUN})\\s+(?:(?:is|are|was|were|does|do|did|will)\\s+(?:not|never|no longer)\\b|(?:isn't|aren't|wasn't|weren't|doesn't|won't)\\b)`,
 );
 /** "What is wrong with Close Books" reports a problem. */
 const WHAT_IS_WRONG =
@@ -243,6 +247,13 @@ function withoutStrayQuotes(name: string): string {
 const LOGGED_FLOW_ID =
   /\bstep [\w-]{1,64} in (?:work)?flow ([0-9a-f][0-9a-f-]{7,63}) is broken\b/i;
 
+/** Where an unquoted name ends and what is wrong with it begins: "Owner help | does not". */
+const NAME_STOP =
+  /\s+(?:(?:does|do|did|is|are|was|were|will|would|has|have|can|could)\s+(?:not|never|no longer)|(?:does|do|did|is|are|was|were|wo|would|has|have|ca|could)n't|cannot|not|never|no longer|anymore|keeps?)\b.*$/i;
+/** A description of an item, not its name: "the first tooltip", "a published workflow". */
+const DESCRIBED =
+  /^(?:an?\s|(?:first|second|last|same|or|clicking|bulk|some|any|every|each|published|migrated|older|newer|new|old|another)\b)/i;
+
 /** Words of a clause, not a name: "the selector is green in Studio but the launcher". */
 const CLAUSE = /\b(?:is|are|was|were|but|when|if|because)\b/i;
 
@@ -273,10 +284,13 @@ function itemName(
       ?.trim()
       .replace(TRAILING_STEP, "")
       .replace(LEADING_STEP, "");
-    const name = raw === undefined ? undefined : withoutStrayQuotes(raw).trim();
+    const given =
+      raw === undefined ? undefined : withoutStrayQuotes(raw).trim();
+    const name = read === quoted ? given : given?.replace(NAME_STOP, "");
     if (read === beforeKind && name && CLAUSE.test(name)) continue;
     if (
       name &&
+      (read === quoted || !DESCRIBED.test(name)) &&
       !NOT_A_NAME.test(name) &&
       !POSSESSIVE.test(name) &&
       !KIND_ONLY.test(name) &&
@@ -1544,6 +1558,71 @@ export function mayHoldName(message: string): boolean {
     .split(/[^\p{L}\p{N}]+/u)
     .filter((word) => word.length > 1 && !ORDINARY.has(word));
   return left.length >= 2;
+}
+
+const NAMED_KIND =
+  "(?:(?:work)?flows?|guides?|walk-?throughs?|tours?|tool-?tips?|hints?|launchers?|beacons?|announcements?|pop-?ups?|surveys?|validations?|checklists?|learning paths?|knowledge (?:content|article)|articles?|onboarding|tasks?|items?|content)";
+const KIND_BEFORE_QUOTE = new RegExp(
+  `\\b${NAMED_KIND}(?:\\s+(?:is\\s+)?(?:called|named|titled))?[\\s:(]*$`,
+  "i",
+);
+const KIND_AFTER_QUOTE = new RegExp(
+  `^[\\s),]*(?:\\w+\\s)?${NAMED_KIND}\\b`,
+  "i",
+);
+const KIND_CALLED = new RegExp(
+  `\\b${NAMED_KIND}\\s+(?:(?:is|that is|which is)\\s+)?(?:called|named|titled)\\s+$`,
+  "i",
+);
+/** An id is never read out of a sentence by mistake. */
+const ITEM_ID = /^(?:\d{2,}|[0-9a-f]{8}-[0-9a-f-]{4,})$/i;
+
+/**
+ * Whether the message itself says that `name` is an item's name: quoted
+ * beside a kind word, "a tooltip called …", or an id. Any other name was
+ * read out of a sentence and may be a phrase, or text on the page ("the
+ * button "Save" stays disabled"), until the published content has it.
+ */
+export function saysItsName(message: string, name: string): boolean {
+  if (ITEM_ID.test(name) || LOGGED_FLOW_ID.exec(message)?.[1] === name) {
+    return true;
+  }
+  for (const match of message.matchAll(QUOTED_ALL)) {
+    const inside = match[1] ?? "";
+    if (!inside.includes(name)) continue;
+    const opens = match.index + match[0].indexOf(inside) - 1;
+    const closes = match.index + match[0].length;
+    if (
+      KIND_BEFORE_QUOTE.test(message.slice(0, opens)) ||
+      KIND_AFTER_QUOTE.test(message.slice(closes))
+    ) {
+      return true;
+    }
+  }
+  const at = message.indexOf(name);
+  return at > 0 && KIND_CALLED.test(message.slice(0, at));
+}
+
+/** "The code tooltip", "tooltip Code": the words stand where an item's name does. */
+export function isBesideKind(message: string, words: string): boolean {
+  const lower = message.toLowerCase();
+  const at = lower.indexOf(words.toLowerCase());
+  if (at < 0) return false;
+  return (
+    new RegExp(`^\\s+(?:${KIND_NOUN})\\b`).test(
+      lower.slice(at + words.length),
+    ) || new RegExp(`\\b(?:${KIND_NOUN})\\s+$`).test(lower.slice(0, at))
+  );
+}
+
+const PLURAL_KIND =
+  /\b(?:(?:work)?flows|tool-?tips|launchers|announcements|validations|checklists|learning paths)\b/;
+const ONE_KIND =
+  /\b(?:(?:work)?flow|tool-?tip|launcher|announcement|validation|checklist|learning path)\b|\b(?:one|1|another|certain) of (?:the|our|my|these|those)\b/;
+/** "Workflows are not visible": about all of a kind, so there is no item to ask for. */
+export function isAboutAllOfKind(message: string): boolean {
+  const lower = withKindTyposFixed(message.toLowerCase());
+  return PLURAL_KIND.test(lower) && !ONE_KIND.test(lower);
 }
 
 /** A how-to question, which no check answers. */

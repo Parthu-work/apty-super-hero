@@ -162,6 +162,13 @@ import {
 } from "./guide.js";
 import { type Handoff, handoffOf } from "./handoffs.js";
 import { withIgnoreDomRegex } from "./ignore-dom.js";
+import {
+  identifyItem,
+  itemsSaid,
+  WHICH_ITEM_TOOL,
+  type WhichItemOutput,
+  whichItemOutput,
+} from "./item-identity.js";
 import { FILES_4X, itemRulesOf, itemRulesText } from "./item-rules.js";
 import { languageName } from "./languages.js";
 import { withStartStepElement5x } from "./launch-element-5x.js";
@@ -218,6 +225,7 @@ import {
   bareItemName,
   handoffIn,
   hasKindWord,
+  isAboutAllOfKind,
   kindChoicesIn,
   mayHoldName,
   namesAptySubject,
@@ -229,6 +237,7 @@ import {
   routeSymptoms,
   routesFor,
   type SymptomRoute,
+  saysItsName,
   symptomOfKind,
   tidied,
   withWorkflowSymptom,
@@ -416,14 +425,16 @@ function readFrom(result: DiagnosisResult, source: EvidenceSource): string {
   return result.filesFromCdn ? CDN_FILES : "the Apty Client's files";
 }
 
-/** What the session keeps of a check, for the model to read on later turns. */
-function namedAsText(result: DiagnosisResult): string {
-  const { typed, name, nearest } = result.namedAs ?? { typed: "", name: "" };
-  const kind = result.subject.kind;
-  const label = kind in KINDS ? KINDS[kind as ContentKind].label : "item";
-  return `No ${label} is named “${typed}”: this checks “${name}”, ${nearest ? "the nearest published name" : "the only one whose name contains it"}.`;
+function kindLabel({ subject: { kind } }: DiagnosisResult): string {
+  return kind in KINDS ? KINDS[kind as ContentKind].label : "item";
 }
 
+function namedAsText(result: DiagnosisResult): string {
+  const { typed, name, nearest } = result.namedAs ?? { typed: "", name: "" };
+  return `No ${kindLabel(result)} is named “${typed}”: this checks “${name}”, ${nearest ? "the nearest published name" : "the only one whose name contains it"}.`;
+}
+
+/** What the session keeps of a check, for the model to read on later turns. */
 export function transcriptOf(
   result: DiagnosisResult,
   source: EvidenceSource = "client",
@@ -433,6 +444,11 @@ export function transcriptOf(
     `${subjectLine(result)} from ${readFrom(result, source)} (${result.cardPageId ? `KB card ${result.cardPageId}; ` : ""}${result.verifiedOn}).`,
     `Result: ${verdict.status.replace(/_/g, " ")}. ${verdict.headline}`,
     ...(result.namedAs ? [namedAsText(result)] : []),
+    ...(result.onlyOne
+      ? [
+          `This checks “${result.onlyOne}”, the only published ${kindLabel(result)}.`,
+        ]
+      : []),
     ...(result.dapty?.lastQuestion
       ? [
           `The user's last question to Dapty: ${JSON.stringify(result.dapty.lastQuestion)}`,
@@ -795,7 +811,10 @@ async function checkPack(
             probeElement,
           )
         : played;
-    return fromCdn(withNamedAs(paged, route.typed), evidence);
+    return fromCdn(
+      withNamedAs(paged, route.typed, route.onlyOne ? route.query : undefined),
+      evidence,
+    );
   }
   if (route.packId === "logs-and-errors") {
     const evidence = await loadLogEvidence(clientExtensionId, pageConsole);
@@ -876,7 +895,10 @@ async function checkPack(
     route.symptom === "S-LAUNCH" && !looks4x(evidence)
       ? await withStepPages5x(launched, evidence, route.query, probeElement)
       : launched;
-  return fromCdn(withNamedAs(paged, route.typed), evidence);
+  return fromCdn(
+    withNamedAs(paged, route.typed, route.onlyOne ? route.query : undefined),
+    evidence,
+  );
 }
 
 /**
@@ -1286,6 +1308,28 @@ function symptomOfRoute(route: Route): SymptomId | undefined {
   return route.packId === "content-not-visible" ? "S-LIST" : "S-STEP";
 }
 
+/** Symptoms whose checks look the item up among the workflows. */
+const WORKFLOW_ONLY: ReadonlySet<SymptomId> = new Set([
+  "S-LIST",
+  "S-LAUNCH",
+  "S-AUTO",
+  "S-STEP",
+]);
+
+/** The words may read as a workflow's ("the Owner help icon is floating"); once the item is known, its kind decides. */
+function symptomsOfItem(
+  symptoms: readonly SymptomId[],
+  kind: ContentKind | undefined,
+): SymptomId[] {
+  return kind && kind !== "workflow"
+    ? [
+        ...new Set(
+          symptoms.map((s) => (WORKFLOW_ONLY.has(s) ? symptomOfKind(kind) : s)),
+        ),
+      ]
+    : [...symptoms];
+}
+
 /** The enabled symptoms the message reports; only these take the intake. */
 function intakeSymptoms(
   input: string,
@@ -1298,9 +1342,10 @@ function intakeSymptoms(
   if (picked) {
     return [...routeSpec(picked).symptoms(kindOfRoute(picked, chosen))];
   }
-  const named = routeSymptoms(input, chosen)
-    .map((found) => found.symptom)
-    .filter((symptom) => ENABLED_SYMPTOMS.has(symptom));
+  const named = symptomsOfItem(
+    routeSymptoms(input, chosen).map((found) => found.symptom),
+    grounded,
+  ).filter((symptom) => ENABLED_SYMPTOMS.has(symptom));
   if (named.length > 0) return named;
   if (
     route.packId === "content-not-visible" &&
@@ -1544,7 +1589,7 @@ async function namedInContent(
 ): Promise<NamedItem[] | undefined> {
   const read = await nameEvidence(sources, runContext, only);
   if (!read) return undefined;
-  const items = namedItemsIn(input, read.evidence, read.version, only);
+  const items = itemsSaid(input, read.evidence, read.version, only);
   if (items.length > 0) return items;
   // A slip of the keyboard: one item is clearly the nearest.
   const slip = slipOf(closeItemsIn(input, read.evidence, read.version, only));
@@ -1555,7 +1600,7 @@ async function namedInContent(
 
 /** The name files of every kind, or of `only`, on the version the tab runs. */
 async function nameEvidence(
-  sources: ResponderSources,
+  sources: Pick<ResponderSources, "clientExtensionId" | "filesOf">,
   runContext: unknown,
   only?: ContentKind,
 ): Promise<{ evidence: ClientEvidence; version: Version } | undefined> {
@@ -1604,8 +1649,10 @@ function readingOncePerPass(sources: ResponderSources): ResponderSources {
       });
       if (first.length === 0) return cached;
       const read = await readFirst(first);
+      const envId = read.envId ?? cached.envId;
       return {
         ...read,
+        ...(envId ? { envId } : {}),
         files: { ...cached.files, ...read.files },
         observedNames: [
           ...new Set([...read.observedNames, ...cached.observedNames]),
@@ -1751,10 +1798,185 @@ async function handoffAnswer(
 }
 
 /** A route the words leave without the item: none, the widget's, or a kind with no name. */
-function wantsItem(found: CheckRoute | undefined): boolean {
+function wantsItem(input: string, found: CheckRoute | undefined): boolean {
   if (!found) return true;
   if (found.packId === "widget-not-visible") return true;
-  return "kind" in found && !found.query;
+  if (!("kind" in found)) return false;
+  return (
+    !found.query ||
+    (!hasKindWord(input) &&
+      !saysItsName(input, found.query) &&
+      !routeSymptoms(input).some((s) => WITHOUT_ITEM.has(s.symptom)))
+  );
+}
+
+/** Symptoms that are about everything published, or a setting, unless the message names an item. */
+const WITHOUT_ITEM: ReadonlySet<SymptomId> = new Set([
+  "S-SAVE",
+  "S-REMIND",
+  "S-LOCALE",
+  "S-ONBOARD",
+  "S-LINK",
+  "S-SCRIPT",
+]);
+
+/**
+ * Whether a message that names no item leaves one to ask for. A question
+ * about all of a kind has none, nor has one that may be about two kinds.
+ */
+function leavesItemOpen(
+  input: string,
+  symptoms: readonly SymptomId[],
+): boolean {
+  return (
+    !isAboutAllOfKind(input) &&
+    !symptoms.some((s) => WITHOUT_ITEM.has(s)) &&
+    !(symptoms.includes("S-LAUNCHER") && symptoms.includes("S-VALIDATION"))
+  );
+}
+
+/** The route with the item it is about, or what to ask when the message leaves that open. */
+async function withItem(
+  route: Route,
+  claim: {
+    input: string;
+    symptoms: readonly SymptomId[];
+    /** Whether the words or the SE gave the kind. */
+    kindKnown: boolean;
+    item?: { name: string; id?: string };
+    notListed?: boolean;
+  },
+  sources: ResponderSources,
+  runContext: unknown,
+): Promise<{ route: Route } | { ask: NamedItem[]; kind?: ContentKind }> {
+  if (!("kind" in route) || ("permalink" in route && route.permalink)) {
+    return { route };
+  }
+  const { input, symptoms, item, notListed } = claim;
+  const open = leavesItemOpen(input, symptoms);
+  if (!route.query && !item && !notListed && !open) return { route };
+  // A 4.x onboarding case runs on the workflow route; its tasks have their own file.
+  const kind = symptoms.includes("S-ONBOARD") ? "checklist" : route.kind;
+  const only = claim.kindKnown ? kind : undefined;
+  const read = await nameEvidence(sources, runContext, only).catch(
+    () => undefined,
+  );
+  const { query: name, ...unnamed } = route;
+  if (!read) {
+    return {
+      route: item || (name && saysItsName(input, name)) ? route : unnamed,
+    };
+  }
+  const known = only ? { kind: only } : {};
+  if (notListed) {
+    const listed = closeItemsIn(input, read.evidence, read.version, only, true);
+    return { ask: listed, ...known };
+  }
+  const identity = identifyItem(
+    {
+      message: input,
+      ...known,
+      ...(name ? { name } : {}),
+      ...(item ? { item } : {}),
+    },
+    read.evidence,
+    read.version,
+  );
+  switch (identity.is) {
+    case "asTyped":
+      return { route };
+    case "nothingListed":
+      return { route: unnamed };
+    case "ask":
+      return open ? { ask: identity.items, ...known } : { route: unnamed };
+    case "item":
+      if (identity.only && !open) return { route: unnamed };
+      return {
+        route: {
+          ...(identity.item.kind === kind
+            ? route
+            : routeForNamed(input, identity.item.kind, identity.query)),
+          query: identity.query,
+          ...(identity.typed ? { typed: identity.typed } : {}),
+          ...(identity.only ? { onlyOne: true as const } : {}),
+        } as Route,
+      };
+  }
+}
+
+/**
+ * The item a name the model gives stands for. The model may have read it
+ * out of a sentence, so one the content does not have is asked for, and is
+ * not reported as unpublished.
+ */
+export async function itemOfModel(
+  asked: {
+    packId: "content-not-visible" | "element-not-found";
+    kind: ContentKind;
+    name: string;
+  },
+  sources: Pick<ResponderSources, "clientExtensionId" | "filesOf">,
+  runContext: unknown,
+): Promise<{ query: string } | WhichItemOutput> {
+  const { packId, kind, name } = asked;
+  const read = await nameEvidence(sources, runContext, kind).catch(
+    () => undefined,
+  );
+  if (!read) return { query: name };
+  const claim = { message: `"${name}"`, kind, name };
+  const identity = identifyItem(claim, read.evidence, read.version);
+  if (identity.is === "item" && !identity.only) {
+    return { query: identity.query };
+  }
+  if (identity.is !== "ask" && identity.is !== "item") return { query: name };
+  const { label } = KINDS[kind];
+  const items = identity.is === "ask" ? identity.items : [identity.item];
+  return {
+    ...whichItemOutput(
+      items,
+      { packId },
+      {
+        kind,
+        question:
+          packId === "element-not-found"
+            ? `Apty cannot find the element of this ${label}`
+            : `This ${label} is not showing`,
+      },
+    ),
+    note: `No check ran: the published ${label} meant by ${JSON.stringify(name)} is not clear. Ask the user which of these items it is. Say it is not published only if the user gave exactly this as the item's name.`,
+  };
+}
+
+/** Asks which published item the message means; the pick runs the check it was about to run. */
+async function whichItemAnswer(
+  input: string,
+  asked: { ask: NamedItem[]; kind?: ContentKind },
+  runCheck: WhichItemOutput["runCheck"],
+  notListed: boolean,
+  sources: ResponderSources,
+  runContext: unknown,
+) {
+  await getRedactionMode();
+  const label = asked.kind ? KINDS[asked.kind].label : "item";
+  return {
+    toolName: WHICH_ITEM_TOOL,
+    params: applyResultPrivacy(
+      { query: input.slice(0, 300) },
+      currentValuePolicy(),
+    ) as { query: string },
+    result: whichItemOutput(asked.ask, runCheck, {
+      ...(asked.kind ? { kind: asked.kind } : {}),
+      ...(notListed ? { notListed } : {}),
+    }),
+    transcript: notListed
+      ? `The user's ${label} is not among the ${asked.ask.length} published in this environment. No check ran.`
+      : `Asked which published ${label} the question is about. No check ran yet.`,
+    decision: {
+      route: "check",
+      ...tabVersionOf(await sources.pageUrlOf(runContext)),
+      checkPackId: runCheck.packId,
+    } satisfies TurnDecision,
+  };
 }
 
 /** The route for a kind the published content gave, with the item's own name. */
@@ -1941,7 +2163,14 @@ export function createDiagnosisResponder(
     // before Run checks (ORG_POLICY.md `aptyAskFirst`).
     const wordKind = found && "kind" in found ? found.kind : undefined;
     let named: NamedItem[] | undefined;
-    if (!daptyRoute && requested && !picked) {
+    const answered =
+      !picked && request?.item && isContentKind(request.kind)
+        ? { kind: request.kind, name: request.item.name, id: request.item.id }
+        : undefined;
+    if (answered) {
+      named = [{ ...answered, id: answered.id ?? "", exact: true }];
+      rememberNamed(conversation, input, named);
+    } else if (!daptyRoute && requested && !picked) {
       named =
         "kind" in requested && !request?.findItem
           ? namedBefore(conversation, input, requested.kind)
@@ -1972,7 +2201,7 @@ export function createDiagnosisResponder(
     } else if (
       !daptyRoute &&
       !picked &&
-      wantsItem(found) &&
+      wantsItem(input, found) &&
       mayNameItem(input, found)
     ) {
       const held =
@@ -2023,6 +2252,7 @@ export function createDiagnosisResponder(
     // its version note; the content's kind decides only a first question.
     const chosen =
       picked?.kind ??
+      answered?.kind ??
       kinds.find((kind) => kind === request?.kind) ??
       (request?.kind ? undefined : grounded);
     let route: CheckRoute =
@@ -2097,6 +2327,38 @@ export function createDiagnosisResponder(
         );
       }
     }
+    if (route.packId !== "dapty-conversation") {
+      const settledItem = named?.length === 1 ? named[0] : picked?.item;
+      const identified = await withItem(
+        route,
+        {
+          input,
+          symptoms: [...symptoms, ...(intake?.symptoms ?? [])],
+          kindKnown: Boolean(chosen ?? request?.kind) || hasKindWord(input),
+          ...(settledItem ? { item: settledItem } : {}),
+          ...(request?.notListed ? { notListed: true } : {}),
+        },
+        sources,
+        runContext,
+      );
+      if ("ask" in identified) {
+        return whichItemAnswer(
+          input,
+          identified,
+          picked
+            ? { packId: ROUTE_PACK, routeId: picked.routeId }
+            : { packId: route.packId },
+          request?.notListed === true,
+          sources,
+          runContext,
+        );
+      }
+      route = identified.route;
+      if (intake && "kind" in route) {
+        const own = symptomsOfItem(intake.symptoms, route.kind);
+        intake = { ...intake, symptoms: own };
+      }
+    }
     // The URL policy every tool result gets on its way to the model
     // (tools/index.ts): the answer is kept in the session and read next turn.
     await getRedactionMode();
@@ -2168,14 +2430,7 @@ export function createDiagnosisResponder(
               versionNotes,
             )
           : runRoute(of, sources, runContext, policy);
-      const first = await run(route);
-      const nearest = await routeByNearestName(
-        route,
-        first.result,
-        sources,
-        runContext,
-      );
-      const settled = nearest ? await run(nearest) : first;
+      const settled = await run(route);
       return { ...settled, result: withRuleRegistry(settled.result) };
     };
     if (!sources.streamRows) {
@@ -2257,34 +2512,6 @@ async function withNameQuoted(
     if (!handoffIn(quoted)) return quoted;
   }
   return undefined;
-}
-
-/**
- * The route by the published name, when the check found none by the name as
- * typed and one is clearly the nearest ("Clsoe Books"). The files are the
- * ones the check just read.
- */
-async function routeByNearestName(
-  route: CheckRoute,
-  result: DiagnosisResult,
-  sources: ResponderSources,
-  runContext: unknown,
-): Promise<CheckRoute | undefined> {
-  if (!("kind" in route) || !route.query) return undefined;
-  if (result.subject.name || result.subject.matched.length > 0) {
-    return undefined;
-  }
-  const read = await nameEvidence(sources, runContext, route.kind).catch(
-    () => undefined,
-  );
-  if (!read) return undefined;
-  const { query, kind } = route;
-  const named = namedItemsIn(`"${query}"`, read.evidence, read.version, kind);
-  const slip =
-    named.length > 0
-      ? undefined
-      : slipOf(closeItemsIn(query, read.evidence, read.version, kind));
-  return slip ? { ...route, query: slip.name, typed: query } : undefined;
 }
 
 /** Whether the published names are worth reading for a message. */

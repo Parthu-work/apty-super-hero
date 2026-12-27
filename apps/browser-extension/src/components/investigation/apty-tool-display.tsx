@@ -16,6 +16,7 @@ import {
   GUIDE_TOOL,
   HANDOFF_TOOL,
 } from "@apty/browser-runtime/apty/diagnosis/guide";
+import { WHICH_ITEM_TOOL } from "@apty/browser-runtime/apty/diagnosis/item-identity";
 import { CaseChecklist, ChecklistProgress } from "@apty/ui/components/case-run";
 import { DefaultToolDisplay } from "@apty/ui/components/chatbot";
 import { useTranslation } from "@apty/ui/i18n/context";
@@ -36,6 +37,7 @@ import { isLookupResult, LookupCard } from "./lookup-card";
 import { isNoAiKeyOutput, NoAiKeyCard } from "./no-ai-key-card";
 import { evidenceIdOf, ResponseBodyViewer } from "./response-body-viewer";
 import { SelectorAnalysisDisplay } from "./selector-analysis-display";
+import { isWhichItemOutput, WhichItemDisplay } from "./which-item-display";
 
 export function AptyToolDisplay(props: ToolDisplaySlotProps) {
   const siteKey = (props.tool.output as { siteKey?: unknown } | null)?.siteKey;
@@ -109,6 +111,11 @@ function KeptVersionNotes(props: ToolDisplaySlotProps) {
   );
 }
 
+const ASKS_WHICH_ITEM: ReadonlySet<string> = new Set([
+  WHICH_ITEM_TOOL,
+  "run_diagnosis",
+]);
+
 function ToolDisplay(props: ToolDisplaySlotProps) {
   if (props.tool.state === "completed" && isNotKept(props.tool.output)) {
     return props.tool.toolName === "run_diagnosis" ? (
@@ -119,6 +126,18 @@ function ToolDisplay(props: ToolDisplaySlotProps) {
       </div>
     ) : (
       <CaseNotKept />
+    );
+  }
+  if (
+    props.tool.state === "completed" &&
+    ASKS_WHICH_ITEM.has(props.tool.toolName) &&
+    isWhichItemOutput(props.tool.output)
+  ) {
+    return (
+      <div className="space-y-2">
+        <ReadAsNote {...props} />
+        <WhichItemDisplay {...props} />
+      </div>
     );
   }
   if (

@@ -12,7 +12,7 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const RUNTIME = join(ROOT, "packages/browser-runtime");
 
 const ENTRY = `
-export { createDiagnosisResponder } from "./src/apty/diagnosis/responder.ts";
+export { createDiagnosisResponder, createGuideResponder } from "./src/apty/diagnosis/responder.ts";
 export { withRuleResults } from "./src/apty/diagnosis/rule-results.ts";
 export { answerRegexRequest } from "./src/apty/regex/answer.ts";
 export { daptyEvidenceFromCalls } from "./src/apty/diagnosis/dapty-parse.ts";
@@ -296,8 +296,12 @@ function sourcesOf(core, world) {
 const CLIENT_ID = "abcdefghijklmnopabcdefghijklmnop";
 let conversation = 0;
 
-/** What the Agent answered: the route it took and every rule's row and cause. */
-export async function ask(question, world) {
+/**
+ * What the Agent answered: the route it took and every rule's row and cause.
+ * `guided` also runs what follows a message no pattern matched, with no AI
+ * key: the guided picker ("guide") instead of "model".
+ */
+export async function ask(question, world, { guided = false, runCheck } = {}) {
   const core = await loadEngine();
   conversation += 1;
   client = world.client;
@@ -305,10 +309,20 @@ export async function ask(question, world) {
     read: async () => policyOf(world),
     watch: () => () => {},
   });
-  const answer = await core.createDiagnosisResponder(sourcesOf(core, world))(
-    question,
-    { runContext: { conversationId: `golden-${conversation}` } },
-  );
+  const sources = sourcesOf(core, world);
+  const diagnose = core.createDiagnosisResponder(sources);
+  const context = {
+    runContext: { conversationId: `golden-${conversation}` },
+    ...(runCheck ? { runCheck } : {}),
+  };
+  let answer = await diagnose(question, context);
+  if (guided && !core.isLocalAnswer(answer)) {
+    answer = await core.createGuideResponder(
+      diagnose,
+      { hasKey: async () => false },
+      sources,
+    )(question, context);
+  }
   if (!core.isLocalAnswer(answer)) return { route: "model", rules: {} };
   const { result } = answer;
   if (answer.toolName === "not_checked_here") {
@@ -320,7 +334,7 @@ export async function ask(question, world) {
     };
   }
   if (answer.toolName !== "run_diagnosis") {
-    return { route: answer.toolName, rules: {} };
+    return { route: answer.toolName, rules: {}, result, params: answer.params };
   }
   if (result.notInVersion) {
     return { route: "not-in-version", rules: {}, result };

@@ -73,6 +73,7 @@ import {
   served,
 } from "./diagnosis-test-utils";
 import tourSteps from "./fixtures/content-5x/workflow-0c000000-0000-7000-8000-000000000002.json";
+import type { WhichItemOutput } from "./item-identity.js";
 import { kindFiles } from "./named-item";
 import {
   CASE_INTAKE,
@@ -325,7 +326,7 @@ describe("createDiagnosisResponder", () => {
   it("says a check of a HAR file read the HAR's files, not the Client's (N14)", async () => {
     const result = (
       await createDiagnosisResponder()(
-        "my workflow is not visible in the widget",
+        "our workflows are not visible in the widget",
         { runContext: {} },
       )
     )?.result as DiagnosisResult;
@@ -497,19 +498,19 @@ describe("transcriptOf", () => {
 
   it("quotes the item's name so it cannot read as the check's own words", async () => {
     const answer = await createDiagnosisResponder()(
-      'the workflow called Take "a" tour is not visible',
+      'the workflow called Ledger "b" claims is not visible',
       {},
     );
 
     expect(answer?.transcript.split("\n")[0]).toMatch(
-      /^Visibility check of workflow "Take \\"a\\" tour" from/,
+      /^Visibility check of workflow "Ledger \\"b\\" claims" from/,
     );
   });
 
   it("lists the scan's blockers when no item was named", async () => {
     const respond = createDiagnosisResponder();
     const answer = await respond(
-      "my workflow is not visible in the widget",
+      "our workflows are not visible in the widget",
       {},
     );
 
@@ -865,6 +866,10 @@ describe("the item named in the published content, every kind on 4.x and 5.x", (
     }
     return out;
   };
+  const namesAsked = (answer: unknown) =>
+    (
+      answer as { result?: Partial<WhichItemOutput> } | undefined
+    )?.result?.whichItem?.items.map((i) => i.name);
   const published = (version: "4.x" | "5.x", rows: Rows) => {
     const read = files(version, rows);
     return vi.fn(async () => ({
@@ -1001,25 +1006,32 @@ describe("the item named in the published content, every kind on 4.x and 5.x", (
       expect(answered?.params).toEqual({ kind: "tooltip", name: "Code Hint" });
     });
 
-    it.each([
-      [
-        "a published name with no article",
-        ["Create Quarterly Reports"],
-        "Create quarterly reports workflow is not visible in widget",
-        "Create Quarterly Reports",
-      ],
-      [
-        "a name that opens like a how-to, not published",
-        ["How to schedule quarterly reports"],
-        "How to plan quarterly reports workflow is not visible in widget",
-        "How to plan quarterly reports",
-      ],
-    ])("%s runs the workflow check by that name (hand test 2026-12-08)", async (_case, names, message, name) => {
-      const filesOf = published(version, { workflow: names });
-      const answered = await createDiagnosisResponder({ filesOf })(message, {
-        runContext: {},
+    it("a published name with no article runs the workflow check by that name (hand test 2026-12-08)", async () => {
+      const filesOf = published(version, {
+        workflow: ["Create Quarterly Reports", "Vendor Setup"],
       });
-      expect(answered?.params).toEqual({ kind: "workflow", name });
+      const answered = await createDiagnosisResponder({ filesOf })(
+        "Create quarterly reports workflow is not visible in widget",
+        { runContext: {} },
+      );
+      expect(answered?.params).toEqual({
+        kind: "workflow",
+        name: "Create Quarterly Reports",
+      });
+    });
+
+    it("a name that opens like a how-to and is not published asks which workflow, the nearest first", async () => {
+      const filesOf = published(version, {
+        workflow: ["Vendor Setup", "How to schedule quarterly reports"],
+      });
+      const answered = await createDiagnosisResponder({ filesOf })(
+        "How to plan quarterly reports workflow is not visible in widget",
+        { runContext: {} },
+      );
+      expect(namesAsked(answered)).toEqual([
+        "How to schedule quarterly reports",
+        "Vendor Setup",
+      ]);
     });
 
     it("a broken step balloon checks the named workflow's steps, not its start (hand test 2026-12-08)", async () => {
@@ -1045,22 +1057,19 @@ describe("the item named in the published content, every kind on 4.x and 5.x", (
       );
     });
 
-    it("a typed name several tooltips only contain is checked as typed, so the check asks which one (hand test 2026-12-08)", async () => {
+    it("a typed name several tooltips only contain asks which of them (hand test 2026-12-08)", async () => {
       const filesOf = published(version, {
-        tooltip: ["Billing > Code", "Code Hint", "Tax Code Field"],
+        tooltip: ["Billing > Code", "Code Hint", "Tax Code Field", "Region"],
       });
       const answered = await createDiagnosisResponder({ filesOf })(
         "is there any visibility rule for code tooltip ?",
         { runContext: {} },
       );
-      expect(answered?.params).toEqual({ kind: "tooltip", name: "code" });
-      // On 4.x this pack checks flows only; the case's 4.x item group asks (not-published-4x.test.ts).
-      if (version === "5.x") {
-        expect(
-          (answered?.result as { verdict?: { status?: string } }).verdict
-            ?.status,
-        ).toBe("candidates");
-      }
+      expect(namesAsked(answered)?.sort()).toEqual([
+        "Billing > Code",
+        "Code Hint",
+        "Tax Code Field",
+      ]);
     });
 
     it("a typed name only one published name contains is checked under that name, and the answer says no item has the name as typed", async () => {
@@ -1925,14 +1934,17 @@ describe("the intake (SE flow WP6)", () => {
     const respond = createDiagnosisResponder({ intakeOf });
     const given = { tenantId: TENANT };
 
-    const answer = await respond("workflow X is missing from the widget", {
-      runContext: { conversationId: "s-r", tabId: 3 },
-      runCheck: {
-        packId: "content-not-visible",
-        kind: "workflow",
-        context: given,
+    const answer = await respond(
+      'workflow "Close Books" is missing from the widget',
+      {
+        runContext: { conversationId: "s-r", tabId: 3 },
+        runCheck: {
+          packId: "content-not-visible",
+          kind: "workflow",
+          context: given,
+        },
       },
-    });
+    );
 
     expect(intakeOf).toHaveBeenCalledWith(
       { conversationId: "s-r", tabId: 3 },
@@ -2178,8 +2190,9 @@ describe("the live checklist (SE flow WP7)", () => {
     const respondWith = (page4xOf = vi.fn(async () => undefined)) => {
       const asked: string[] = [];
       const respond = createDiagnosisResponder({
-        filesOf: async (_run, _id, names) => {
-          asked.push(...names);
+        filesOf: async (_run, _id, names, options) => {
+          // `fresh: false` is served from what the case already read.
+          if (options?.fresh !== false) asked.push(...names);
           const all = evidenceFrom(capture("content-4x"));
           return {
             ...all,
@@ -2467,9 +2480,12 @@ describe("the live checklist (SE flow WP7)", () => {
         queueMicrotask(releaseFiles);
         return OUTCOMES.gaveUp as AskDaptyOutcome;
       });
+      let reads = 0;
       const respond = createDiagnosisResponder({
         filesOf: async () => {
-          await filesHeld;
+          // The first read finds the item, before the checks and Ask Dapty start.
+          reads += 1;
+          if (reads > 1) await filesHeld;
           return evidenceFrom(capture());
         },
         intakeOf: async () => ready,
@@ -2760,16 +2776,23 @@ describe("the case's files as the browser reads them (D-3 findings)", () => {
   };
   /** Each read as the loader returns it: only the first read, with workflow.json, names the environment. */
   const readsOf = (all: Record<string, unknown>) =>
-    vi.fn(async (_run: unknown, _id: unknown, names: readonly string[]) => {
-      const picked = Object.fromEntries(
-        names.flatMap((n) => (n in all ? [[n, all[n]]] : [])),
-      );
-      const evidence = evidenceFrom(picked as never);
-      // Later reads (steps, languages, locales) name no environment here.
-      const envScoped = names.includes("workflow.json");
-      if (!envScoped) delete evidence.envId;
-      return evidence;
-    });
+    vi.fn(
+      async (
+        _run: unknown,
+        _id: unknown,
+        names: readonly string[],
+        _options?: { fresh?: boolean },
+      ) => {
+        const picked = Object.fromEntries(
+          names.flatMap((n) => (n in all ? [[n, all[n]]] : [])),
+        );
+        const evidence = evidenceFrom(picked as never);
+        // Later reads (steps, languages, locales) name no environment here.
+        const envScoped = names.includes("workflow.json");
+        if (!envScoped) delete evidence.envId;
+        return evidence;
+      },
+    );
 
   it("A-5: the start step's element is checked when its steps file came in its own read", async () => {
     const files = {
@@ -2901,7 +2924,9 @@ describe("the case's files as the browser reads them (D-3 findings)", () => {
     const rows = result.caseRun?.rows ?? [];
     expect(rows.find((r) => r.ruleId === "TP5-T5-04")?.status).toBe("fail");
     expect(rows.find((r) => r.ruleId === "TP5-T5-02")?.status).toBe("pass");
-    const reads = filesOf.mock.calls.flatMap(([, , names]) => names);
+    const reads = filesOf.mock.calls.flatMap(([, , names, options]) =>
+      options?.fresh === false ? [] : names,
+    );
     expect(reads.filter((n) => n === "tooltip.json")).toHaveLength(1);
   });
 
@@ -3480,16 +3505,25 @@ describe("a feature this version names differently, or lacks (owner C15 step 4)"
       );
     });
 
-    it("5.x: choosing Workflow runs the workflow checks, with no question again", async () => {
+    it("5.x: choosing Workflow asks which one, and the pick runs its checks", async () => {
       const { respond, intakeOf } = respondFor("5.x");
+      const runContext = { conversationId: "3b-workflow-5x", tabId: 3 };
+      const runCheck = { packId: "content-not-visible", kind: "workflow" };
+      const asked = await respond(AMBIGUOUS, { runContext, runCheck });
+      const [first] = (asked as unknown as { result: WhichItemOutput }).result
+        .whichItem.items;
+      if (!first) throw new Error("expected an item to pick");
       const answer = await respond(AMBIGUOUS, {
-        runContext: { conversationId: "3b-workflow-5x", tabId: 3 },
-        runCheck: { packId: "content-not-visible", kind: "workflow" },
+        runContext,
+        runCheck: { ...runCheck, item: first },
       });
       expect(answer?.toolName).toBe(RUN_DIAGNOSIS);
       const result = await settledOf(answer);
-      expect(result.subject.kind).toBe("workflow");
-      expect(intakeOf.mock.calls[0]?.[1].symptoms).toEqual(["S-LIST"]);
+      expect(result.subject).toMatchObject({
+        kind: "workflow",
+        name: first.name,
+      });
+      expect(intakeOf.mock.calls.at(-1)?.[1].symptoms).toEqual(["S-LIST"]);
     });
 
     it("4.x, ask-first: the IDs card after the choice sends the chosen kind, not the onboarding route's", async () => {
@@ -3581,24 +3615,16 @@ describe("a feature this version names differently, or lacks (owner C15 step 4)"
     });
 
     it.each([
-      [
-        "Employee onboarding workflow doesn't start",
-        "workflow",
-        ["S-LAUNCH", "S-AUTO"],
-      ],
-      [
-        "the tooltip on the workflow step isn't showing",
-        "workflow",
-        ["S-LIST"],
-      ],
-    ] as const)("%s: one kind, no question", async (message, kind, symptoms) => {
+      ["Employee onboarding workflow doesn't start", ["S-LAUNCH", "S-AUTO"]],
+      ["the tooltip on the workflow step isn't showing", ["S-LIST"]],
+    ] as const)("%s: one kind, so the question is which item", async (message, symptoms) => {
       const { respond, intakeOf } = respondFor("5.x");
       const answer = await respond(message, {
         runContext: { conversationId: "3b-one-kind", tabId: 3 },
       });
-      expect(answer?.toolName).toBe(RUN_DIAGNOSIS);
-      const result = await settledOf(answer);
-      expect(result.subject.kind).toBe(kind);
+      expect((answer as { result?: unknown }).result).toMatchObject({
+        whichItem: { kind: "workflow" },
+      });
       expect(intakeOf.mock.calls[0]?.[1].symptoms).toEqual(symptoms);
     });
   });

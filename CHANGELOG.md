@@ -6,6 +6,12 @@ full commit-level history.
 
 ## Unreleased
 
+- **A published item is never called unpublished because of how the question was typed.**
+  - "The Owner help tooltip does not show up" now finds "Owner help". Before, words of the sentence could end up in the name, and the check reported a tooltip nobody has as not published.
+  - "Not published" is said only of a name you gave as one: in quotes, after "called", or by its id. Anything else that is not found is asked for: **Which item?**, with the nearest published names to click, a search box for a long list, and "It's not in this list".
+  - When only one item of the kind is published, that one is checked and the result says so.
+  - The AI's own checks follow the same rule: a name it read wrongly gets the question back, not a verdict.
+  - On 4.x, an empty tooltip, launcher, validation, announcement, knowledge content or onboarding file is now the stated cause; the check used to end with nothing found.
 - **The last answer is kept.** A chat is saved as soon as its answer finishes, not a second later, so reloading the panel right after an answer no longer loses it.
 - **Rollout and enterprise readiness.** What an SE sees:
   - Under every check result: "Was this verdict right?". The votes are counted on your device, by rule and version, with no text; **Copy verdict report** in Options → General → Feedback copies the table, and a thumbs down offers a report of that one verdict.

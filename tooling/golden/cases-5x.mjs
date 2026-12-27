@@ -713,11 +713,18 @@ export const CASES_5X = [
   {
     id: "5x-generic-noun",
     family: "Names",
-    trap: "a generic noun is not an item's name",
+    trap: "a generic noun is not an item's name: with several published, it asks which one",
     wordings: [
-      "the tooltip is not showing on the page",
       "my workflow is missing from the widget",
+      "a workflow is not visible in the widget",
     ],
+    expect: { route: "which_item" },
+  },
+  {
+    id: "5x-generic-noun-one-published",
+    family: "Names",
+    trap: "a generic noun is not an item's name: the only one published is checked",
+    wordings: ["the tooltip is not showing on the page"],
     expect: { route: visible },
   },
   {

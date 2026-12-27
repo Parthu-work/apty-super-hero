@@ -1,0 +1,319 @@
+/**
+ * Which item a message is about, through the whole responder: a name read
+ * from a sentence is the published item or a question, never a statement
+ * that it is not published.
+ */
+import type { Intake, RunCheckRequest } from "@apty/agent-core";
+import { isLocalAnswer } from "@apty/agent-core";
+import { describe, expect, it, vi } from "vitest";
+
+(globalThis as { chrome?: unknown }).chrome = {
+  runtime: { id: "a".repeat(32), sendMessage: vi.fn(), lastError: undefined },
+  storage: {
+    local: { get: vi.fn(async () => ({})) },
+    onChanged: { addListener: vi.fn() },
+    managed: { get: vi.fn(async () => ({})) },
+  },
+  tabs: { get: vi.fn() },
+};
+
+import type { WhichItemOutput } from "./item-identity.js";
+import { kindFiles, type Version } from "./named-item.js";
+import { createDiagnosisResponder, itemOfModel } from "./responder.js";
+import type {
+  ClientEvidence,
+  ContentKind,
+  DiagnosisResult,
+  LoadedFile,
+} from "./types.js";
+
+const VERSIONS = ["4.x", "5.x"] as const;
+const NAMES: Partial<Record<ContentKind, string[]>> = {
+  workflow: [
+    "Do not resubmit an order",
+    "Close period 12",
+    "New hire setup",
+    "Tooltip style guide",
+  ],
+  tooltip: [
+    "First login hint",
+    "What is a cost centre",
+    "Order is locked",
+    "Save hint",
+  ],
+  launcher: ["Start the tour", "Get help now", "New supplier form"],
+  announcement: ["System is down Sunday", "Policy update 2027"],
+  validation: ["Amount is not zero", "Save before leaving"],
+  checklist: ["First week tasks", "Getting started"],
+};
+
+function evidenceOf(version: Version, names = NAMES): ClientEvidence {
+  const files: Record<string, LoadedFile> = {};
+  let id = 100;
+  for (const [kind, own] of Object.entries(names)) {
+    const { file } = kindFiles(version, kind as ContentKind);
+    files[file] = {
+      name: file,
+      status: "ok",
+      json: own.map((name) => {
+        id += 1;
+        return version === "5.x"
+          ? { sourceId: String(id), name }
+          : { id, name: { en: name } };
+      }),
+    } as LoadedFile;
+  }
+  return {
+    connection: { ok: true },
+    observedNames:
+      version === "5.x"
+        ? ["workflow.json", "segment.json", ...Object.keys(files)]
+        : ["flow.json", "segments.json", ...Object.keys(files)],
+    files,
+  } as ClientEvidence;
+}
+
+let conversation = 0;
+async function ask(
+  text: string,
+  version: Version,
+  {
+    names,
+    runCheck,
+    more = {},
+    in: id,
+  }: {
+    names?: typeof NAMES;
+    runCheck?: RunCheckRequest;
+    more?: object;
+    in?: string;
+  } = {},
+) {
+  conversation += 1;
+  const evidence = evidenceOf(version, names);
+  const filesOf = vi.fn(async () => evidence);
+  const answer = await createDiagnosisResponder({
+    pageUrlOf: async () => undefined,
+    askFirstOf: async () => false,
+    filesOf: filesOf as never,
+    intakeOf: undefined,
+    ...more,
+  })(text, {
+    runContext: { conversationId: id ?? `identity-${conversation}` },
+    ...(runCheck ? { runCheck } : {}),
+  });
+  const local = isLocalAnswer(answer) ? answer : undefined;
+  const asked = (local?.result as Partial<WhichItemOutput> | undefined)
+    ?.whichItem;
+  return {
+    tool: local?.toolName,
+    /** The name the check looks up. */
+    name: (local?.params as { name?: string } | undefined)?.name,
+    asked,
+    names: asked?.items.map((i) => i.name),
+    runCheck: (local?.result as Partial<WhichItemOutput> | undefined)?.runCheck,
+    intake: (local?.result as { intake?: Intake } | undefined)?.intake,
+    result: local?.result as DiagnosisResult | undefined,
+    filesOf,
+  };
+}
+
+const WORD: Partial<Record<ContentKind, string>> = {
+  workflow: "workflow",
+  tooltip: "tooltip",
+  launcher: "launcher",
+  announcement: "announcement",
+  validation: "validation",
+  checklist: "checklist",
+};
+const UNQUOTED = [
+  "the N K is not showing",
+  "N K does not show up",
+  "our N K isn't visible on the order page",
+  "why is the N K not appearing?",
+  "the K N is not showing",
+  "a K called N is not showing",
+  "the N K is no longer shown",
+  "hi team, the N K is not showing since this morning",
+];
+
+describe.each(VERSIONS)("the item of a message, %s", (version) => {
+  const every = Object.entries(NAMES).flatMap(([kind, names]) =>
+    names.map((name) => [kind as ContentKind, name] as const),
+  );
+
+  it("finds a published name with no quotes, and never calls it unpublished", async () => {
+    const wordings = every.flatMap(([kind, name]) =>
+      UNQUOTED.map((wording) => ({
+        kind,
+        name,
+        text: wording.replace("K", WORD[kind] ?? "").replace("N", name),
+      })),
+    );
+    expect(wordings.length).toBeGreaterThanOrEqual(100);
+    const wrong: string[] = [];
+    const missed: string[] = [];
+    for (const { kind, name, text } of wordings) {
+      let got = await ask(text, version);
+      // A kind word inside the name makes the kind the first question.
+      if (got.intake?.kindChoices?.includes(kind)) {
+        const runCheck = { packId: "content-not-visible", kind };
+        got = await ask(text, version, { runCheck });
+      }
+      if (got.name === name) continue;
+      (got.names?.includes(name) ? missed : wrong).push(
+        `${text} -> ${got.name ?? got.tool}`,
+      );
+    }
+    expect(wrong).toEqual([]);
+    expect(missed).toEqual([]);
+  });
+
+  it("asks which one, or scans them all, when the message names none", async () => {
+    const wordings = Object.values(WORD).flatMap((word) =>
+      [
+        "a K is not showing",
+        "one of our Ks is not showing",
+        "the first K does not show",
+        "the last K never shows",
+        "another K is not visible",
+        "some K is not showing",
+        "a published K is not visible",
+        "the new K is not showing",
+        "the migrated K does not appear",
+        "an old K is not visible",
+        "Ks are not visible",
+      ].map((wording) => wording.replace("K", word)),
+    );
+    expect(wordings.length).toBeGreaterThanOrEqual(60);
+    const invented: string[] = [];
+    for (const text of wordings) {
+      const got = await ask(text, version);
+      if (got.name) invented.push(`${text} -> ${got.name}`);
+    }
+    expect(invented).toEqual([]);
+  });
+
+  it("does not take text on the page for the item", async () => {
+    const got = await ask(
+      'the button "Save" stays disabled by the validation',
+      version,
+    );
+    expect(got.asked).toMatchObject({ kind: "validation", total: 2 });
+  });
+
+  it.each([
+    'the tooltip "Ledger totals" is not showing',
+    'the "Ledger totals" tooltip is not showing',
+    "a tooltip called Ledger totals is not showing",
+  ])("%s: checked as typed, so the answer can say it is not published", async (text) => {
+    expect((await ask(text, version)).name).toBe("Ledger totals");
+  });
+
+  it("asks again nothing: a pick runs the check on that item, and Re-check keeps it", async () => {
+    const text = "a tooltip is not showing";
+    const { asked, runCheck } = await ask(text, version, { in: "pick" });
+    const item = asked?.items.find((i) => i.name === "Order is locked");
+    if (!item || !runCheck) throw new Error("expected the question");
+    const request = { ...runCheck, kind: "tooltip", item };
+    const picked = await ask(text, version, { runCheck: request, in: "pick" });
+    expect(picked.name).toBe("Order is locked");
+    const again = await ask(text, version, {
+      runCheck: { ...runCheck, kind: "tooltip", fresh: true },
+      in: "pick",
+    });
+    expect(again.name).toBe("Order is locked");
+  });
+
+  it("checks an item by its id when another has the same name", async () => {
+    const names = { tooltip: ["Region hint", "Region hint", "Owner help"] };
+    const text = "the Region hint tooltip is not showing";
+    const { asked, runCheck } = await ask(text, version, { names });
+    expect(asked?.items.map((i) => i.name)).toEqual([
+      "Region hint",
+      "Region hint",
+    ]);
+    const second = asked?.items[1];
+    if (!second || !runCheck) throw new Error("expected the question");
+    const picked = await ask(text, version, {
+      names,
+      runCheck: { ...runCheck, kind: "tooltip", item: second },
+    });
+    expect(picked.name).toBe(second.id);
+  });
+
+  it("checks the only one published, and says so", async () => {
+    const got = await ask("a tooltip is not showing", version, {
+      names: { tooltip: ["Owner help"], workflow: ["Close period 12"] },
+    });
+    expect(got.name).toBe("Owner help");
+    expect(got.result?.onlyOne).toBe("Owner help");
+  });
+
+  it("says which item it checked when the words name one it does not have", async () => {
+    const got = await ask("the Ledger totals tooltip is not showing", version, {
+      names: { tooltip: ["Owner help"] },
+    });
+    expect(got.result?.onlyOne).toBe("Owner help");
+  });
+
+  it("says what 'not in this list' means without running a check", async () => {
+    const got = await ask("a tooltip is not showing", version, {
+      runCheck: {
+        packId: "content-not-visible",
+        kind: "tooltip",
+        notListed: true,
+      },
+    });
+    expect(got.asked).toMatchObject({ notListed: true, total: 4 });
+  });
+
+  it("reads no content file before Run checks with ask-first on", async () => {
+    const intakeOf = async (
+      _context: unknown,
+      { symptoms }: { symptoms: Intake["symptoms"] },
+    ) =>
+      ({
+        symptoms,
+        groups: [],
+        fields: [],
+        missing: [],
+        openPage: false,
+        userCopyStep: false,
+        askFirst: true,
+        ready: false,
+      }) as Intake;
+    for (const text of [
+      "a tooltip is not showing",
+      "the Ledger totals tooltip is not showing",
+      "Ledger totals is not showing",
+    ]) {
+      const got = await ask(text, version, {
+        more: { askFirstOf: async () => true, intakeOf },
+      });
+      expect(got.tool).toBe("case_intake");
+      expect(got.filesOf).not.toHaveBeenCalled();
+    }
+  });
+
+  it("asks the model back about a name nothing published has, and corrects a slip", async () => {
+    const sources = {
+      clientExtensionId: async () => undefined,
+      filesOf: (async () => evidenceOf(version)) as never,
+    };
+    const given = (name: string) =>
+      itemOfModel(
+        { packId: "content-not-visible", kind: "tooltip", name },
+        sources,
+        {},
+      );
+    expect(await given("What is a cost center")).toEqual({
+      query: "What is a cost centre",
+    });
+    const unknown = await given("the broken one");
+    expect(unknown).toMatchObject({
+      whichItem: { total: 4 },
+      note: expect.stringContaining("only if the user gave exactly this"),
+    });
+  });
+});

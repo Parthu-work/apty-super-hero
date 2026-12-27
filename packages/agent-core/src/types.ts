@@ -218,6 +218,8 @@ export interface RunCheckRequest {
   routeId?: string;
   /** The published item picked with it. */
   item?: { name: string; id?: string };
+  /** The "Which item?" question: the SE's item is none of the published ones listed. */
+  notListed?: boolean;
 }
 
 export type LocalResponder = (

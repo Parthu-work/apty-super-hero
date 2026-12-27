@@ -10,6 +10,7 @@ export const CASE_CONTENT_TOOLS: ReadonlySet<string> = new Set([
   "run_diagnosis",
   "case_intake",
   "guided_picker",
+  "which_item",
   "lookup_content",
   "ask_ai_anyway",
   "ask_dapty_retry",

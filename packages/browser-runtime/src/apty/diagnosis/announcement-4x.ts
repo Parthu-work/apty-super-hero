@@ -533,11 +533,11 @@ export function runAnnouncement4x(input: Announcement4xInput): GroupOutput {
       ? dropped
       : collect(
           V,
-          notPublishedRows4x(
-            input.evidence,
-            { family: "AN4", noun: "announcement", file: "announcement.json" },
-            input.query,
-          ),
+          notPublishedRows4x(input, {
+            family: "AN4",
+            noun: "announcement",
+            file: "announcement.json",
+          }),
         );
   }
   const name = text(item.name) ?? String(item.id);

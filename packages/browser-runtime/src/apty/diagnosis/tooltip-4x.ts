@@ -105,11 +105,11 @@ export function runTooltip4x(input: Tool4xInput): GroupOutput {
   if (!item) {
     return collect(
       V,
-      notPublishedRows4x(
-        input.evidence,
-        { family: "TP4", noun: "tooltip", file: "tooltip.json" },
-        input.query,
-      ),
+      notPublishedRows4x(input, {
+        family: "TP4",
+        noun: "tooltip",
+        file: "tooltip.json",
+      }),
     );
   }
   const g: Item4x = {

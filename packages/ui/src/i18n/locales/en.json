@@ -1577,6 +1577,19 @@
     "readAsItem": "I read this as: {{route}}, for {{item}}.",
     "change": "Change"
   },
+  "whichItem": {
+    "title": "Which item?",
+    "titleKind": "Which {{kind}}?",
+    "help": "Your question does not name one that is published. Pick it to run the check.",
+    "item": "{{name}} ({{kind}})",
+    "search": "Find by name",
+    "more": "{{shown}} of {{total}} shown, the nearest first. Search to find another.",
+    "noMatch": "No published name contains this.",
+    "notListed": "It's not in this list",
+    "notListedTitle": "Not published here",
+    "notListedMeaning": "The list holds every item of this type published to this page's environment. If yours is not in it, users here do not get it.",
+    "notListedFix": "In Studio, check that it is published, and to this environment, then reload the page. If you find it in the list under another name, pick it."
+  },
   "handoff": {
     "title": "Not checked here: {{topic}}",
     "collect": "Collect this before you hand it over",
@@ -1985,6 +1998,7 @@
   },
   "checkPack": {
     "namedAsNearest": "No {{kind}} is named “{{typed}}”: this checks “{{name}}”, the nearest published name. If you meant another, give its full name.",
+    "onlyOne": "This checks “{{name}}”, the only published {{kind}}.",
     "namedAs": "No {{kind}} is named “{{typed}}”: this checks “{{name}}”, the only one whose name contains it. If you meant another, give its full name.",
     "notInVersion": {
       "title": "{{featureTitle}} in Apty {{version}}",

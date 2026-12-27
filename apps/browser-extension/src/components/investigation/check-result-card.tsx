@@ -1473,6 +1473,11 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
           )}
         </p>
       )}
+      {result.onlyOne && (
+        <p className="text-sm text-foreground" data-testid="only-one">
+          {t("checkPack.onlyOne", { name: result.onlyOne, kind })}
+        </p>
+      )}
       {/* The item's own cause leads; the case's other findings follow it. */}
       {!leadsWithCause && caseSection}
 

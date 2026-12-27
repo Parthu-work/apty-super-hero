@@ -1037,4 +1037,6 @@ export interface DiagnosisResult {
   rulesAsked?: true;
   /** No item has the name as typed: the item checked is the only one whose name contains it. */
   namedAs?: { typed: string; name: string; nearest?: true };
+  /** The item checked, taken because no other of its kind is published; the message does not name it. */
+  onlyOne?: string;
 }

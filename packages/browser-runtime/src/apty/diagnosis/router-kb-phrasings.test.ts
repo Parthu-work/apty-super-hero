@@ -4,7 +4,12 @@
  * in the right check on the right item, the picker, the right hand-off or a
  * how-to answer, with and without an AI key.
  */
-import type { Intake, LocalResponder, SymptomId } from "@apty/agent-core";
+import type {
+  Intake,
+  LocalAnswer,
+  LocalResponder,
+  SymptomId,
+} from "@apty/agent-core";
 import { isLocalAnswer } from "@apty/agent-core";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
@@ -34,7 +39,7 @@ import {
 import { kindFiles, type Version } from "./named-item.js";
 import { createDiagnosisResponder, createGuideResponder } from "./responder.js";
 import { isRouteId, ROUTE_IDS, routeSpec } from "./route-ids.js";
-import type { ContentKind } from "./types.js";
+import type { ContentKind, DiagnosisResult } from "./types.js";
 
 const PUBLISHED: Partial<Record<ContentKind, string[]>> = {
   workflow: [
@@ -170,10 +175,7 @@ async function outcomeOf(
       // The kinds question is a choice between the right checks.
       if (!asked && runCheck) return done({ end: "picker" });
       const plain = await run({ intakeOf: undefined });
-      const checked = isLocalAnswer(plain)
-        ? ((plain.result as { namedAs?: { name: string } })?.namedAs?.name ??
-          (plain.params as { name?: string }).name)
-        : undefined;
+      const checked = isLocalAnswer(plain) ? itemOf(plain) : undefined;
       return done({
         end: "check",
         symptoms: [...(asked ?? [])].sort(),
@@ -181,6 +183,14 @@ async function outcomeOf(
       });
     }
   }
+}
+
+/** The item checked because the message names it; the only one published of its kind is taken without a name. */
+function itemOf(answer: LocalAnswer): string | undefined {
+  const result = answer.result as DiagnosisResult | undefined;
+  return result?.onlyOne
+    ? undefined
+    : (result?.namedAs?.name ?? (answer.params as { name?: string }).name);
 }
 
 /** Why an outcome is wrong, or undefined. The picker is never wrong, only counted. */

@@ -397,9 +397,8 @@ export function runKc4x(input: Kc4xInput): GroupOutput {
     return collect(
       V,
       notPublishedRows4x(
-        input.evidence,
+        input,
         { family: "KC4", noun: "knowledge content", file: FILE },
-        input.query,
         (i) => [...namesOf(i), text(i.externalUniqueId) ?? ""].filter(Boolean),
       ),
     );

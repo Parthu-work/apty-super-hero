@@ -339,11 +339,11 @@ export function runValidation4x(input: Tool4xInput): GroupOutput {
   if (!item) {
     return collect(
       V,
-      notPublishedRows4x(
-        input.evidence,
-        { family: "VD4", noun: "validation", file: "validation.json" },
-        input.query,
-      ),
+      notPublishedRows4x(input, {
+        family: "VD4",
+        noun: "validation",
+        file: "validation.json",
+      }),
     );
   }
   const g: Item4x = {
