@@ -230,9 +230,8 @@ export const ROUTES = {
   },
   COVERED: {
     subjects: ALL,
-    label: "It covers something, or is covered",
-    description:
-      "The item sits behind a dialog or header of the page, or covers a part of the page.",
+    label: "It covers a part of the page",
+    description: "The item is over a part of the page that is needed.",
     symptoms: own,
     pack: "content-not-visible",
   },
@@ -252,6 +251,14 @@ export const ROUTES = {
     description:
       "The theme, colours, fonts, sizes or custom CSS of the widget or the content are wrong or missing.",
     symptoms: () => ["S-LOOK"],
+    pack: "logs-and-errors",
+  },
+  UNDER_PAGE: {
+    subjects: ["widget", ...ALL],
+    label: "The page covers it",
+    description:
+      "Something of the page (a dialog, header, menu or overlay) lies over the widget or the content, so it is hidden or cannot be clicked.",
+    symptoms: () => ["S-LAYER"],
     pack: "logs-and-errors",
   },
   WIDGET_MISSING: {

@@ -1239,6 +1239,7 @@ const PHASE3_TITLE: ReadonlyArray<
         | "checkPack.titleItemLocale"
         | "checkPack.titleItemOnboard"
         | "checkPack.titleLook"
+        | "checkPack.titleLayer"
         | "checkPack.titleAdmin";
       unnamed:
         | "checkPack.titleLink"
@@ -1247,6 +1248,7 @@ const PHASE3_TITLE: ReadonlyArray<
         | "checkPack.titleLocale"
         | "checkPack.titleOnboard"
         | "checkPack.titleLook"
+        | "checkPack.titleLayer"
         | "checkPack.titleAdmin";
     },
   ]
@@ -1272,6 +1274,10 @@ const PHASE3_TITLE: ReadonlyArray<
     { named: "checkPack.titleItemOnboard", unnamed: "checkPack.titleOnboard" },
   ],
   ["S-LOOK", { named: "checkPack.titleLook", unnamed: "checkPack.titleLook" }],
+  [
+    "S-LAYER",
+    { named: "checkPack.titleLayer", unnamed: "checkPack.titleLayer" },
+  ],
   [
     "S-ADMIN",
     { named: "checkPack.titleAdmin", unnamed: "checkPack.titleAdmin" },

@@ -84,12 +84,13 @@ describe("the enabled symptoms (ALL-FEATURES Phase 2 and 3 step 4)", () => {
       "S-REMIND",
       "S-SCRIPT",
       "S-LOOK",
+      "S-LAYER",
       "S-DAPTY",
       "S-LOGS",
       "S-PAGE",
       "S-ADMIN",
     ]);
-    expect(ENABLED_SYMPTOMS.size).toBe(22);
+    expect(ENABLED_SYMPTOMS.size).toBe(23);
   });
 
   it("an Admin audit runs the groups that hold the published settings' rows", () => {

@@ -158,6 +158,28 @@ const LOOK = new RegExp(
   ].join("|"),
 );
 
+const APTY_THING =
+  "(?:apty(?:'s)?|widget|players?|(?:need )?help|assistant|content|items?|tool-?tips?|launchers?|validations?|announcements?|pop-?ups?|(?:work)?flows?|guides?|tours?|walk-?throughs?|checklists?|steps?(?: \\w+)?|ballo+ns?|bubbles?|icons?|badges?|beacons?|hot-?spots?|highlights?|it)";
+const PAGE_THING =
+  "(?:modals?|dialogs?|header|menus?|nav\\w*|banner|pop-?ups?|pop-?over|tool ?bar|ribbon|footer|side ?bar|overlay|drawer|iframe|frame|windows?|panel|lightbox|spinner|loader|mask|page|site|screen|app|application|form|grid|table|map|video|image|chat|chat ?bot)";
+const UNDER =
+  "(?:(?:behind|beneath|underneath)|(?:covered|overlapped|obscured|blocked|hidden|overlaid) (?:up )?(?:by|with|behind|under)|\\bunder(?= (?:\\w+ ){0,3}(?:modal|dialog|pop-?up|overlay|menu|header|banner|drawer|lightbox)))";
+/** Apty is under something of the page, not over it. */
+const UNDER_PAGE = new RegExp(
+  [
+    `\\b${APTY_THING}\\b(?!'s)[^.?!]{0,40}\\b${UNDER} (?:\\w+ ){0,3}${PAGE_THING}\\b`,
+    `\\b${PAGE_THING} (?:\\w+ ){0,3}(?:covers?|hides?|blocks?|overlaps?|obscures?|sits? (?:over|on top of)|goes over|is (?:over|on top of|in front of|above|covering|hiding|overlapping)) (?:up )?(?:the |our |all |part of |half of |apty(?:'s)? |my )*(?:\\w+ ){0,3}?(?:apty|widget|tool-?tips?|launchers?|validations?|announcements?|ballo+ns?|steps?|bubbles?|walk-?throughs?|(?:apty|help) \\w+)\\b`,
+    `\\bz-?index\\b`,
+  ].join("|"),
+);
+/** "The element is behind a tab", "behind a login": not what is drawn over Apty. */
+const NOT_LAYERS =
+  /\b(?:element|field|button|input|selector|link)\b[^.?!]{0,30}\b(?:behind|under|hidden)\b|\b(?:behind|under) (?:\w+ ){0,2}(?:log-?in|sso|vpn|proxy|firewall|schedule|the (?:my )?\w+ (?:tab|section|category|folder))\b/;
+
+/** The message says something of the page lies over Apty. */
+export const isUnderPage = (wording: string): boolean =>
+  UNDER_PAGE.test(wording) && !NOT_LAYERS.test(wording);
+
 /** Wording a main pattern takes for another problem: read before them. */
 export function leadingRoute(
   wording: string,
@@ -166,6 +188,7 @@ export function leadingRoute(
   if (VALIDATOR.test(wording)) return "VALIDATOR_WRONG";
   if (RULE_SCRIPT.test(wording)) return "RULE_SCRIPT_WRONG";
   if (SCRIPT_FAILS.test(wording) && !kind) return "SCRIPT_FAILS";
+  if (isUnderPage(wording)) return "UNDER_PAGE";
   if (LOOK.test(wording)) return "LOOK";
   if (CLIENT_OLD.test(wording)) return "CLIENT_OLD";
   if (TWO_WIDGETS.test(wording)) return "TWO_WIDGETS";

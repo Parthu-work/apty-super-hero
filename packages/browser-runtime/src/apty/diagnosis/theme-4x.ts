@@ -303,14 +303,32 @@ function cssOnPage(input: GroupInputBase): Finding[] {
 }
 
 /** The 4.x player draws in the page's document, without a shadow root (`index.tsx:167-206`). */
-const pageCss: Finding = {
-  ...row("TH4-08", "page-css"),
-  label: "The page's CSS leaves Apty's content alone",
-  ...POSSIBLE,
-  reason:
-    "The 4.x player draws its balloons, icons and announcements in the page's own document, so the page's style sheets apply to them too.",
-  fix: "Inspect the balloon in DevTools and look under Styles for a rule that is not Apty's. Then set that property again in 4.x Admin's custom CSS, under the class letznav-dialog, and publish.",
-};
+function pageCss(look: Look): Finding {
+  const base = {
+    ...row("TH4-08", "page-css"),
+    label: "The page's CSS leaves Apty's content alone",
+  };
+  const styles = look.layers?.styles;
+  const seen = styles && look.layers && look.layers.boxes.length > 0;
+  if (seen && styles.rules === 0) {
+    return {
+      ...base,
+      status: "pass",
+      reason:
+        "No readable style rule of the page matches the Apty content now drawn on it.",
+    };
+  }
+  return {
+    ...base,
+    ...POSSIBLE,
+    reason: `The 4.x player draws its balloons, icons and announcements in the page's own document, so the page's style sheets apply to them too.${
+      seen
+        ? ` ${styles.rules === 1 ? "One style rule" : `${styles.rules} style rules`} of the page match what Apty now draws and set ${styles.properties.join(", ")}.`
+        : ""
+    }`,
+    fix: "Inspect the balloon in DevTools and look under Styles for a rule that is not Apty's. Then set that property again in 4.x Admin's custom CSS, under the class letznav-dialog, and publish.",
+  };
+}
 
 const NOT_READ = "The themes were not read, so how Apty looks is not checked.";
 
@@ -318,7 +336,7 @@ export function look4x(input: Input): Finding[] {
   const { look } = input;
   if (!look) return [];
   if (look.about === "page") return cssOnPage(input);
-  if (look.about === "page-css") return [pageCss];
+  if (look.about === "page-css") return [pageCss(look)];
   const file = fileOf(input.evidence, "themes.json");
   const publishing = publishing4x(input.evidence);
   const base = {

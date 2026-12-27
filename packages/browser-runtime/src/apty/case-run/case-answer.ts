@@ -28,6 +28,7 @@ import { withIgnoreDomRegex } from "../diagnosis/ignore-dom.js";
 import { kc5x } from "../diagnosis/kc-5x.js";
 import { knownDefects5x } from "../diagnosis/known-defects-5x.js";
 import { launcher5x } from "../diagnosis/launcher-5x.js";
+import { layering5x } from "../diagnosis/layering.js";
 import { leftBehind5x } from "../diagnosis/left-behind-5x.js";
 import { locale5x, widgetLanguage5x } from "../diagnosis/locale-5x.js";
 import { logs5x } from "../diagnosis/logs-5x.js";
@@ -503,6 +504,7 @@ export async function runCase5x(
       routeChange5x as CaseGroup<unknown>,
       userHistory5x as CaseGroup<unknown>,
       theme5x as CaseGroup<unknown>,
+      layering5x as CaseGroup<unknown>,
       logs5x as CaseGroup<unknown>,
       otherApplications5x as CaseGroup<unknown>,
       environmentDiff5x as CaseGroup<unknown>,

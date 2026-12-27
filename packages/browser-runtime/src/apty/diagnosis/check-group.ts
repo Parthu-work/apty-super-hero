@@ -14,6 +14,7 @@ import {
   type RowStatus,
   type SymptomId,
 } from "@apty/agent-core";
+import type { Layers } from "../probes/layers.js";
 import { ownCard } from "./cards.js";
 import type { ClientEvidence, ContentKind, RuleId } from "./types.js";
 
@@ -77,7 +78,7 @@ export type Reported =
   | "relaunched"
   | "skips";
 
-/** What a message about how Apty looks complains of (S-LOOK). */
+/** What a message about how Apty looks complains of (S-LOOK), or what covers it (S-LAYER). */
 export interface Look {
   message: string;
   /** Whose look: a kind of item, or the widget. */
@@ -91,6 +92,8 @@ export interface Look {
     | "button"
     | "text"
     | "colour";
+  /** Apty's boxes on the page and what lies over them, when they were read. */
+  layers?: Layers;
   /** The theme was edited or replaced, and the change does not show. */
   changed?: true;
 }

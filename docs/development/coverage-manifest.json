@@ -492,7 +492,14 @@
       "TH4-05/4x",
       "TH4-06/4x",
       "TH4-07/4x",
-      "TH4-08/4x"
+      "TH4-08/4x",
+      "LAY5-01/5x",
+      "LAY5-02/5x",
+      "LAY5-04/5x",
+      "LAY4-01/4x",
+      "LAY4-02/4x",
+      "LAY4-03/4x",
+      "LAY4-04/4x"
     ]
   },
   "conditions": [
@@ -20012,6 +20019,188 @@
       ],
       "note": "",
       "symptoms": ["S-LOOK"]
+    },
+    {
+      "id": "LAY5-01/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A modal dialog, popover or full-screen element of the page is seen over an Apty box; the player draws with z-index only.",
+      "decidedBy": "P",
+      "group": "Platform",
+      "status": "verified",
+      "ruleIds": ["LAY5-01"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "7136bd44",
+          "path": "packages/libs/shared/core/src/types/tools.ts",
+          "from": 116,
+          "to": 129,
+          "what": "the fixed levels, under the highest z-index",
+          "sha256": "5cc3f78ef7cd3f9bc1e1074ad825ecb8b61527398c189b387031b2741c192bf2"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-LAYER"]
+    },
+    {
+      "id": "LAY5-02/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "An element of the page is seen over an Apty box.",
+      "decidedBy": "P",
+      "group": "Platform",
+      "status": "verified",
+      "ruleIds": ["LAY5-02"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "7136bd44",
+          "path": "packages/libs/shared/core/src/types/tools.ts",
+          "from": 116,
+          "to": 129,
+          "what": "the fixed levels, under the highest z-index",
+          "sha256": "5cc3f78ef7cd3f9bc1e1074ad825ecb8b61527398c189b387031b2741c192bf2"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-LAYER"]
+    },
+    {
+      "id": "LAY5-04/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "No box to test. The player hides an item whose element is less than two thirds in view.",
+      "decidedBy": "P",
+      "group": "Platform",
+      "status": "verified",
+      "ruleIds": ["LAY5-04"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "7136bd44",
+          "path": "packages/libs/client/utilities/src/dom/element-visibility.service.ts",
+          "from": 9,
+          "to": 12,
+          "what": "6 of 9 points",
+          "sha256": "93fd6054cd9d45233183f8e605f3fad0280dd452cafea0acad193846ea9657ba"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-LAYER"]
+    },
+    {
+      "id": "LAY4-01/4x",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A modal dialog, popover or full-screen element of the page is seen over an Apty box; the player draws with z-index only.",
+      "decidedBy": "P",
+      "group": "Platform",
+      "status": "verified",
+      "ruleIds": ["LAY4-01"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/z-index/zindex.selectors.ts",
+          "from": 24,
+          "to": 37,
+          "what": "the base is Max Z-Index, else the highest value found"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-LAYER"]
+    },
+    {
+      "id": "LAY4-02/4x",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "An element of the page is seen over an Apty box drawn from the page's own highest z-index.",
+      "decidedBy": "P",
+      "group": "Platform",
+      "status": "verified",
+      "ruleIds": ["LAY4-02"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/z-index/zindex.selectors.ts",
+          "from": 24,
+          "to": 37,
+          "what": "the base is Max Z-Index, else the highest value found"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/services/zindex.service.ts",
+          "from": 79,
+          "to": 90,
+          "what": "only a higher value than before is taken",
+          "sha256": "d008ab1980382b11c7ba3aeb585d66c21a2744a669a21b6189d59f55f103637e"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-LAYER"]
+    },
+    {
+      "id": "LAY4-03/4x",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "An element of the page is seen over an Apty box drawn from Max Z-Index, which stops the page scan.",
+      "decidedBy": "P",
+      "group": "Platform",
+      "status": "verified",
+      "ruleIds": ["LAY4-03"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/z-index/zindex.selectors.ts",
+          "from": 24,
+          "to": 37,
+          "what": "the base is Max Z-Index, else the highest value found"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/services/zindex.enroll.ts",
+          "from": 11,
+          "to": 24,
+          "what": "the page is scanned only with no value set",
+          "sha256": "0d24cfdb57459ed0e0868b1b9c52fd9d06e7c6258aa3b1d1c7a0a11c793d239c",
+          "release": {
+            "from": 13,
+            "to": 28,
+            "sha256": "be8a30e93adcea17c29d9ce3fc51f8bd12aa3b227c12a64767aa029236693f51",
+            "note": "Same for the row: with a value set the page is not scanned; the scan now also stops when a value is set later."
+          }
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-LAYER"]
+    },
+    {
+      "id": "LAY4-04/4x",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "No box of the item asked about is drawn, so nothing can be tested.",
+      "decidedBy": "P",
+      "group": "Platform",
+      "status": "verified",
+      "ruleIds": ["LAY4-04"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/common-helpers.ts",
+          "from": 43,
+          "to": 48,
+          "what": "the id each box has",
+          "sha256": "f2a240824eabb65180a49f9e62d000dfa5224fcffc7407d62df1bb4ad8d4eb3b"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-LAYER"]
     }
   ],
   "examined": [

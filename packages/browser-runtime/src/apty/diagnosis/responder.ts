@@ -93,6 +93,7 @@ import { getAptyIntegrationConfig } from "../config.js";
 import type { DomHealthAuditOutcome } from "../dom-health.js";
 import { tabElementProbeOf } from "../element-probe.js";
 import { listObservedResources } from "../extension-network-inspector.js";
+import { type Layers, layersOnTab } from "../probes/layers.js";
 import {
   type Page4xRead,
   type Page4xRequest,
@@ -123,7 +124,7 @@ import {
   readOtherApplicationList,
   tabOf,
 } from "./apty-files.js";
-import type { Excess } from "./check-group.js";
+import type { Excess, Look } from "./check-group.js";
 import { diagnoseContentNotVisible, filesFor } from "./content-not-visible.js";
 import {
   CONTENT_FILES_4X,
@@ -1145,6 +1146,11 @@ export interface ResponderSources {
   salesforceFrameOf?: (
     runContext: unknown,
   ) => Promise<SalesforceFrame | undefined>;
+  /** S-LAYER: Apty's boxes on the page and what lies over them. */
+  layersOf?: (
+    runContext: unknown,
+    version: AptyVersion,
+  ) => Promise<Layers | undefined>;
   /** A-10: another application's list file, read with the case's pinned context; undefined when it cannot be. */
   otherListOf?: (
     runContext: unknown,
@@ -1196,6 +1202,7 @@ const DEFAULT_SOURCES: ResponderSources = {
   worldReadsOf: (runContext, request) =>
     worldReadsOnTab(tabOf(runContext), request),
   salesforceFrameOf: (runContext) => salesforceFrameOnTab(tabOf(runContext)),
+  layersOf: (runContext, version) => layersOnTab(tabOf(runContext), version),
   askDaptyOf: async (version, question, signal, options) => {
     const state = await loadOrgPolicy();
     // Owner U-2: always the built-in KB; an invalid policy calls nothing.
@@ -1933,6 +1940,17 @@ function wantsItem(input: string, found: CheckRoute | undefined): boolean {
   );
 }
 
+/** The page is hit-tested only when the question is what covers Apty, or which of its styles reach it. */
+async function withLayers(
+  look: Look,
+  symptoms: readonly SymptomId[],
+  read: () => Promise<Layers | undefined> | undefined,
+): Promise<Look> {
+  if (!symptoms.includes("S-LAYER") && look.about !== "page-css") return look;
+  const layers = await Promise.resolve(read()).catch(() => undefined);
+  return layers ? { ...look, layers } : look;
+}
+
 /** Symptoms that are about everything published, or a setting, unless the message names an item. */
 const WITHOUT_ITEM: ReadonlySet<SymptomId> = new Set([
   "S-SAVE",
@@ -1942,6 +1960,7 @@ const WITHOUT_ITEM: ReadonlySet<SymptomId> = new Set([
   "S-LINK",
   "S-SCRIPT",
   "S-LOOK",
+  "S-LAYER",
 ]);
 
 /**
@@ -3241,7 +3260,12 @@ async function runCaseRoute(
     symptoms,
   );
   const reported = reportedOf(said, symptoms);
-  const look = symptoms.includes("S-LOOK") ? lookOf(input) : undefined;
+  const look =
+    symptoms.includes("S-LOOK") || symptoms.includes("S-LAYER")
+      ? await withLayers(lookOf(input), symptoms, () =>
+          sources.layersOf?.(runContext, version),
+        )
+      : undefined;
   const readOtherList = sources.otherListOf
     ? (applicationId: string, environmentId: string, file: string) =>
         sources.otherListOf?.(runContext, applicationId, environmentId, file) ??

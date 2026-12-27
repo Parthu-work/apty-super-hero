@@ -6,6 +6,11 @@ full commit-level history.
 
 ## Unreleased
 
+- **"Hidden behind our header" is checked on the page.** When something of the page covers the widget, a balloon, an icon or an announcement, the Agent finds Apty's boxes on the page and says which element lies over them.
+  - It tells apart a dialog, popover or full-screen element in the browser's top layer, which is above every z-index, an element with a higher z-index, and an overlay you can see through that takes the clicks.
+  - 4.x: it says when Max Z-Index in Admin is what keeps Apty below the page.
+  - When nothing of Apty is drawn at that moment, it says so and asks to run the checks again with the covered content open.
+- **4.x: the page's own CSS changing Apty's balloons** is answered with how many of the page's style rules match what Apty draws, and what they set.
 - **A question about how Apty looks is answered from the published themes.** It used to end in "No issue found" with no theme read.
   - 5.x: a theme that is not published (the default one is drawn in its place), content still on Apty's built-in theme, or on another theme than the one you changed, a font the player does not have, no custom CSS in the theme in use, a text or background colour the player replaces, and which colour the buttons take on this Client.
   - 4.x: a theme that is not published (nothing is drawn in its place), no default theme, content on another theme, no custom CSS, custom CSS that also changes your page, and custom CSS that misses the validation icon before Client 4.29.11.

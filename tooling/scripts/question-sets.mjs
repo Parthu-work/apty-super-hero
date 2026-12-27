@@ -44,6 +44,7 @@ function startOf(answer) {
       : []),
     ...(has("S-SCRIPT") ? ["script"] : []),
     ...(has("S-LOOK") ? ["look"] : []),
+    ...(has("S-LAYER") ? ["layer"] : []),
     ...(answer.route === "logs-and-errors" ? ["logs"] : []),
   ];
   return {
