@@ -5,7 +5,7 @@
  */
 import type { Intake, RunCheckRequest } from "@apty/agent-core";
 import { isLocalAnswer } from "@apty/agent-core";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 (globalThis as { chrome?: unknown }).chrome = {
   runtime: { id: "a".repeat(32), sendMessage: vi.fn(), lastError: undefined },
@@ -17,6 +17,11 @@ import { describe, expect, it, vi } from "vitest";
   tabs: { get: vi.fn() },
 };
 
+import { createReplaySource } from "../replay/../replay/content-source.js";
+import {
+  caseReplay,
+  setReplaySourceFactoryForTests,
+} from "../replay/case-replay.js";
 import type { WhichItemOutput } from "./item-identity.js";
 import { kindFiles, type Version } from "./named-item.js";
 import { createDiagnosisResponder, itemOfModel } from "./responder.js";
@@ -139,6 +144,8 @@ const UNQUOTED = [
 ];
 
 describe.each(VERSIONS)("the item of a message, %s", (version) => {
+  afterEach(() => setReplaySourceFactoryForTests(createReplaySource));
+
   const every = Object.entries(NAMES).flatMap(([kind, names]) =>
     names.map((name) => [kind as ContentKind, name] as const),
   );
@@ -175,12 +182,31 @@ describe.each(VERSIONS)("the item of a message, %s", (version) => {
     const arrived = new Promise<void>((resolve) => {
       arrive = resolve;
     });
+    const conversationId = `slow-${version}`;
+    const file = "tooltip.json";
+    let read: Promise<unknown> | undefined;
+    setReplaySourceFactoryForTests((deps) => ({
+      ...createReplaySource(deps),
+      fetchFile: async () => {
+        await arrived;
+        return {
+          ok: false,
+          failure: "not_published",
+          detail: "404",
+          path: file,
+        };
+      },
+    }));
     const answer = await createDiagnosisResponder({
       pageUrlOf: async () => undefined,
       askFirstOf: async () => false,
       streamRows: true,
       filesOf: (async () => {
-        await arrived;
+        read ??= caseReplay(conversationId).source.fetchFile(
+          { version } as never,
+          file,
+        );
+        await read;
         return evidenceOf(version);
       }) as never,
       intakeOf: async (_context, { symptoms }) =>
@@ -192,7 +218,7 @@ describe.each(VERSIONS)("the item of a message, %s", (version) => {
           ready: true,
         }) as unknown as Intake,
     })('the "save hint" tooltip is not showing', {
-      runContext: { conversationId: `slow-${version}` },
+      runContext: { conversationId },
     });
     if (!isLocalAnswer(answer) || !answer.progress) {
       throw new Error("expected rows before the file arrived");
@@ -200,6 +226,7 @@ describe.each(VERSIONS)("the item of a message, %s", (version) => {
     const rows = answer.progress[Symbol.asyncIterator]();
     expect(answer.toolName).toBe("run_diagnosis");
     expect((await rows.next()).value).toMatchObject({ id: "context" });
+    expect((await rows.next()).value).toMatchObject({ id: `load:${file}` });
     arrive();
     const later = [];
     for (let row = await rows.next(); !row.done; row = await rows.next()) {
@@ -210,6 +237,10 @@ describe.each(VERSIONS)("the item of a message, %s", (version) => {
       packId: "content-not-visible",
       subject: { kind: "tooltip", query: "Save hint" },
       caseRun: expect.anything(),
+      checklist: expect.arrayContaining([
+        expect.objectContaining({ id: "context" }),
+        expect.objectContaining({ id: `load:${file}` }),
+      ]),
     });
   });
 
