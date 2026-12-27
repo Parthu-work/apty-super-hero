@@ -143,6 +143,8 @@ const BY_FAMILY: Record<string, Family> = {
   },
   REL4: itemIn("segments.json", "launcher.json", STEPS_4X),
   REL5: itemIn("rule.json", "application-locales.json", STEPS_5X),
+  SB4: itemIn(STEPS_4X, "flow.json", "segments.json"),
+  SB5: itemIn(STEPS_5X, "workflow.json", "segment.json"),
   SCH: ANY_ITEM,
   SCR: {
     "4.x": itemIn(
