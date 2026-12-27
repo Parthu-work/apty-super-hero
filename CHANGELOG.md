@@ -16,6 +16,7 @@ full commit-level history.
   - Other words for an item ("the pulsing dot", "the i icon next to the field", "the message box at login") are read as that item.
   - Requests about people and rights, usage figures, certificates, exports and who changed what get their "Not checked here" card.
   - Without an AI key, a how-to question on such a topic also gets the card when Ask Dapty has no answer.
+  - A message with one problem to check and one that no page shows ("the usage numbers are off, and the widget is not showing") gets the check and a "Not checked here" note. The second part used to be dropped.
   - "Issue with Apty, please check" is answered with a question. It used to start the widget check.
   - Words of a sentence about a validation are no longer taken for its name. The answer could say that no validation of that name is published.
 - **A pasted text with thousands of spaces no longer freezes the side panel.**
