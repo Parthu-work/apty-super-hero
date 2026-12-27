@@ -146,6 +146,6 @@ export const CASES_HOW_TO = [
     version,
     family: "How-to",
     wordings,
-    expect: { route: "model" },
+    expect: { route: "ask_dapty_retry" },
   })),
 );

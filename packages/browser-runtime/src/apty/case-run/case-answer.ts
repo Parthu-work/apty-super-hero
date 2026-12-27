@@ -16,6 +16,7 @@ import {
   type SymptomId,
 } from "@apty/agent-core";
 import { announcement5x } from "../diagnosis/announcement-5x.js";
+import type { Excess } from "../diagnosis/check-group.js";
 import { checklist5x } from "../diagnosis/checklist-5x.js";
 import {
   environmentDiff4x,
@@ -51,6 +52,7 @@ import { routeChange5x } from "../diagnosis/route-change.js";
 import type { WatchClock } from "../diagnosis/step-watch.js";
 import { withStepWatch4x } from "../diagnosis/step-watch-4x.js";
 import { theme5x } from "../diagnosis/theme-rows.js";
+import { tooMuch4x, tooMuch5x } from "../diagnosis/too-much.js";
 import { type ToolElement, tooltip5x } from "../diagnosis/tooltip-5x.js";
 import type {
   ClientEvidence,
@@ -101,6 +103,8 @@ export interface CaseRun4xSources {
   readOtherList?: ReadOtherList;
   /** The SE's message, without the item's name. */
   said?: string;
+  autoStart?: "maybe" | "no";
+  excess?: Excess;
   readPage(request: Page4xRequest): Promise<Page4xRead | undefined>;
   pageUrl?: string;
   mode?: "extension" | "injected";
@@ -139,8 +143,11 @@ export async function runCase4x(
     symptoms: wanted,
     ...(query ? { query } : {}),
     ...(sources.step ? { step: sources.step } : {}),
+    ...(sources.autoStart ? { autoStart: sources.autoStart } : {}),
+    ...(sources.excess ? { excess: sources.excess } : {}),
     groups: [
       ...GROUPS_4X,
+      tooMuch4x as CaseGroup<PageFacts4x>,
       otherApplications4x as CaseGroup<PageFacts4x>,
       environmentDiff4x as CaseGroup<PageFacts4x>,
     ],
@@ -391,6 +398,7 @@ export function packAsGroup(result: DiagnosisResult): CaseGroup<unknown> {
 }
 
 export interface CaseRun5xSources {
+  excess?: Excess;
   load(names: readonly string[]): Promise<ClientEvidence>;
   readOtherList?: ReadOtherList;
   /** The SE's message, without the item's name. */
@@ -458,8 +466,10 @@ export async function runCase5x(
     version: "5.x",
     symptoms: symptoms.filter((s) => CASE_SYMPTOMS.has(s)),
     ...(query ? { query } : {}),
+    ...(sources.excess ? { excess: sources.excess } : {}),
     groups: [
       packAsGroup(checked),
+      tooMuch5x as CaseGroup<unknown>,
       workflow5x as CaseGroup<unknown>,
       scripts5x as CaseGroup<unknown>,
       applicationScripts5x as CaseGroup<unknown>,

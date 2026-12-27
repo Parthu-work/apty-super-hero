@@ -1,0 +1,2092 @@
+[
+  {
+    "id": "A001",
+    "version": "4.x",
+    "text": "Create a lead isnt appearing in the widget for our sales reps, was there on friday",
+    "expect": {
+      "start": "check",
+      "subject": "workflow",
+      "item": "Create a lead"
+    }
+  },
+  {
+    "id": "A002",
+    "version": "5.x",
+    "text": "hi team, when i run create a lead it gets to the 4th balloon and just sits there, Next is greyed out",
+    "expect": {
+      "start": "check",
+      "subject": "workflow",
+      "item": "Create a lead"
+    }
+  },
+  {
+    "id": "A003",
+    "version": "4.x",
+    "text": "Step 3 of Create a lead gets jumped over every single time",
+    "expect": {
+      "start": "check",
+      "subject": "workflow",
+      "item": "Create a lead"
+    }
+  },
+  {
+    "id": "A004",
+    "version": "4.x",
+    "text": "the balloon on approve an expense claim is pointing at the logo instead of the Approve button",
+    "expect": {
+      "start": "check",
+      "subject": "workflow",
+      "item": "Approve an expense claim"
+    }
+  },
+  {
+    "id": "A005",
+    "version": "4.x",
+    "text": "Customer says: \"I finished Approve an expense claim yesterday and it started again this morning, and again after lunch.\"",
+    "expect": {
+      "start": "check",
+      "subject": "workflow",
+      "item": "Approve an expense claim"
+    }
+  },
+  {
+    "id": "A006",
+    "version": "5.x",
+    "text": "Approve an expense claim shows on the claims list but not once you open a claim",
+    "expect": {
+      "start": "check",
+      "subject": "workflow",
+      "item": "Approve an expense claim"
+    }
+  },
+  {
+    "id": "A007",
+    "version": "4.x",
+    "text": "new hire onboarding auto starts at every login, should be once only",
+    "expect": {
+      "start": "check",
+      "subject": "workflow",
+      "item": "New hire onboarding"
+    }
+  },
+  {
+    "id": "A008",
+    "version": "5.x",
+    "text": "Half way through New hire onboarding the page reloads and the user is back on step 1. How do we stop that?",
+    "expect": {
+      "start": "check",
+      "subject": "workflow",
+      "item": "New hire onboarding"
+    }
+  },
+  {
+    "id": "A009",
+    "version": "4.x",
+    "text": "Do not resubmit an order pops up even for people who have never placed an order",
+    "expect": {
+      "start": "check",
+      "subject": "workflow",
+      "item": "Do not resubmit an order"
+    }
+  },
+  {
+    "id": "A010",
+    "version": "5.x",
+    "text": "why cant i see do not resubmit an order anywhere on this page",
+    "expect": {
+      "start": "check",
+      "subject": "workflow",
+      "item": "Do not resubmit an order"
+    }
+  },
+  {
+    "id": "A011",
+    "version": "4.x",
+    "text": "clicking Close period 12 in the panel does nothing at all, no error no balloon",
+    "expect": {
+      "start": "check",
+      "subject": "workflow",
+      "item": "Close period 12"
+    }
+  },
+  {
+    "id": "A012",
+    "version": "4.x",
+    "text": "We edited the text in Close period 12 last night and published, finance still see the old wording",
+    "expect": {
+      "start": "check",
+      "subject": "workflow",
+      "item": "Close period 12"
+    }
+  },
+  {
+    "id": "A013",
+    "version": "4.x",
+    "text": "raise a purchase request takes about 20 seconds before the first balloon turns up",
+    "expect": {
+      "start": "check",
+      "subject": "workflow",
+      "item": "Raise a purchase request"
+    }
+  },
+  {
+    "id": "A014",
+    "version": "5.x",
+    "text": "Raise a purchase request closes itself after the supplier dropdown is picked. Same thing in incognito.",
+    "expect": {
+      "start": "check",
+      "subject": "workflow",
+      "item": "Raise a purchase request"
+    }
+  },
+  {
+    "id": "A015",
+    "version": "4.x",
+    "text": "owner help tooltip gone from the account page",
+    "expect": {
+      "start": "check",
+      "subject": "tooltip",
+      "item": "Owner help"
+    }
+  },
+  {
+    "id": "A016",
+    "version": "4.x",
+    "text": "The Owner help icon is floating about 200px to the right of the field its meant to sit next to",
+    "expect": {
+      "start": "check",
+      "subject": "tooltip",
+      "item": "Owner help"
+    }
+  },
+  {
+    "id": "A017",
+    "version": "4.x",
+    "text": "What is a cost centre is coming up on every page of the app, it should only be on the requisition form",
+    "expect": {
+      "start": "check",
+      "subject": "tooltip",
+      "item": "What is a cost centre"
+    }
+  },
+  {
+    "id": "A018",
+    "version": "5.x",
+    "text": "hovering over the question mark for what is a cost centre gives me nothing",
+    "expect": {
+      "start": "check",
+      "subject": "tooltip",
+      "item": "What is a cost centre"
+    }
+  },
+  {
+    "id": "A019",
+    "version": "4.x",
+    "text": "First login hint shows on the tenth login too, not only the first",
+    "expect": {
+      "start": "check",
+      "subject": "tooltip",
+      "item": "First login hint"
+    }
+  },
+  {
+    "id": "A020",
+    "version": "5.x",
+    "text": "Brand new user logged in today and did not get first login hint",
+    "expect": {
+      "start": "check",
+      "subject": "tooltip",
+      "item": "First login hint"
+    }
+  },
+  {
+    "id": "A021",
+    "version": "4.x",
+    "text": "discount limit says 15% but the text was changed to 10% in studio two days ago",
+    "expect": {
+      "start": "check",
+      "subject": "tooltip",
+      "item": "Discount limit"
+    }
+  },
+  {
+    "id": "A022",
+    "version": "4.x",
+    "text": "there's two Discount limit bubbles stacked on top of each other",
+    "expect": {
+      "start": "check",
+      "subject": "tooltip",
+      "item": "Discount limit"
+    }
+  },
+  {
+    "id": "A023",
+    "version": "5.x",
+    "text": "Discount limit works on quotes, missing on orders. both pages have the same field",
+    "expect": {
+      "start": "check",
+      "subject": "tooltip",
+      "item": "Discount limit"
+    }
+  },
+  {
+    "id": "A024",
+    "version": "4.x",
+    "text": "Start the tour button is dead, you click and nothing kicks off",
+    "expect": {
+      "start": "check",
+      "subject": "launcher",
+      "item": "Start the tour"
+    }
+  },
+  {
+    "id": "A025",
+    "version": "5.x",
+    "text": "start the tour is covering the save button on small screens",
+    "expect": {
+      "start": "check",
+      "subject": "launcher",
+      "item": "Start the tour"
+    }
+  },
+  {
+    "id": "A026",
+    "version": "4.x",
+    "text": "can you tell me why start the tour is not visible to managers",
+    "expect": {
+      "start": "check",
+      "subject": "launcher",
+      "item": "Start the tour"
+    }
+  },
+  {
+    "id": "A027",
+    "version": "4.x",
+    "text": "Get help now beacon is there twice",
+    "expect": {
+      "start": "check",
+      "subject": "launcher",
+      "item": "Get help now"
+    }
+  },
+  {
+    "id": "A028",
+    "version": "4.x",
+    "text": "The customer cannot find Get help now on their dashboard, though it's published and I can see it on my machine",
+    "expect": {
+      "start": "check",
+      "subject": "launcher",
+      "item": "Get help now"
+    }
+  },
+  {
+    "id": "A029",
+    "version": "5.x",
+    "text": "get help now is meant to open the widget and it doesnt",
+    "expect": {
+      "start": "check",
+      "subject": "launcher",
+      "item": "Get help now"
+    }
+  },
+  {
+    "id": "A030",
+    "version": "4.x",
+    "text": "New supplier form only appears if I refresh the vendors page",
+    "expect": {
+      "start": "check",
+      "subject": "launcher",
+      "item": "New supplier form"
+    }
+  },
+  {
+    "id": "A031",
+    "version": "5.x",
+    "text": "New supplier form launches the wrong workflow, it opens the PO one",
+    "expect": {
+      "start": "check",
+      "subject": "launcher",
+      "item": "New supplier form"
+    }
+  },
+  {
+    "id": "A032",
+    "version": "4.x",
+    "text": "Quarter close popup keeps coming back after they tick dont show again",
+    "expect": {
+      "start": "check",
+      "subject": "announcement",
+      "item": "Quarter close"
+    }
+  },
+  {
+    "id": "A033",
+    "version": "5.x",
+    "text": "quarter close never popped up for EMEA this week",
+    "expect": {
+      "start": "check",
+      "subject": "announcement",
+      "item": "Quarter close"
+    }
+  },
+  {
+    "id": "A034",
+    "version": "4.x",
+    "text": "System is down Sunday is still showing and the outage was last month!",
+    "expect": {
+      "start": "check",
+      "subject": "announcement",
+      "item": "System is down Sunday"
+    }
+  },
+  {
+    "id": "A035",
+    "version": "5.x",
+    "text": "Morning. The System is down Sunday announcement was scheduled from 8am, its 10 now and nobody has seen it",
+    "expect": {
+      "start": "check",
+      "subject": "announcement",
+      "item": "System is down Sunday"
+    }
+  },
+  {
+    "id": "A036",
+    "version": "4.x",
+    "text": "the button inside system is down sunday goes to a 404",
+    "expect": {
+      "start": "check",
+      "subject": "announcement",
+      "item": "System is down Sunday"
+    }
+  },
+  {
+    "id": "A037",
+    "version": "4.x",
+    "text": "Policy update 2027 is cut off at the bottom, you cant reach the accept button",
+    "expect": {
+      "start": "check",
+      "subject": "announcement",
+      "item": "Policy update 2027"
+    }
+  },
+  {
+    "id": "A038",
+    "version": "5.x",
+    "text": "Policy update 2027 is meant for managers only but the whole company is getting it",
+    "expect": {
+      "start": "check",
+      "subject": "announcement",
+      "item": "Policy update 2027"
+    }
+  },
+  {
+    "id": "A039",
+    "version": "4.x",
+    "text": "policy update 2027 appears long after the page has loaded, people have already moved on",
+    "expect": {
+      "start": "check",
+      "subject": "announcement",
+      "item": "Policy update 2027"
+    }
+  },
+  {
+    "id": "A040",
+    "version": "4.x",
+    "text": "Email check lets anything through, i typed \"abc\" and it saved",
+    "expect": {
+      "start": "check",
+      "subject": "validation",
+      "item": "Email check"
+    }
+  },
+  {
+    "id": "A041",
+    "version": "5.x",
+    "text": "Email check is rejecting perfectly good addresses with a plus sign in them",
+    "expect": {
+      "start": "check",
+      "subject": "validation",
+      "item": "Email check"
+    }
+  },
+  {
+    "id": "A042",
+    "version": "4.x",
+    "text": "postcode format doesnt fire when you tab out of the field",
+    "expect": {
+      "start": "check",
+      "subject": "validation",
+      "item": "Postcode format"
+    }
+  },
+  {
+    "id": "A043",
+    "version": "4.x",
+    "text": "Irish customers get an error from Postcode format even though the eircode is right",
+    "expect": {
+      "start": "check",
+      "subject": "validation",
+      "item": "Postcode format"
+    }
+  },
+  {
+    "id": "A044",
+    "version": "4.x",
+    "text": "we get the red message from amount is not zero when the amount is 250.00",
+    "expect": {
+      "start": "check",
+      "subject": "validation",
+      "item": "Amount is not zero"
+    }
+  },
+  {
+    "id": "A045",
+    "version": "5.x",
+    "text": "User was able to submit with 0 in the box. Amount is not zero should have blocked it.",
+    "expect": {
+      "start": "check",
+      "subject": "validation",
+      "item": "Amount is not zero"
+    }
+  },
+  {
+    "id": "A046",
+    "version": "5.x",
+    "text": "Amount is not zero works for new invoices but not when editing one",
+    "expect": {
+      "start": "check",
+      "subject": "validation",
+      "item": "Amount is not zero"
+    }
+  },
+  {
+    "id": "A047",
+    "version": "5.x",
+    "text": "Getting started went back to 0 of 6 for a user who had done four of them",
+    "expect": {
+      "start": "check",
+      "subject": "checklist",
+      "item": "Getting started"
+    }
+  },
+  {
+    "id": "A048",
+    "version": "5.x",
+    "text": "please check why getting started isnt listed for new joiners",
+    "expect": {
+      "start": "check",
+      "subject": "checklist",
+      "item": "Getting started"
+    }
+  },
+  {
+    "id": "A049",
+    "version": "5.x",
+    "text": "First week tasks wont tick off the second task even when the walkthrough is completed",
+    "expect": {
+      "start": "check",
+      "subject": "checklist",
+      "item": "First week tasks"
+    }
+  },
+  {
+    "id": "A050",
+    "version": "5.x",
+    "text": "first week tasks has vanished",
+    "expect": {
+      "start": "check",
+      "subject": "checklist",
+      "item": "First week tasks"
+    }
+  },
+  {
+    "id": "A051",
+    "version": "5.x",
+    "text": "People who joined three years ago are being given First week tasks",
+    "expect": {
+      "start": "check",
+      "subject": "checklist",
+      "item": "First week tasks"
+    }
+  },
+  {
+    "id": "A052",
+    "version": "4.x",
+    "text": "Sales playbook opens a blank tab",
+    "expect": {
+      "start": "check",
+      "subject": "knowledge",
+      "item": "Sales playbook"
+    }
+  },
+  {
+    "id": "A053",
+    "version": "5.x",
+    "text": "cant find sales playbook when searching the widget",
+    "expect": {
+      "start": "check",
+      "subject": "knowledge",
+      "item": "Sales playbook"
+    }
+  },
+  {
+    "id": "A054",
+    "version": "4.x",
+    "text": "Travel policy link takes you to last years PDF",
+    "expect": {
+      "start": "check",
+      "subject": "knowledge",
+      "item": "Travel policy"
+    }
+  },
+  {
+    "id": "A055",
+    "version": "5.x",
+    "text": "travel policy should be hidden from contractors but they can open it",
+    "expect": {
+      "start": "check",
+      "subject": "knowledge",
+      "item": "Travel policy"
+    }
+  },
+  {
+    "id": "A056",
+    "version": "4.x",
+    "text": "one of our tooltips has stopped showing up on the customer record",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "tooltip"
+    }
+  },
+  {
+    "id": "A057",
+    "version": "5.x",
+    "text": "the tooltip shows on every page",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "tooltip"
+    }
+  },
+  {
+    "id": "A058",
+    "version": "4.x",
+    "text": "A walkthrough gets stuck half way, user says the next button never becomes active",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "workflow"
+    }
+  },
+  {
+    "id": "A059",
+    "version": "5.x",
+    "text": "guide jumps from step 2 straight to 5, no idea why",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "workflow"
+    }
+  },
+  {
+    "id": "A060",
+    "version": "4.x",
+    "text": "theres a workflow that starts by itself every time I open the homepage, can we make it stop?",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "workflow"
+    }
+  },
+  {
+    "id": "A061",
+    "version": "5.x",
+    "text": "the balloons are all pointing at the wrong fields",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "workflow"
+    }
+  },
+  {
+    "id": "A062",
+    "version": "4.x",
+    "text": "Our launcher doesn't show for one user but does for everyone else",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "launcher"
+    }
+  },
+  {
+    "id": "A063",
+    "version": "5.x",
+    "text": "the beacon on this page isnt clickable",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "launcher"
+    }
+  },
+  {
+    "id": "A064",
+    "version": "5.x",
+    "text": "launcher we made in Studio has drifted down below the footer",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "launcher"
+    }
+  },
+  {
+    "id": "A065",
+    "version": "4.x",
+    "text": "popup announcement wont go away, comes back on each page load",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "announcement"
+    }
+  },
+  {
+    "id": "A066",
+    "version": "5.x",
+    "text": "We scheduled an announcement for today and I dont see it",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "announcement"
+    }
+  },
+  {
+    "id": "A067",
+    "version": "4.x",
+    "text": "the picture in our announcement is squashed",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "announcement"
+    }
+  },
+  {
+    "id": "A068",
+    "version": "4.x",
+    "text": "field validation isnt stopping people from saving bad data",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "validation"
+    }
+  },
+  {
+    "id": "A069",
+    "version": "5.x",
+    "text": "a validation message stays red even after the user fixes the value",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "validation"
+    }
+  },
+  {
+    "id": "A070",
+    "version": "5.x",
+    "text": "checklist progress resets each morning",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "checklist"
+    }
+  },
+  {
+    "id": "A071",
+    "version": "5.x",
+    "text": "Why is there no checklist in the panel for this person?",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "checklist"
+    }
+  },
+  {
+    "id": "A072",
+    "version": "4.x",
+    "text": "One of the help articles in the widget wont open",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "knowledge"
+    }
+  },
+  {
+    "id": "A073",
+    "version": "5.x",
+    "text": "knowledge links are missing for our French users",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "knowledge"
+    }
+  },
+  {
+    "id": "A074",
+    "version": "4.x",
+    "text": "tooltips take ages to turn up after the page has loaded",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "tooltip"
+    }
+  },
+  {
+    "id": "A075",
+    "version": "5.x",
+    "text": "published a change to a workflow an hour ago and users are still on the previous one",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "workflow"
+    }
+  },
+  {
+    "id": "A076",
+    "version": "4.x",
+    "text": "Apty icon is not on the page at all",
+    "expect": {
+      "start": "check",
+      "subject": "widget"
+    }
+  },
+  {
+    "id": "A077",
+    "version": "5.x",
+    "text": "widget missing on this site but works fine on our test site",
+    "expect": {
+      "start": "check",
+      "subject": "widget"
+    }
+  },
+  {
+    "id": "A078",
+    "version": "4.x",
+    "text": "I click the apty icon and the panel doesnt open",
+    "expect": {
+      "start": "check",
+      "subject": "widget"
+    }
+  },
+  {
+    "id": "A079",
+    "version": "5.x",
+    "text": "The side panel icon sits right on top of the customers chat bubble",
+    "expect": {
+      "start": "check",
+      "subject": "widget"
+    }
+  },
+  {
+    "id": "A080",
+    "version": "4.x",
+    "text": "apty loads on the home page and then disappears as soon as i go to reports",
+    "expect": {
+      "start": "check",
+      "subject": "widget"
+    }
+  },
+  {
+    "id": "A081",
+    "version": "5.x",
+    "text": "we're seeing two Apty icons, one above the other",
+    "expect": {
+      "start": "check",
+      "subject": "widget"
+    }
+  },
+  {
+    "id": "A082",
+    "version": "4.x",
+    "text": "the widget is in english, users have their language set to german",
+    "expect": {
+      "start": "check",
+      "subject": "widget"
+    }
+  },
+  {
+    "id": "A083",
+    "version": "5.x",
+    "text": "Everything in the side panel is Spanish. I never picked Spanish.",
+    "expect": {
+      "start": "check",
+      "subject": "widget"
+    }
+  },
+  {
+    "id": "A084",
+    "version": "4.x",
+    "text": "Hello, nothing from apty shows inside the embedded frame on this page, only outside it",
+    "expect": {
+      "start": "check",
+      "subject": "widget"
+    }
+  },
+  {
+    "id": "A085",
+    "version": "5.x",
+    "text": "panel is empty, says no content available",
+    "expect": {
+      "start": "check",
+      "subject": "widget"
+    }
+  },
+  {
+    "id": "A086",
+    "version": "5.x",
+    "text": "the widget only shows up after about half a minute on this page",
+    "expect": {
+      "start": "check",
+      "subject": "widget"
+    }
+  },
+  {
+    "id": "A087",
+    "version": "4.x",
+    "text": "colours are wrong, the client brand is green and all the balloons are blue",
+    "expect": {
+      "start": "check",
+      "subject": "look"
+    }
+  },
+  {
+    "id": "A088",
+    "version": "4.x",
+    "text": "the font in all our content looks tiny compared with the rest of the site",
+    "expect": {
+      "start": "check",
+      "subject": "look"
+    }
+  },
+  {
+    "id": "A089",
+    "version": "4.x",
+    "text": "theme changed in the console but the page still has the old one",
+    "expect": {
+      "start": "check",
+      "subject": "look"
+    }
+  },
+  {
+    "id": "A090",
+    "version": "5.x",
+    "text": "White text on a white background in the widget header, cant read a thing",
+    "expect": {
+      "start": "check",
+      "subject": "look"
+    }
+  },
+  {
+    "id": "A091",
+    "version": "5.x",
+    "text": "our custom script isnt running on this page",
+    "expect": {
+      "start": "check",
+      "subject": "script"
+    }
+  },
+  {
+    "id": "A092",
+    "version": "4.x",
+    "text": "The JS we attached to hide the banner has stopped working since tuesday, can you look",
+    "expect": {
+      "start": "check",
+      "subject": "script"
+    }
+  },
+  {
+    "id": "A093",
+    "version": "4.x",
+    "text": "console is full of red errors mentioning apty",
+    "expect": {
+      "start": "check",
+      "subject": "logs"
+    }
+  },
+  {
+    "id": "A094",
+    "version": "5.x",
+    "text": "Getting \"Uncaught TypeError: Cannot read properties of undefined\" in dev tools every time the player loads. Is that us?",
+    "expect": {
+      "start": "check",
+      "subject": "logs"
+    }
+  },
+  {
+    "id": "A095",
+    "version": "4.x",
+    "text": "customer's own dropdown menu stops working when apty is enabled. Turn the extension off and its fine",
+    "expect": {
+      "start": "check",
+      "subject": "widget"
+    }
+  },
+  {
+    "id": "A096",
+    "version": "5.x",
+    "text": "its broken again",
+    "expect": {
+      "start": "ask"
+    }
+  },
+  {
+    "id": "A097",
+    "version": "4.x",
+    "text": "it doesnt show",
+    "expect": {
+      "start": "ask"
+    }
+  },
+  {
+    "id": "A098",
+    "version": "5.x",
+    "text": "Customer says something is off with their content, can you have a look?",
+    "expect": {
+      "start": "ask"
+    }
+  },
+  {
+    "id": "A099",
+    "version": "4.x",
+    "text": "hi, need some help with this page please",
+    "expect": {
+      "start": "ask"
+    }
+  },
+  {
+    "id": "A100",
+    "version": "5.x",
+    "text": "not working for one user",
+    "expect": {
+      "start": "ask"
+    }
+  },
+  {
+    "id": "A101",
+    "version": "5.x",
+    "text": "since we moved to 5.x the theme is gone",
+    "expect": {
+      "start": "check",
+      "subject": "look"
+    }
+  },
+  {
+    "id": "A102",
+    "version": "5.x",
+    "text": "Upgraded from 4.x to 5 at the weekend and now the widget doesnt load on this app",
+    "expect": {
+      "start": "check",
+      "subject": "widget"
+    }
+  },
+  {
+    "id": "A103",
+    "version": "5.x",
+    "text": "create a lead was perfect in 4.x. After migrating it dies on step 2.",
+    "expect": {
+      "start": "check",
+      "subject": "workflow",
+      "item": "Create a lead"
+    }
+  },
+  {
+    "id": "A104",
+    "version": "5.x",
+    "text": "after the migration half the tooltips sit in the wrong spot",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "tooltip"
+    }
+  },
+  {
+    "id": "A105",
+    "version": "5.x",
+    "text": "What is a cost centre stopped showing once the tenant was switched over to 5.x",
+    "expect": {
+      "start": "check",
+      "subject": "tooltip",
+      "item": "What is a cost centre"
+    }
+  },
+  {
+    "id": "A106",
+    "version": "5.x",
+    "text": "start the tour does nothing after the upgrade to v5, it used to kick off the onboarding",
+    "expect": {
+      "start": "check",
+      "subject": "launcher",
+      "item": "Start the tour"
+    }
+  },
+  {
+    "id": "A107",
+    "version": "5.x",
+    "text": "We migrated last week. Users now get the old 4.x icon and the new one side by side.",
+    "expect": {
+      "start": "check",
+      "subject": "widget"
+    }
+  },
+  {
+    "id": "A108",
+    "version": "5.x",
+    "text": "scripts that worked before the 5.x move dont seem to run any more",
+    "expect": {
+      "start": "check",
+      "subject": "script"
+    }
+  },
+  {
+    "id": "A109",
+    "version": "5.x",
+    "text": "email check no longer blocks anything since migration",
+    "expect": {
+      "start": "check",
+      "subject": "validation",
+      "item": "Email check"
+    }
+  },
+  {
+    "id": "A110",
+    "version": "4.x",
+    "text": "customer was told theyre on 5.x now but this page still looks like the 4.x player",
+    "expect": {
+      "start": "check",
+      "subject": "widget"
+    }
+  },
+  {
+    "id": "A111",
+    "version": "5.x",
+    "text": "Studio opens as a blank white window",
+    "expect": {
+      "start": "handoff",
+      "topics": ["STUDIO_SESSION"]
+    }
+  },
+  {
+    "id": "A112",
+    "version": "4.x",
+    "text": "cant save my workflow in studio, spinner just goes round",
+    "expect": {
+      "start": "handoff",
+      "topics": ["STUDIO_SESSION"]
+    }
+  },
+  {
+    "id": "A113",
+    "version": "5.x",
+    "text": "studio keeps logging me out every ten minutes while im authoring",
+    "expect": {
+      "start": "handoff",
+      "topics": ["STUDIO_SESSION"]
+    }
+  },
+  {
+    "id": "A114",
+    "version": "4.x",
+    "text": "An author gets \"session expired\" as soon as she opens Studio, even straight after signing in",
+    "expect": {
+      "start": "handoff",
+      "topics": ["STUDIO_SESSION"]
+    }
+  },
+  {
+    "id": "A115",
+    "version": "5.x",
+    "text": "the Studio extension wont let me pick an application, the list is empty",
+    "expect": {
+      "start": "handoff",
+      "topics": ["STUDIO_SESSION"]
+    }
+  },
+  {
+    "id": "A116",
+    "version": "4.x",
+    "text": "I made changes to three steps in the studio, hit save, and they were gone when i reopened it",
+    "expect": {
+      "start": "handoff",
+      "topics": ["STUDIO_SESSION"]
+    }
+  },
+  {
+    "id": "A117",
+    "version": "5.x",
+    "text": "Our content author can't sign in to Studio but her password works everywhere else",
+    "expect": {
+      "start": "handoff",
+      "topics": ["STUDIO_SESSION"]
+    }
+  },
+  {
+    "id": "A118",
+    "version": "4.x",
+    "text": "studio says another user is editing this but nobody is",
+    "expect": {
+      "start": "handoff",
+      "topics": ["STUDIO_SESSION"]
+    }
+  },
+  {
+    "id": "A119",
+    "version": "4.x",
+    "text": "new admin never got the invitation email",
+    "expect": {
+      "start": "handoff",
+      "topics": ["ADMIN_ACCESS"]
+    }
+  },
+  {
+    "id": "A120",
+    "version": "4.x",
+    "text": "I cant log into Admin, says invalid credentials",
+    "expect": {
+      "start": "handoff",
+      "topics": ["ADMIN_ACCESS"]
+    }
+  },
+  {
+    "id": "A121",
+    "version": "5.x",
+    "text": "How come the users list in the admin console never finishes loading?",
+    "expect": {
+      "start": "handoff",
+      "topics": ["ADMIN_ACCESS"]
+    }
+  },
+  {
+    "id": "A122",
+    "version": "4.x",
+    "text": "we need to change someone from author to admin and the role dropdown is disabled",
+    "expect": {
+      "start": "handoff",
+      "topics": ["ADMIN_ACCESS"]
+    }
+  },
+  {
+    "id": "A123",
+    "version": "5.x",
+    "text": "saving the segment settings in Admin gives an error toast",
+    "expect": {
+      "start": "handoff",
+      "topics": ["ADMIN_ACCESS"]
+    }
+  },
+  {
+    "id": "A124",
+    "version": "4.x",
+    "text": "Password reset mail for the admin portal isnt arriving",
+    "expect": {
+      "start": "handoff",
+      "topics": ["ADMIN_ACCESS"]
+    }
+  },
+  {
+    "id": "A125",
+    "version": "5.x",
+    "text": "One of my colleagues can see all the applications in Admin and I can only see one",
+    "expect": {
+      "start": "handoff",
+      "topics": ["ADMIN_ACCESS"]
+    }
+  },
+  {
+    "id": "A126",
+    "version": "4.x",
+    "text": "deleted a user from the web console, they are still in the list",
+    "expect": {
+      "start": "handoff",
+      "topics": ["ADMIN_ACCESS"]
+    }
+  },
+  {
+    "id": "A127",
+    "version": "5.x",
+    "text": "dashboard shows zero completions for last week and we know people ran the guides",
+    "expect": {
+      "start": "handoff",
+      "topics": ["ANALYTICS_BACKEND"]
+    }
+  },
+  {
+    "id": "A128",
+    "version": "4.x",
+    "text": "usage numbers in the report dont match what the client counted themselves",
+    "expect": {
+      "start": "handoff",
+      "topics": ["ANALYTICS_BACKEND"]
+    }
+  },
+  {
+    "id": "A129",
+    "version": "4.x",
+    "text": "the CSV export of user activity comes out empty",
+    "expect": {
+      "start": "handoff",
+      "topics": ["ANALYTICS_BACKEND"]
+    }
+  },
+  {
+    "id": "A130",
+    "version": "4.x",
+    "text": "Analytics have been stuck on the 3rd, nothing newer",
+    "expect": {
+      "start": "handoff",
+      "topics": ["ANALYTICS_BACKEND"]
+    }
+  },
+  {
+    "id": "A131",
+    "version": "5.x",
+    "text": "Why does the adoption chart count the same person twice?",
+    "expect": {
+      "start": "handoff",
+      "topics": ["ANALYTICS_BACKEND"]
+    }
+  },
+  {
+    "id": "A132",
+    "version": "4.x",
+    "text": "scheduled weekly report didnt reach the customer's inbox on monday",
+    "expect": {
+      "start": "handoff",
+      "topics": ["ANALYTICS_BACKEND"]
+    }
+  },
+  {
+    "id": "A133",
+    "version": "5.x",
+    "text": "our self hosted install wont come up after the server was patched",
+    "expect": {
+      "start": "handoff",
+      "topics": ["ONPREM_INFRA"]
+    }
+  },
+  {
+    "id": "A134",
+    "version": "4.x",
+    "text": "certificate on the on-prem box expired last night, what do we replace",
+    "expect": {
+      "start": "handoff",
+      "topics": ["ONPREM_INFRA"]
+    }
+  },
+  {
+    "id": "A135",
+    "version": "5.x",
+    "text": "One of the containers keeps restarting on the customers own kubernetes cluster",
+    "expect": {
+      "start": "handoff",
+      "topics": ["ONPREM_INFRA"]
+    }
+  },
+  {
+    "id": "A136",
+    "version": "4.x",
+    "text": "database disk is full on the on premise server and apty wont start",
+    "expect": {
+      "start": "handoff",
+      "topics": ["ONPREM_INFRA"]
+    }
+  },
+  {
+    "id": "A137",
+    "version": "5.x",
+    "text": "What's the procedure to upgrade a self-hosted 5.1 environment to the latest release?",
+    "expect": {
+      "start": "handoff",
+      "topics": ["ONPREM_INFRA"]
+    }
+  },
+  {
+    "id": "A138",
+    "version": "4.x",
+    "text": "trying to author on a windows desktop app and the studio wont highlight any buttons",
+    "expect": {
+      "start": "handoff",
+      "topics": ["DESKTOP_STUDIO"]
+    }
+  },
+  {
+    "id": "A139",
+    "version": "5.x",
+    "text": "apty panel doesnt appear over our desktop SAP client, browser is fine",
+    "expect": {
+      "start": "handoff",
+      "topics": ["DESKTOP_WIDGET"]
+    }
+  },
+  {
+    "id": "A140",
+    "version": "4.x",
+    "text": "Does any of this work on an iphone? The customer sees nothing on theirs",
+    "expect": {
+      "start": "handoff",
+      "topics": ["MOBILE"]
+    }
+  },
+  {
+    "id": "A141",
+    "version": "5.x",
+    "text": "SSO login to apty loops back to the identity provider for ever",
+    "expect": {
+      "start": "handoff",
+      "topics": ["SSO"]
+    }
+  },
+  {
+    "id": "A142",
+    "version": "4.x",
+    "text": "SAML assertion error when our admins try to sign in with okta",
+    "expect": {
+      "start": "handoff",
+      "topics": ["SSO", "ADMIN_ACCESS"]
+    }
+  },
+  {
+    "id": "A143",
+    "version": "5.x",
+    "text": "IT pushed the extension through intune and only half the laptops got it",
+    "expect": {
+      "start": "handoff",
+      "topics": ["POLICY_ROLLOUT"]
+    }
+  },
+  {
+    "id": "A144",
+    "version": "4.x",
+    "text": "exporting a workflow to pdf leaves out the screenshots",
+    "expect": {
+      "start": "handoff",
+      "topics": ["PDF_EXPORT"]
+    }
+  },
+  {
+    "id": "A145",
+    "version": "5.x",
+    "text": "cant upload a 40mb video, it fails at 90 percent",
+    "expect": {
+      "start": "handoff",
+      "topics": ["MEDIA_UPLOAD"]
+    }
+  },
+  {
+    "id": "A146",
+    "version": "4.x",
+    "text": "Publish fails with \"something went wrong\" every time we try to push to production",
+    "expect": {
+      "start": "handoff",
+      "topics": ["PUBLISH_ERRORS"]
+    }
+  },
+  {
+    "id": "A147",
+    "version": "5.x",
+    "text": "hit publish an hour ago and its still saying in progress",
+    "expect": {
+      "start": "handoff",
+      "topics": ["PUBLISH_ERRORS"]
+    }
+  },
+  {
+    "id": "A148",
+    "version": "5.x",
+    "text": "is there a list of which 4.x items the migration left behind?",
+    "expect": {
+      "start": "handoff",
+      "topics": ["MIGRATION_SKIPS"]
+    }
+  },
+  {
+    "id": "A149",
+    "version": "4.x",
+    "text": "Who deleted our launcher last thursday?",
+    "expect": {
+      "start": "handoff",
+      "topics": ["AUDIT_TRAIL"]
+    }
+  },
+  {
+    "id": "A150",
+    "version": "5.x",
+    "text": "the browser tab eats 2gb of memory when apty is on",
+    "expect": {
+      "start": "handoff",
+      "topics": ["PERF"]
+    }
+  },
+  {
+    "id": "V001",
+    "version": "5.x",
+    "text": "create a lead won't let me go past step 3",
+    "expect": {
+      "start": "check",
+      "subject": "workflow",
+      "item": "Create a lead"
+    }
+  },
+  {
+    "id": "V002",
+    "version": "4.x",
+    "text": "Create a lead kicks people out after the second balloon",
+    "expect": {
+      "start": "check",
+      "subject": "workflow",
+      "item": "Create a lead"
+    }
+  },
+  {
+    "id": "V003",
+    "version": "5.x",
+    "text": "when they use create a lead the last balloon stays forever",
+    "expect": {
+      "start": "check",
+      "subject": "workflow",
+      "item": "Create a lead"
+    }
+  },
+  {
+    "id": "V004",
+    "version": "4.x",
+    "text": "Create a lead opens by itself each time someone logs in",
+    "expect": {
+      "start": "check",
+      "subject": "workflow",
+      "item": "Create a lead"
+    }
+  },
+  {
+    "id": "V005",
+    "version": "5.x",
+    "text": "the arrow in create a lead points nowhere near the field",
+    "expect": {
+      "start": "check",
+      "subject": "workflow",
+      "item": "Create a lead"
+    }
+  },
+  {
+    "id": "V006",
+    "version": "4.x",
+    "text": "Create a lead goes from step 1 to step 4 directly",
+    "expect": {
+      "start": "check",
+      "subject": "workflow",
+      "item": "Create a lead"
+    }
+  },
+  {
+    "id": "V007",
+    "version": "5.x",
+    "text": "create a lead still has the old screenshots in it",
+    "expect": {
+      "start": "check",
+      "subject": "workflow",
+      "item": "Create a lead"
+    }
+  },
+  {
+    "id": "V008",
+    "version": "4.x",
+    "text": "Create a lead is really slow to come up",
+    "expect": {
+      "start": "check",
+      "subject": "workflow",
+      "item": "Create a lead"
+    }
+  },
+  {
+    "id": "V009",
+    "version": "5.x",
+    "text": "sales say create a lead is hidden behind the pop up",
+    "expect": {
+      "start": "check",
+      "subject": "workflow",
+      "item": "Create a lead"
+    }
+  },
+  {
+    "id": "V010",
+    "version": "4.x",
+    "text": "create a lead doesn't get ticked off when they finish",
+    "expect": {
+      "start": "check",
+      "subject": "workflow",
+      "item": "Create a lead"
+    }
+  },
+  {
+    "id": "V011",
+    "version": "5.x",
+    "text": "Discount limit pops up for the warehouse staff too, they shouldn't get it",
+    "expect": {
+      "start": "check",
+      "subject": "tooltip",
+      "item": "Discount limit"
+    }
+  },
+  {
+    "id": "V012",
+    "version": "4.x",
+    "text": "discount limit is hanging off to the right of the field",
+    "expect": {
+      "start": "check",
+      "subject": "tooltip",
+      "item": "Discount limit"
+    }
+  },
+  {
+    "id": "V013",
+    "version": "5.x",
+    "text": "Discount limit only turns up after ten seconds or so",
+    "expect": {
+      "start": "check",
+      "subject": "tooltip",
+      "item": "Discount limit"
+    }
+  },
+  {
+    "id": "V014",
+    "version": "4.x",
+    "text": "the wording in Discount limit is last year's",
+    "expect": {
+      "start": "check",
+      "subject": "tooltip",
+      "item": "Discount limit"
+    }
+  },
+  {
+    "id": "V015",
+    "version": "5.x",
+    "text": "discount limit is hidden under the site header",
+    "expect": {
+      "start": "check",
+      "subject": "tooltip",
+      "item": "Discount limit"
+    }
+  },
+  {
+    "id": "V016",
+    "version": "5.x",
+    "text": "pressing Start the tour has no effect",
+    "expect": {
+      "start": "check",
+      "subject": "launcher",
+      "item": "Start the tour"
+    }
+  },
+  {
+    "id": "V017",
+    "version": "4.x",
+    "text": "start the tour vanished from the home page",
+    "expect": {
+      "start": "check",
+      "subject": "launcher",
+      "item": "Start the tour"
+    }
+  },
+  {
+    "id": "V018",
+    "version": "5.x",
+    "text": "Start the tour is sitting in the middle of the page instead of next to the menu",
+    "expect": {
+      "start": "check",
+      "subject": "launcher",
+      "item": "Start the tour"
+    }
+  },
+  {
+    "id": "V019",
+    "version": "4.x",
+    "text": "start the tour is on every screen, we only want it on the dashboard",
+    "expect": {
+      "start": "check",
+      "subject": "launcher",
+      "item": "Start the tour"
+    }
+  },
+  {
+    "id": "V020",
+    "version": "5.x",
+    "text": "System is down Sunday pops up on each page people open",
+    "expect": {
+      "start": "check",
+      "subject": "announcement",
+      "item": "System is down Sunday"
+    }
+  },
+  {
+    "id": "V021",
+    "version": "4.x",
+    "text": "system is down sunday can't be closed",
+    "expect": {
+      "start": "check",
+      "subject": "announcement",
+      "item": "System is down Sunday"
+    }
+  },
+  {
+    "id": "V022",
+    "version": "5.x",
+    "text": "half the office never got System is down Sunday",
+    "expect": {
+      "start": "check",
+      "subject": "announcement",
+      "item": "System is down Sunday"
+    }
+  },
+  {
+    "id": "V023",
+    "version": "5.x",
+    "text": "email check won't accept .co.uk addresses",
+    "expect": {
+      "start": "check",
+      "subject": "validation",
+      "item": "Email check"
+    }
+  },
+  {
+    "id": "V024",
+    "version": "4.x",
+    "text": "Email check lets people save an empty box",
+    "expect": {
+      "start": "check",
+      "subject": "validation",
+      "item": "Email check"
+    }
+  },
+  {
+    "id": "V025",
+    "version": "5.x",
+    "text": "email check stays red after they fix the address",
+    "expect": {
+      "start": "check",
+      "subject": "validation",
+      "item": "Email check"
+    }
+  },
+  {
+    "id": "V026",
+    "version": "5.x",
+    "text": "Getting started shows 100% but nobody has done anything",
+    "expect": {
+      "start": "check",
+      "subject": "checklist",
+      "item": "Getting started"
+    }
+  },
+  {
+    "id": "V027",
+    "version": "5.x",
+    "text": "getting started lost all its ticks overnight",
+    "expect": {
+      "start": "check",
+      "subject": "checklist",
+      "item": "Getting started"
+    }
+  },
+  {
+    "id": "V028",
+    "version": "5.x",
+    "text": "sales playbook takes people to a dead page",
+    "expect": {
+      "start": "check",
+      "subject": "knowledge",
+      "item": "Sales playbook"
+    }
+  },
+  {
+    "id": "V029",
+    "version": "4.x",
+    "text": "Sales playbook isn't in the list any more",
+    "expect": {
+      "start": "check",
+      "subject": "knowledge",
+      "item": "Sales playbook"
+    }
+  },
+  {
+    "id": "V030",
+    "version": "5.x",
+    "text": "one of the walkthroughs quits when the page reloads",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "workflow"
+    }
+  },
+  {
+    "id": "V031",
+    "version": "4.x",
+    "text": "the next button on the balloon is greyed out",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "workflow"
+    }
+  },
+  {
+    "id": "V032",
+    "version": "5.x",
+    "text": "a guide opens by itself at every login",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "workflow"
+    }
+  },
+  {
+    "id": "V033",
+    "version": "4.x",
+    "text": "balloons sit in the top left corner",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "workflow"
+    }
+  },
+  {
+    "id": "V034",
+    "version": "5.x",
+    "text": "step 2 never comes up",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "workflow"
+    }
+  },
+  {
+    "id": "V035",
+    "version": "4.x",
+    "text": "the tour finishes too early",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "workflow"
+    }
+  },
+  {
+    "id": "V036",
+    "version": "5.x",
+    "text": "the little question mark icon next to the field is gone",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "tooltip"
+    }
+  },
+  {
+    "id": "V037",
+    "version": "4.x",
+    "text": "hints are showing up on pages they shouldn't",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "tooltip"
+    }
+  },
+  {
+    "id": "V038",
+    "version": "5.x",
+    "text": "one tooltip is stuck to the wrong column",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "tooltip"
+    }
+  },
+  {
+    "id": "V039",
+    "version": "4.x",
+    "text": "a tooltip comes up in the finance team's screens too",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "tooltip"
+    }
+  },
+  {
+    "id": "V040",
+    "version": "5.x",
+    "text": "the pulsing dot doesn't do anything when you press it",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "launcher"
+    }
+  },
+  {
+    "id": "V041",
+    "version": "4.x",
+    "text": "a beacon is floating in empty space",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "launcher"
+    }
+  },
+  {
+    "id": "V042",
+    "version": "5.x",
+    "text": "launcher takes ages to turn up",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "launcher"
+    }
+  },
+  {
+    "id": "V043",
+    "version": "5.x",
+    "text": "the banner comes back after every refresh",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "announcement"
+    }
+  },
+  {
+    "id": "V044",
+    "version": "4.x",
+    "text": "people who left the pilot group still get the announcement",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "announcement"
+    }
+  },
+  {
+    "id": "V045",
+    "version": "5.x",
+    "text": "our news banner never pops up",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "announcement"
+    }
+  },
+  {
+    "id": "V046",
+    "version": "4.x",
+    "text": "an expired announcement is still up",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "announcement"
+    }
+  },
+  {
+    "id": "V047",
+    "version": "5.x",
+    "text": "a validation blocks a perfectly valid postcode",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "validation"
+    }
+  },
+  {
+    "id": "V048",
+    "version": "4.x",
+    "text": "the form saves even though the validation should stop it",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "validation"
+    }
+  },
+  {
+    "id": "V049",
+    "version": "5.x",
+    "text": "validation message is next to the wrong field",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "validation"
+    }
+  },
+  {
+    "id": "V050",
+    "version": "5.x",
+    "text": "the to-do list for new joiners went back to zero",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "checklist"
+    }
+  },
+  {
+    "id": "V051",
+    "version": "5.x",
+    "text": "checklist items never get ticked",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "checklist"
+    }
+  },
+  {
+    "id": "V052",
+    "version": "5.x",
+    "text": "the checklist is empty",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "checklist"
+    }
+  },
+  {
+    "id": "V053",
+    "version": "5.x",
+    "text": "help articles are missing from the panel",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "knowledge"
+    }
+  },
+  {
+    "id": "V054",
+    "version": "4.x",
+    "text": "a knowledge article opens a blank page",
+    "expect": {
+      "start": "check_or_ask",
+      "subject": "knowledge"
+    }
+  },
+  {
+    "id": "V055",
+    "version": "5.x",
+    "text": "the side panel won't open",
+    "expect": {
+      "start": "check",
+      "subject": "widget"
+    }
+  },
+  {
+    "id": "V056",
+    "version": "4.x",
+    "text": "help button has disappeared from the bottom right",
+    "expect": {
+      "start": "check",
+      "subject": "widget"
+    }
+  },
+  {
+    "id": "V057",
+    "version": "5.x",
+    "text": "everything from apty shows twice",
+    "expect": {
+      "start": "check",
+      "subject": "widget"
+    }
+  },
+  {
+    "id": "V058",
+    "version": "4.x",
+    "text": "the apty panel covers our save button",
+    "expect": {
+      "start": "check",
+      "subject": "widget"
+    }
+  },
+  {
+    "id": "V059",
+    "version": "5.x",
+    "text": "there are two help icons on the screen",
+    "expect": {
+      "start": "check",
+      "subject": "widget"
+    }
+  },
+  {
+    "id": "V060",
+    "version": "4.x",
+    "text": "the panel is blank when you open it",
+    "expect": {
+      "start": "check",
+      "subject": "widget"
+    }
+  },
+  {
+    "id": "V061",
+    "version": "5.x",
+    "text": "apty takes forever to load on this page",
+    "expect": {
+      "start": "check",
+      "subject": "widget"
+    }
+  },
+  {
+    "id": "V062",
+    "version": "5.x",
+    "text": "panel comes up in French for everybody",
+    "expect": {
+      "start": "check",
+      "subject": "widget"
+    }
+  },
+  {
+    "id": "V063",
+    "version": "5.x",
+    "text": "the balloons have lost our brand colours",
+    "expect": {
+      "start": "check",
+      "subject": "look"
+    }
+  },
+  {
+    "id": "V064",
+    "version": "4.x",
+    "text": "all the text in the widget is tiny",
+    "expect": {
+      "start": "check",
+      "subject": "look"
+    }
+  },
+  {
+    "id": "V065",
+    "version": "5.x",
+    "text": "our theme isn't applied any more",
+    "expect": {
+      "start": "check",
+      "subject": "look"
+    }
+  },
+  {
+    "id": "V066",
+    "version": "4.x",
+    "text": "tooltip has the wrong colours",
+    "expect": {
+      "start": "check",
+      "subject": "look"
+    }
+  },
+  {
+    "id": "V067",
+    "version": "5.x",
+    "text": "the custom css has no effect",
+    "expect": {
+      "start": "check",
+      "subject": "look"
+    }
+  },
+  {
+    "id": "V068",
+    "version": "4.x",
+    "text": "the logo in the panel is stretched",
+    "expect": {
+      "start": "check",
+      "subject": "look"
+    }
+  },
+  {
+    "id": "V069",
+    "version": "5.x",
+    "text": "our script fires over and over",
+    "expect": {
+      "start": "check",
+      "subject": "script"
+    }
+  },
+  {
+    "id": "V070",
+    "version": "4.x",
+    "text": "the segment javascript runs again on every page",
+    "expect": {
+      "start": "check",
+      "subject": "script"
+    }
+  },
+  {
+    "id": "V071",
+    "version": "5.x",
+    "text": "custom script on the page load isn't running",
+    "expect": {
+      "start": "check",
+      "subject": "script"
+    }
+  },
+  {
+    "id": "V072",
+    "version": "5.x",
+    "text": "red errors from apty in developer tools",
+    "expect": {
+      "start": "check",
+      "subject": "logs"
+    }
+  },
+  {
+    "id": "V073",
+    "version": "4.x",
+    "text": "we see a 403 from the apty content host in the console",
+    "expect": {
+      "start": "check",
+      "subject": "logs"
+    }
+  }
+]

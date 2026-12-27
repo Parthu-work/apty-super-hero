@@ -280,7 +280,11 @@
       "D-37",
       "D-38",
       "D-39",
-      "D-41"
+      "D-41",
+      "OVR-06/5x",
+      "OVR-06/4x",
+      "OVR-07/5x",
+      "OVR-07/4x"
     ],
     "2": [
       "TI5-01",
@@ -441,7 +445,20 @@
       "U4-01",
       "U4-02",
       "U4-03",
-      "U4-04"
+      "U4-04",
+      "OVR-01/5x",
+      "OVR-01/4x",
+      "OVR-02/5x",
+      "OVR-02/4x",
+      "OVR-03/5x",
+      "OVR-03/4x",
+      "OVR-04/5x",
+      "OVR-04/4x",
+      "OVR-05/4x",
+      "OVR-09/5x",
+      "OVR-09/4x",
+      "OVR-10/5x",
+      "OVR-10/4x"
     ]
   },
   "conditions": [
@@ -7926,8 +7943,7 @@
           "path": "packages/libs/client/tool-items-content-script/src/common/tool-items/flows/AttachedStep.tsx",
           "from": 42,
           "to": 46,
-          "what": "At a2d73e67: focus lock = step focusLock || enableFlowFocusLock (FlowsFocusTrap removed) (a Done-label line sits inside the range since 21f47bc8)",
-          "sha256": "d2170d4ca2e0bce6279de27cf7efed58eb7a8457f2d4488d35b76448103cc677"
+          "what": "At a2d73e67: focus lock = step focusLock || enableFlowFocusLock (FlowsFocusTrap removed) (a Done-label line sits inside the range since 21f47bc8)"
         },
         {
           "repo": "apty-dap",
@@ -7935,8 +7951,7 @@
           "path": "packages/libs/client/tool-items-schema/src/mappers/flow-step.mapper.ts",
           "from": 48,
           "to": 51,
-          "what": "At a2d73e67: non-optional step timeout = workflowWaitTime*1000, else 5000",
-          "sha256": "e72cb07cfd7d5668bcf43481c30187fcdc5f225d18577bf10735e67fecdd263c"
+          "what": "At a2d73e67: non-optional step timeout = workflowWaitTime*1000, else 5000"
         }
       ],
       "note": "AUDIT §F2: a2d73e67 removes FlowsFocusTrap.tsx and moves focus lock into AttachedStep.tsx. It also makes workflowWaitTime take effect, where 3f3adba only mapped it. Version-gate both rows (D-RELEASES)."
@@ -9934,8 +9949,7 @@
           "path": "packages/apps/core-service/src/accounts/application-config/application-config.service.ts",
           "from": 229,
           "to": 242,
-          "what": "mirrorProductionWidgetDisplay copies Production (order 1) display into app-level widgetConfig",
-          "sha256": "b56db0fc8e78c57b7d6c7d6fff455125cd6a5b7008f61044aee0af3f3566a148"
+          "what": "mirrorProductionWidgetDisplay copies Production (order 1) display into app-level widgetConfig"
         }
       ],
       "note": "Per-environment rule applies from player 5.2.4 (AUDIT §F1); older players use the app-level logic shown at 9b2eef11^, which the server keeps equal to Production's resolved display."
@@ -11223,8 +11237,7 @@
           "path": "packages/libs/client/tool-items-schema/src/mappers/flow-step.mapper.ts",
           "from": 88,
           "to": 104,
-          "what": "Entry rule only emitted when enableEntryPoint && entryPointRuleId; a null id leaves engine undefined",
-          "sha256": "0e28412836831d9dd8c3c4b106d75ac5cbeaa9f11119e7b2d848ce33545d07d1"
+          "what": "Entry rule only emitted when enableEntryPoint && entryPointRuleId; a null id leaves engine undefined"
         }
       ],
       "note": "Inventory range workflow-step.service.ts:129-143 is correct. The D2 citation rule-engine-visibility-rule.service.ts:88-91 does not exist (the file has 42 lines); the null-rule pass is at :20-23. The 15x100 ms wait is in rule.service.ts:15-26, not the visibility rule service. Flow-step mapper range widened to 85-101 to include entryPointRuleId."
@@ -11480,8 +11493,7 @@
           "path": "packages/libs/client/tool-items-schema/src/mappers/flow-step.mapper.ts",
           "from": 48,
           "to": 51,
-          "what": "Post-pin: non-optional timeout = workflowWaitTime*1000 unless app properties absent, else WORKFLOW_STEP_TIMEOUT_MS",
-          "sha256": "e72cb07cfd7d5668bcf43481c30187fcdc5f225d18577bf10735e67fecdd263c"
+          "what": "Post-pin: non-optional timeout = workflowWaitTime*1000 unless app properties absent, else WORKFLOW_STEP_TIMEOUT_MS"
         },
         {
           "repo": "apty-dap",
@@ -11489,8 +11501,7 @@
           "path": "packages/apps/player/src/main-content-script/cdn/cdn.service.ts",
           "from": 792,
           "to": 802,
-          "what": "Post-pin: applicationProperties passed into step aggregation data",
-          "sha256": "c455a603a8eb81a3e1f08d48e1a4bf9c37d5a14d7e983b02fab9651f5cd20bf8"
+          "what": "Post-pin: applicationProperties passed into step aggregation data"
         },
         {
           "repo": "apty-dap",
@@ -11507,8 +11518,7 @@
           "path": "packages/libs/client/tool-items-schema/src/constants/workflow.ts",
           "from": 5,
           "to": 5,
-          "what": "DEFAULT_WORKFLOW_WAIT_TIME = 8",
-          "sha256": "0870c692b5bd9b9f4cd021f6377717dd5faff9afd7ca33b2ec4bda609311eabc"
+          "what": "DEFAULT_WORKFLOW_WAIT_TIME = 8"
         },
         {
           "repo": "apty-dap",
@@ -11592,8 +11602,7 @@
           "path": "packages/libs/client/tool-items-schema/src/mappers/flow-step.mapper.ts",
           "from": 48,
           "to": 51,
-          "what": "Post-pin wait time (workflowWaitTime*1000 or optionalTimeOut) feeding the attempt count before the broken verdict",
-          "sha256": "e72cb07cfd7d5668bcf43481c30187fcdc5f225d18577bf10735e67fecdd263c"
+          "what": "Post-pin wait time (workflowWaitTime*1000 or optionalTimeOut) feeding the attempt count before the broken verdict"
         },
         {
           "repo": "apty-dap",
@@ -11688,8 +11697,7 @@
           "path": "packages/libs/client/tool-items-schema/src/mappers/flow-step.mapper.ts",
           "from": 172,
           "to": 172,
-          "what": "disablePerformHit = showWhenOutsideViewPort",
-          "sha256": "059f9af078129449ea7c9783472b769ca8ab30b497119fea6e7601c06bd7fed0"
+          "what": "disablePerformHit = showWhenOutsideViewPort"
         },
         {
           "repo": "apty-dap",
@@ -11697,8 +11705,7 @@
           "path": "packages/libs/client/tool-items-content-script/src/common/tool-items/flows/AttachedStep.tsx",
           "from": 75,
           "to": 118,
-          "what": "Visibility-checked vs unchecked rendering chosen by disablePerformHit; isVisible passed to balloon",
-          "sha256": "fac28bde2f7aadb4d1a35d38a859ed974296277608b663b018a9dc2490b9d72a"
+          "what": "Visibility-checked vs unchecked rendering chosen by disablePerformHit; isVisible passed to balloon"
         }
       ],
       "note": "Inventory cited AttachedStep.tsx:104-111, but the file ends at line 109. The match is at 102-109; widened to 66-109 per D3. Added the present-not-visible activation and listener gating per D3."
@@ -11870,8 +11877,7 @@
           "path": "packages/libs/client/tool-items-schema/src/mappers/flow-step.mapper.ts",
           "from": 193,
           "to": 206,
-          "what": "From rc-5.2.5 (bc82576a): split timeout = splitAttemptsOf(waitForSplit) * 1000, so the rule is tried 5 to 60 times; up to rc-5.2.4 it was fixed to WORKFLOW_STEP_TIMEOUT_MS (5 tries)",
-          "sha256": "e1efe948196c0ca7292e84a5710cc12b263198c396d7769235fd1790607b8ca3"
+          "what": "From rc-5.2.5 (bc82576a): split timeout = splitAttemptsOf(waitForSplit) * 1000, so the rule is tried 5 to 60 times; up to rc-5.2.4 it was fixed to WORKFLOW_STEP_TIMEOUT_MS (5 tries)"
         },
         {
           "repo": "apty-dap",
@@ -11879,8 +11885,7 @@
           "path": "packages/libs/shared/core/src/types/split-step.ts",
           "from": 20,
           "to": 26,
-          "what": "splitAttemptsOf: ceil(waitForSplit), default 5, clamped to 5..60 (rc-5.2.5 on)",
-          "sha256": "9819f7afacc0fb0938db1ce39f156e493879ac8664a01c1c1a4f1922ae05a1de"
+          "what": "splitAttemptsOf: ceil(waitForSplit), default 5, clamped to 5..60 (rc-5.2.5 on)"
         }
       ],
       "note": "D3 applied. The never-true -> order+1 path is in the catch at 251-266, not in the cited 88-127. Added the mapper and split-rule ranges."
@@ -12332,8 +12337,7 @@
           "path": "packages/libs/client/tool-items-schema/src/mappers/flow-step.mapper.ts",
           "from": 66,
           "to": 72,
-          "what": "autopilotInputValue, autoPilotInputType, autopilotDropdownValue hard-coded null",
-          "sha256": "bd158d4677c5f7f934934ae03ff8c2f3bee47e221cd3cef6f9ac9f566f11bac1"
+          "what": "autopilotInputValue, autoPilotInputType, autopilotDropdownValue hard-coded null"
         }
       ],
       "note": "Controller lines adjusted: handleAutoPilot is 128-151 and performEvent 153-162. Cited 163-225 runs past the file end (224), so it is now 164-224. The host-handler effect of a non-bubbling Event and the CHANGE '' match remain INFERRED."
@@ -15474,7 +15478,7 @@
         }
       ],
       "note": "",
-      "symptoms": ["S-PAGE", "S-WIDGET"]
+      "symptoms": ["S-PAGE", "S-WIDGET", "S-LOOK"]
     },
     {
       "id": "C-22",
@@ -16424,7 +16428,7 @@
         }
       ],
       "note": "",
-      "symptoms": ["S-PAGE", "S-WIDGET"]
+      "symptoms": ["S-PAGE", "S-WIDGET", "S-LOOK"]
     },
     {
       "id": "D-36",
@@ -16479,7 +16483,7 @@
         }
       ],
       "note": "",
-      "symptoms": ["S-PAGE", "S-WIDGET"]
+      "symptoms": ["S-PAGE", "S-WIDGET", "S-LOOK"]
     },
     {
       "id": "O4-05",
@@ -18210,6 +18214,531 @@
         "S-LAUNCHER",
         "S-VALIDATION"
       ]
+    },
+    {
+      "id": "OVR-01/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "An item with no visibilityRuleId that no segment lists shows to everyone, wherever its element or list is. Reported only when the message says it shows too widely.",
+      "decidedBy": "F",
+      "group": "Audience",
+      "status": "verified",
+      "ruleIds": ["OVR-01"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/visibility-rules/rule-engine-visibility-rule.service.ts",
+          "from": 20,
+          "to": 23,
+          "what": "no engine rule: visible",
+          "sha256": "881046d3626aae376f1f68a591038514c46565d302b9b41ec4b8d460e41d6b53"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/visibility-rules/segments-rule.service.ts",
+          "from": 29,
+          "to": 32,
+          "what": "no segment: visible",
+          "sha256": "3941703675c52db74c3cbcbb63e1131407af08def2398c51f713e9789173268f"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-ANNOUNCE", "S-KC"]
+    },
+    {
+      "id": "OVR-01/4x",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "An item with no attached rule that no segment lists shows to everyone in no active segment. Reported only when the message says it shows too widely.",
+      "decidedBy": "F",
+      "group": "Audience",
+      "status": "verified",
+      "ruleIds": ["OVR-01"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/segments/segments.selectors.ts",
+          "from": 37,
+          "to": 110,
+          "what": "no active segment: every knowledge content, workflow, launcher and checklist passes",
+          "sha256": "f92f056c6e7a204bcb94e2773daab5012e532ade1bda28f193d52b9f0964e6ad"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/tooltips/tooltips.selectors.ts",
+          "from": 29,
+          "to": 36,
+          "what": "no rule result shows it; no active segment: every tooltip",
+          "sha256": "c95a9451164633162b2fd1bf6725a2eeb80cd78a43476458b8d84c6958a93486"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/validations/validations.selectors.ts",
+          "from": 22,
+          "to": 34,
+          "what": "no rule result shows it; no active segment: every validation",
+          "sha256": "ddf522f3de40c2ae79856a50ab1851f2efb58561683778730b47a9bb853d310e",
+          "release": {
+            "from": 22,
+            "to": 35,
+            "sha256": "60ad78c58443178fdaf4d4b712ac094e848522c5f14cfca7b73c92f0ae2c2296",
+            "note": "Same test, moved into a helper the disable sets share."
+          }
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/announcements/announcements.effects.ts",
+          "from": 134,
+          "to": 139,
+          "what": "no active segment: the announcement shows",
+          "sha256": "afb57100a520ec76d7da25f215b5cdc99a44c22efe3c0df8ee4dec9134597b14"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-ANNOUNCE", "S-KC", "S-ONBOARD"]
+    },
+    {
+      "id": "OVR-02/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "An item with no visibilityRuleId passes the rule gate on every page.",
+      "decidedBy": "F",
+      "group": "Rules",
+      "status": "verified",
+      "ruleIds": ["OVR-02"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/visibility-rules/rule-engine-visibility-rule.service.ts",
+          "from": 20,
+          "to": 23,
+          "what": "no engine rule: visible",
+          "sha256": "881046d3626aae376f1f68a591038514c46565d302b9b41ec4b8d460e41d6b53"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-ANNOUNCE", "S-KC"]
+    },
+    {
+      "id": "OVR-02/4x",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "An item with no rule result passes the rule gate on every page.",
+      "decidedBy": "F",
+      "group": "Rules",
+      "status": "verified",
+      "ruleIds": ["OVR-02"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/tooltips/tooltips.selectors.ts",
+          "from": 29,
+          "to": 36,
+          "what": "no rule result shows it; no active segment: every tooltip",
+          "sha256": "c95a9451164633162b2fd1bf6725a2eeb80cd78a43476458b8d84c6958a93486"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/validations/validations.selectors.ts",
+          "from": 22,
+          "to": 34,
+          "what": "no rule result shows it; no active segment: every validation",
+          "sha256": "ddf522f3de40c2ae79856a50ab1851f2efb58561683778730b47a9bb853d310e",
+          "release": {
+            "from": 22,
+            "to": 35,
+            "sha256": "60ad78c58443178fdaf4d4b712ac094e848522c5f14cfca7b73c92f0ae2c2296",
+            "note": "Same test, moved into a helper the disable sets share."
+          }
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-ANNOUNCE", "S-KC"]
+    },
+    {
+      "id": "OVR-03/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "An item with a visibility rule shows wherever the rule is true. Reported as possible: what the rule is meant to match is the author's to say.",
+      "decidedBy": "F",
+      "group": "Rules",
+      "status": "verified",
+      "ruleIds": ["OVR-03"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/visibility-rules/rule-engine-visibility-rule.service.ts",
+          "from": 15,
+          "to": 40,
+          "what": "the rule's result and its action decide",
+          "sha256": "07a9ac2da8ed4e1253ad17276eb2fb50191b116a9b0fc18ea1678865d67518a1"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-ANNOUNCE", "S-KC"]
+    },
+    {
+      "id": "OVR-03/4x",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "An item with an attached rule shows wherever its visibilityResult is Show. Reported as possible: what the rule is meant to match is the author's to say.",
+      "decidedBy": "F",
+      "group": "Rules",
+      "status": "verified",
+      "ruleIds": ["OVR-03"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/tooltips/tooltips.selectors.ts",
+          "from": 29,
+          "to": 36,
+          "what": "no rule result shows it; no active segment: every tooltip",
+          "sha256": "c95a9451164633162b2fd1bf6725a2eeb80cd78a43476458b8d84c6958a93486"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-ANNOUNCE", "S-KC"]
+    },
+    {
+      "id": "OVR-04/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "An item that segments list shows to the people in one of them. Reported as possible: whether a person should match is the author's to say.",
+      "decidedBy": "F",
+      "group": "Audience",
+      "status": "verified",
+      "ruleIds": ["OVR-04"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/visibility-rules/segments-rule.service.ts",
+          "from": 25,
+          "to": 34,
+          "what": "an item in a segment needs an active one",
+          "sha256": "2a53aad3210493ca388e2085fe0df3ed78b9b614fc97fdd4aaad374abcb757ab"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-ANNOUNCE", "S-KC"]
+    },
+    {
+      "id": "OVR-04/4x",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "An item that segments list shows to the people in one of them. Reported as possible: whether a person should match is the author's to say.",
+      "decidedBy": "F",
+      "group": "Audience",
+      "status": "verified",
+      "ruleIds": ["OVR-04"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/segments/segments.selectors.ts",
+          "from": 37,
+          "to": 110,
+          "what": "no active segment: every knowledge content, workflow, launcher and checklist passes",
+          "sha256": "f92f056c6e7a204bcb94e2773daab5012e532ade1bda28f193d52b9f0964e6ad"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-ANNOUNCE", "S-KC", "S-ONBOARD"]
+    },
+    {
+      "id": "OVR-05/4x",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A user in no active segment sees every item, also one that segments list; an announcement only before Client 4.29.17. Reported as possible: who sees it is not known.",
+      "decidedBy": "F",
+      "group": "Audience",
+      "status": "verified",
+      "ruleIds": ["OVR-05"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/segments/segments.selectors.ts",
+          "from": 37,
+          "to": 110,
+          "what": "no active segment: every knowledge content, workflow, launcher and checklist passes",
+          "sha256": "f92f056c6e7a204bcb94e2773daab5012e532ade1bda28f193d52b9f0964e6ad"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/tooltips/tooltips.selectors.ts",
+          "from": 29,
+          "to": 36,
+          "what": "no rule result shows it; no active segment: every tooltip",
+          "sha256": "c95a9451164633162b2fd1bf6725a2eeb80cd78a43476458b8d84c6958a93486"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/validations/validations.selectors.ts",
+          "from": 22,
+          "to": 34,
+          "what": "no rule result shows it; no active segment: every validation",
+          "sha256": "ddf522f3de40c2ae79856a50ab1851f2efb58561683778730b47a9bb853d310e",
+          "release": {
+            "from": 22,
+            "to": 35,
+            "sha256": "60ad78c58443178fdaf4d4b712ac094e848522c5f14cfca7b73c92f0ae2c2296",
+            "note": "Same test, moved into a helper the disable sets share."
+          }
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/announcements/announcements.effects.ts",
+          "from": 134,
+          "to": 139,
+          "what": "no active segment: the announcement shows",
+          "sha256": "afb57100a520ec76d7da25f215b5cdc99a44c22efe3c0df8ee4dec9134597b14"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-ANNOUNCE", "S-KC", "S-ONBOARD"]
+    },
+    {
+      "id": "OVR-06/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A workflow whose auto-trigger is Every time starts at each rise of its rule, and a rule already true when the page loads counts as one; any other frequency reads the user's record of the last start.",
+      "decidedBy": "F",
+      "group": "Auto-trigger",
+      "status": "verified",
+      "ruleIds": ["OVR-06"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/tool-items/workflow/workflow-autotrigger.service.ts",
+          "from": 47,
+          "to": 112,
+          "what": "a true rule at load is a rise; Every time needs a rise; the record decides the rest",
+          "sha256": "71b04206e6f86a12ad76ee02f610dccd66a127047c2ba67747ddf316249892a8"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "OVR-06/4x",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "An auto-started flow is recorded in the browser's storage for the site and, for a user Apty knows by ID, in the saved user record; with neither found the flow starts again. Reported as possible.",
+      "decidedBy": "F",
+      "group": "Auto-trigger",
+      "status": "verified",
+      "ruleIds": ["OVR-06"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/app/rule-engine/rule-engine.effects.ts",
+          "from": 286,
+          "to": 326,
+          "what": "the last start is read from the site's storage; no record starts it",
+          "sha256": "10a30d3e450b26f328e9ae241ad87a30e61b12636db35698873dddc89010f086"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/app/user-identification/user-identification.effects.ts",
+          "from": 277,
+          "to": 292,
+          "what": "the record goes to local storage and, for a known user, to the saved preferences",
+          "sha256": "23f9d79666dd08c165515439666a2c0d631084bd06af5425367a96113a578e20"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "OVR-07/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A workflow with no stepsAutoTrigger entry is never started by its own settings. Reported as possible: what started it is not known.",
+      "decidedBy": "F",
+      "group": "Auto-trigger",
+      "status": "verified",
+      "ruleIds": ["OVR-07"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/workflow.mapper.ts",
+          "from": 89,
+          "to": 93,
+          "what": "only stepsAutoTrigger[] entries become engine rules",
+          "sha256": "4bec3e4d4c231ab803c9c21f04e9bef7eadf92ed3abb892338f1d2ed819e2962"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "OVR-07/4x",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A flow whose stepsAttachedRules hold no AutoTrigger action is never started by its own settings. Reported as possible: what started it is not known.",
+      "decidedBy": "F",
+      "group": "Auto-trigger",
+      "status": "verified",
+      "ruleIds": ["OVR-07"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/app/rule-engine/rule-engine.effects.ts",
+          "from": 259,
+          "to": 284,
+          "what": "only AutoTrigger actions start a flow",
+          "sha256": "887cf5d1afac6a947663810a0a0660c5d379a3675b19e586997ae2f1da5bf151"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "OVR-09/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "An application script set to run on DOM change runs again at every evaluation pass.",
+      "decidedBy": "F",
+      "group": "Scripts",
+      "status": "verified",
+      "ruleIds": ["OVR-09"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/tool-items/rule-engine/player-rule-evaluation.bindings.ts",
+          "from": 151,
+          "to": 166,
+          "what": "every DOM_CHANGE script runs in each pass",
+          "sha256": "4352446f2b666a1e750561d18fb953d19767e8e43a048d88ad5ac7f444dbfc9e"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/rules-evaluation/src/evaluation/rule-evaluation.service.ts",
+          "from": 74,
+          "to": 86,
+          "what": "a pass runs the segment scripts also with no rule",
+          "sha256": "97c72267ba9df7fa7da453cd711c2c2ce3a4806baa902cff9f3f3e714c45a344"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-SCRIPT"]
+    },
+    {
+      "id": "OVR-09/4x",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "Every page change runs the rules again, and the custom scripts of the rules with them; the segment script runs once per load. Reported as possible: which script the message means is not known.",
+      "decidedBy": "F",
+      "group": "Scripts",
+      "status": "verified",
+      "ruleIds": ["OVR-09"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/app/rule-engine/rule-engine.effects.ts",
+          "from": 86,
+          "to": 91,
+          "what": "DOMChanged runs the rules",
+          "sha256": "fabbf60198b5f4feb812cf7b8839141dcbe0c9525b87a1400b9009a465f5085e"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/app/rule-engine/rule-engine.effects.ts",
+          "from": 334,
+          "to": 337,
+          "what": "the rules are run again for each",
+          "sha256": "6be73bcbb0853a0a163447de11064a85a6dfeeedba6ec6d4976519eb4c2eb59b",
+          "release": {
+            "from": 346,
+            "to": 354,
+            "sha256": "3906b05ed0f4510e0b528def04bedba9799ec9662c7008017d5b051b8128f488",
+            "note": "Same for the row: an address change runs the rules too."
+          }
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/Technical/resolver/resolver.effects.ts",
+          "from": 118,
+          "to": 124,
+          "what": "the segment script runs once, on load",
+          "sha256": "51f6b9b3effe5b68fa098313f78d84831d197743f1690992d3e70585424a3dbe"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-SCRIPT"]
+    },
+    {
+      "id": "OVR-10/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "The player ends no item on a date: an announcement's scheduleRange end is not enforced and no other kind has one. Reported only when the message says it should have ended.",
+      "decidedBy": "F",
+      "group": "Item",
+      "status": "verified",
+      "ruleIds": ["OVR-10"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/announcement.mapper.ts",
+          "from": 70,
+          "to": 120,
+          "what": "NONE and ONCE ignore scheduleRange; REPEAT uses startDate and maxOccurrences",
+          "sha256": "02f8b2999e7846a08881fcc79d213e1113be9302f86a3542ec27a6cc1cab2825",
+          "release": {
+            "from": 65,
+            "to": 80,
+            "sha256": "c827e810c6fb16c37d67a54b18862e8db53a6f6fe66ccfb8a4160214c5eb636a",
+            "note": "Same fields, built by the shared recurrence helper."
+          }
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-ANNOUNCE", "S-KC", "S-CHECKLIST"]
+    },
+    {
+      "id": "OVR-10/4x",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "An item shows until the end of its schedule, and for good when it has none. Reported only when the message says it should have ended.",
+      "decidedBy": "F",
+      "group": "Item",
+      "status": "verified",
+      "ruleIds": ["OVR-10"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/announcement.helpers.ts",
+          "from": 59,
+          "to": 92,
+          "what": "the date window decides; an open end is two days from now",
+          "sha256": "9c7342fc7a49bf046253dc9805caa87f9c3de5319a1bee7639826dd921a81da0"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-ANNOUNCE", "S-KC"]
     }
   ],
   "examined": [

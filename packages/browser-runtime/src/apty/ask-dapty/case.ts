@@ -40,6 +40,7 @@ const TOPIC: Partial<Record<SymptomId, string>> = {
   "S-SAVE": "save for later",
   "S-REMIND": "reminder",
   "S-SCRIPT": "script",
+  "S-LOOK": "theme",
   "S-LOGS": "console errors",
   "S-PAGE": "element selection",
 };

@@ -13,7 +13,11 @@ import {
   type ChecklistRow,
   type SymptomId,
 } from "@apty/agent-core";
-import type { FilesContext, GroupOutput } from "../diagnosis/check-group.js";
+import type {
+  FilesContext,
+  GroupInputBase,
+  GroupOutput,
+} from "../diagnosis/check-group.js";
 import type { ClientEvidence } from "../diagnosis/types.js";
 import { publishTimesFirst } from "../replay/catalogue.js";
 
@@ -29,6 +33,8 @@ export interface CaseGroup<Page> {
     symptoms: readonly SymptomId[];
     query?: string;
     step?: number;
+    autoStart?: GroupInputBase["autoStart"];
+    excess?: GroupInputBase["excess"];
     page: Page;
     now: number;
   }): GroupOutput;
@@ -40,6 +46,8 @@ export interface CaseRunInput<Page> {
   query?: string;
   /** The workflow step the SE named, 1-based. */
   step?: number;
+  autoStart?: GroupInputBase["autoStart"];
+  excess?: GroupInputBase["excess"];
   groups: readonly CaseGroup<Page>[];
   /** Reads content files through the case's one replay (each file fetched once per case). */
   load(names: readonly string[]): Promise<ClientEvidence>;
@@ -154,6 +162,8 @@ export async function runCase<Page>(
         symptoms,
         ...(input.query ? { query: input.query } : {}),
         ...(input.step ? { step: input.step } : {}),
+        ...(input.autoStart ? { autoStart: input.autoStart } : {}),
+        ...(input.excess ? { excess: input.excess } : {}),
         page,
         now: input.now,
       }),

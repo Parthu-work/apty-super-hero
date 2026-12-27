@@ -569,6 +569,30 @@ export const CASES_4X = [
     expect: { route: "not-in-version" },
   },
   {
+    id: "4x-shows-too-widely",
+    family: "Shows or starts too much",
+    trap: "a missing rule is what shows it to everyone, not a healthy row",
+    wordings: [
+      'everyone can see the "Owner help" tooltip, it is only for managers',
+      'the "Owner help" tooltip shows on every page',
+    ],
+    world: () => {},
+    expect: issue("OVR-01"),
+  },
+  {
+    id: "4x-shows-outside-its-segment",
+    family: "Shows or starts too much",
+    trap: "the 4.x segments do not limit who is in none of them",
+    wordings: [
+      'the "Owner help" tooltip shows to the wrong people',
+      'users who are not in sales see the "Owner help" tooltip',
+    ],
+    world: (w) => {
+      w.files["segments.json"][0].tooltips = [5101];
+    },
+    expect: candidate("OVR-05"),
+  },
+  {
     id: "4x-generic-noun",
     family: "Names",
     trap: "a generic noun is not an item's name: with several published, it asks which one",

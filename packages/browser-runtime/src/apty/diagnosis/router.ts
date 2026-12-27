@@ -13,11 +13,13 @@
  */
 
 import type { SymptomId } from "@apty/agent-core";
+import type { Excess } from "./check-group.js";
 import { type Handoff, handoffMatching, PLATFORM_WORDS } from "./handoffs.js";
 import { LANGUAGE_CODES } from "./languages.js";
 import { type Permalink, permalinkIn } from "./launch-5x.js";
 import { kindOfRoute, type RouteId, routeSpec } from "./route-ids.js";
 import type { ContentKind } from "./types.js";
+import { widelyRead } from "./wide-wording.js";
 import { leadingRoute, reportsTrouble, wordedRoute } from "./wording.js";
 
 export type Route =
@@ -38,6 +40,7 @@ export type Route =
       rules?: true;
       /** It only asks what they are, reporting no problem: the result is not framed as a failure. */
       rulesOnly?: true;
+      excess?: RouteExcess;
       /** The name as typed, when `query` is the only published name that contains it. */
       typed?: string;
       /** `query` is the only published item of the kind; the message names none. */
@@ -62,7 +65,11 @@ export type Route =
       packId: "logs-and-errors";
       /** The message suspects Apty of the application's 404s (JA 1496645781). */
       about404?: boolean;
+      excess?: RouteExcess;
     };
+
+/** The message complains of too much of the item, not of its absence. */
+type RouteExcess = NonNullable<ReturnType<typeof routeSpec>["excess"]>;
 
 const KIND_WORDS: Array<[ContentKind, RegExp]> = [
   ["workflow", /\b(work)?flows?\b/],
@@ -75,7 +82,7 @@ const KIND_WORDS: Array<[ContentKind, RegExp]> = [
   // of its own only with the AI assistant off (G5-11 says so).
   [
     "knowledgeContent",
-    /\b(knowledge (content|centre|center)|help library|resource library|resources? (?:tab|page|section)|kc)\b/,
+    /\b(knowledge (content|centre|center|base|links?|articles?|pages?)|help (?:articles?|docs|documents)|help library|resource library|resources? (?:tab|page|section)|kc)\b/,
   ],
 ];
 
@@ -105,6 +112,9 @@ const STATED_PROBLEM = new RegExp(
 /** "What is wrong with Close Books" reports a problem. */
 const WHAT_IS_WRONG =
   /^\s*what(?:'s| is| has| went| happened| could be| can be)? (?:wrong|happening|going (?:on|wrong)|the (?:problem|issue)|gone wrong|to)\s+(?:with|to|on)\b|^\s*what happened to\b/;
+/** "Can you tell me why X is not visible" reports it too. */
+const ASKS_WHY =
+  /^\s*(?:please )?(?:can|could) (?:you|someone|anyone) (?:tell|help|show|explain)(?: (?:me|us|to me|to us))?(?: (?:understand|see|work out|figure out))? why\b/;
 /** "What do the logs say" asks to read them, not how they work. */
 const ASKS_WHAT_LOGS_SAY =
   /^\s*what (?:is|are|does|do)\b[^.?!]{0,30}\b(?:logs?|console)\b[^.?!]{0,30}\b(?:say|show|tell)\b/;
@@ -113,6 +123,7 @@ const HOW_TO = {
     HOW_TO_WORDING.test(lower) &&
     !STATED_PROBLEM.test(lower) &&
     !ASKS_WHAT_LOGS_SAY.test(lower) &&
+    !ASKS_WHY.test(lower) &&
     !WHAT_IS_WRONG.test(lower),
 };
 
@@ -578,7 +589,14 @@ const READ_WORDS =
   );
 const READ_WORD_SET = new Set(READ_WORDS);
 /** Words to read however they are capitalised: no item is named with a slip of one alone. */
-const PRODUCT_WORDS = ["admin", "studio", "audit", "production", "staging"];
+const PRODUCT_WORDS = [
+  "admin",
+  "studio",
+  "audit",
+  "production",
+  "staging",
+  "android",
+];
 const GREETING =
   /^\s*(?:hi|hello|hey|dear)(?:\s+(?:team|all|there|everyone|everybody|folks|guys))?\s*[,!.:-]+\s*(?=\S)/i;
 
@@ -729,6 +747,9 @@ const MIGRATION_LEFT_OUT = new RegExp(
     `\\bitems (?:are |were |went |have |got )?${LOST}\\b`,
 );
 
+export const asksWhatMigrationLeft = (message: string): boolean =>
+  MIGRATION_LEFT_OUT.test(plain(message));
+
 /**
  * The hand-off a message is about, when no check can answer it. Another
  * product (mobile, desktop) always wins; for the rest, a message that also
@@ -752,7 +773,7 @@ export function handoffIn(message: string): Handoff | undefined {
       const other = handoffIn(rest);
       if (other) return other;
       if (
-        !MIGRATION_LEFT_OUT.test(lower) &&
+        !asksWhatMigrationLeft(message) &&
         (checksFor(rest).length > 0 ||
           (hasKindWord(rest) && reportsProblem(rest)))
       ) {
@@ -798,7 +819,12 @@ export function routesFor(
     case "widget-not-visible":
     case "logs-and-errors":
     case "page-readiness":
-      route = { packId: spec.pack };
+      route = {
+        packId: spec.pack,
+        ...(spec.pack === "logs-and-errors" && spec.excess
+          ? { excess: spec.excess }
+          : {}),
+      } as Route;
       break;
     case "element-not-found":
       route = {
@@ -815,6 +841,7 @@ export function routesFor(
         ...item,
         ...(spec.rules ? { rules: true as const } : {}),
         ...(spec.rulesOnly ? { rulesOnly: true as const } : {}),
+        ...(spec.excess ? { excess: spec.excess } : {}),
         ...(spec.symptom && kindFor === "workflow"
           ? { symptom: spec.symptom }
           : {}),
@@ -835,6 +862,21 @@ const chosenStep = (lower: string) => stepNumberIn(lower) > 0;
 /** Authoring in Studio, not a symptom on a page. */
 const AUTHORING =
   /\b(?:(?:failed|fails?|unable) to (?:save|publish)|in draft|stuck in (?:draft|review)|(?:i'?m|i am|we'?re|we are) (?:writing|building|creating|authoring)|any tips)\b/;
+
+/** The check a named item's message is read as from its wider wording, when no pattern reads it. */
+export function widerRoute(
+  message: string,
+  kind: ContentKind,
+  name: string,
+): SymptomRoute[] {
+  const said = widelyRead(
+    plain(message).split(name.toLowerCase()).join(" "),
+    kind,
+  );
+  return said && said.routeId !== "ITEM_OTHER"
+    ? routesFor(said.routeId, said.kind, name, message)
+    : [];
+}
 
 /** The route the wording vocabulary (`wording.ts`) gives, or undefined. */
 function wordedId(
@@ -931,12 +973,64 @@ function leadOf(
     : undefined;
 }
 
+/** It starts by itself, only more than it should. */
+const TOO_OFTEN =
+  /\b(?:every|each) (?:time|login|visit|day|page|session|refresh|morning)\b|\bonly once\b|\bonce only\b|\bkeeps?\b|\bagain and again\b|\bshould(?: not|n't)\b/;
 /** A workflow that should start by itself and does not (S-AUTO). */
 const AUTO_START =
   /\bauto[- ]?(?:trigger|start|launch|play)(?:s|ed|ing)?\b|\bautomatically\b|\bby itself\b|\bon its own\b|\bpops? up\b/;
 /** It stopped, or never did: a negation, inside a word too ("doesn't"). */
 const NOT_HAPPENING =
   /\bnot\b|n't\b|\bnever\b|\bno longer\b|\bstopped\b|\banymore\b/;
+/**
+ * How far the message says the workflow should have started by itself:
+ * undefined when it does, or when that is the only symptom checked;
+ * `maybe` when it only says it does not work or start; `no` when it says
+ * something else.
+ */
+export function autoStartSaid(
+  message: string,
+  symptoms: readonly SymptomId[],
+): "maybe" | "no" | undefined {
+  const lower = message.toLowerCase();
+  const auto = AUTO_START.test(lower);
+  const failing = NOT_HAPPENING.test(lower) || /\bshould\b/.test(lower);
+  if (auto) return failing && !TOO_OFTEN.test(lower) ? undefined : "no";
+  if (symptoms.every((symptom) => symptom === "S-AUTO")) return undefined;
+  return MAY_NOT_START.test(lower) || BROKEN.test(lower) ? "maybe" : "no";
+}
+
+const SCRIPT_AGAIN =
+  /\b(?:many|several|multiple|two|three|\d+) times\b|\b(?:twice|repeatedly|constantly|again and again|over and over)\b|\bagain (?:on|at|with|after) (?:every|each)\b|\b(?:on|at|with) (?:every|each)\b|\bkeeps? (?:on )?(?:running|firing|executing)\b|\bruns? too (?:often|many)\b/;
+const PAST_ITS_END =
+  /\b(?:expired?|ended|end date|out of date|is over|was over|has passed|finished|last (?:week|month|year|quarter))\b/;
+const PLACES = /\b(?:pages?|screens?|tabs?|sites?|forms?|urls?|everywhere)\b/;
+const PERSONS =
+  /\b(?:users?|people|persons?|teams?|groups?|staff|departments?|roles?|everyone|everybody|anyone|segments?|visible to|seen by|admins?|managers?|colleagues?)\b/;
+
+/** What there is too much of, from the route or, where the patterns set none, the words. */
+export function excessOf(
+  message: string,
+  asked: RouteExcess | undefined,
+  symptoms: readonly SymptomId[],
+): Excess | undefined {
+  const lower = message.toLowerCase();
+  if (asked === "shown") {
+    if (PAST_ITS_END.test(lower)) return "ended";
+    return PLACES.test(lower) && !PERSONS.test(lower) ? "pages" : "people";
+  }
+  if (asked) return asked;
+  if (symptoms.includes("S-SCRIPT") && SCRIPT_AGAIN.test(lower)) {
+    return "script";
+  }
+  return symptoms.includes("S-AUTO") &&
+    AUTO_START.test(lower) &&
+    TOO_OFTEN.test(lower) &&
+    !NOT_HAPPENING.test(lower.replace(/\bshould(?: not|n't)\b/g, ""))
+    ? "often"
+    : undefined;
+}
+
 /** A workflow that does not open when launched: the widget, a launcher, a link, Ask Dapty (S-LAUNCH). */
 const DOES_NOT_OPEN =
   /\b(?:does(?:n't| not)|won't|will not|did(?:n't| not)|can't|cannot|can not|fails? to|never)\s+(?:open|launch|run|begin)\b|\bclick(?:ing|ed|s)?\b[^.?!]{0,40}\bnothing\b|\bnothing happens\b|\bpermalink\b/;

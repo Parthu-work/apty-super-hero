@@ -93,7 +93,7 @@ async function outcomeOf(
   text: string,
   version: Version,
   key: { reply: (prompt: string) => string } | undefined,
-): Promise<Outcome & { modelCalls: number }> {
+): Promise<Outcome & { modelCalls: number; guessed?: true }> {
   const evidence = evidenceOf(version);
   const filesOf = vi.fn(async () => evidence) as never;
   let asked: readonly SymptomId[] | undefined;
@@ -150,7 +150,13 @@ async function outcomeOf(
   const answer = await run({ intakeOf });
   const calls = modelCalls;
   if (!isLocalAnswer(answer)) return { end: "model", modelCalls: calls };
-  const done = (outcome: Outcome) => ({ ...outcome, modelCalls: calls });
+  // The card says what the message was read as, and offers to change it.
+  const guessed = "readAs" in ((answer.params ?? {}) as object);
+  const done = (outcome: Outcome) => ({
+    ...outcome,
+    modelCalls: calls,
+    ...(guessed ? { guessed: true as const } : {}),
+  });
   switch (answer.toolName) {
     case "guided_picker":
       return done({ end: "picker" });
@@ -334,7 +340,7 @@ describe.each(["4.x", "5.x"] as const)("KB phrasings on %s", (version) => {
       const outcome = await outcomeOf(varied, version, {
         reply: rightReply(expected),
       });
-      if (noKey.end !== "picker" && outcome.modelCalls > 0) {
+      if (noKey.end !== "picker" && !noKey.guessed && outcome.modelCalls > 0) {
         consulted.push(varied);
       }
       expect(outcome.modelCalls).toBeLessThanOrEqual(1);
