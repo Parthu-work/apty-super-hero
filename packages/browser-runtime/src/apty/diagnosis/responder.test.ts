@@ -2575,6 +2575,7 @@ describe("the live checklist (SE flow WP7)", () => {
           packId: "widget-not-visible",
           caseRun: { candidates: [{ ruleId: "LD5-COEX-01" }] },
         },
+        transcript: expect.stringContaining("Possible causes: [LD5-COEX-01]"),
       });
     });
 

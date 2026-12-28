@@ -1,21 +1,19 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { describe, it } from "node:test";
+import { before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { CASES } from "../golden/cases.mjs";
-import { loadEngine } from "../golden/engine.mjs";
+import { ask, loadEngine } from "../golden/engine.mjs";
 import { scoreAnswer, summarize, worstOf } from "../golden/score.mjs";
 import { runGolden, tableOf, worldOf } from "./golden-run.mjs";
 
-const RULE_LABELS = readFileSync(
-  fileURLToPath(
-    new URL(
-      "../../packages/agent-core/src/apty/coverage/rule-labels.ts",
-      import.meta.url,
-    ),
-  ),
-  "utf8",
-);
+const source = (path) =>
+  readFileSync(
+    fileURLToPath(new URL(`../../packages/${path}`, import.meta.url)),
+    "utf8",
+  );
+const RULE_LABELS = source("agent-core/src/apty/coverage/rule-labels.ts");
+const PAGE_READERS = source("browser-runtime/src/apty/probes/page-readers.ts");
 const ready = CASES.filter((c) => !c.needs);
 
 describe("the golden cases", () => {
@@ -78,6 +76,22 @@ describe("the golden cases", () => {
     ]);
   });
 
+  it("describe the page only by what the product reads from it", () => {
+    const presence = /export interface PagePresence \{([\s\S]*?)\n\}/.exec(
+      PAGE_READERS,
+    )?.[1];
+    const read = [...presence.matchAll(/^ {2}(\w+)\??:/gm)].map(
+      ([, key]) => key,
+    );
+    assert.ok(read.includes("widgetHosts"));
+    assert.deepEqual(
+      ready.filter((c) =>
+        Object.keys(worldOf(c).presence ?? {}).some((k) => !read.includes(k)),
+      ),
+      [],
+    );
+  });
+
   it("name no host but the reserved ones, Apty's public AI host and a video site", () => {
     const hosts = ready.flatMap((c) =>
       [
@@ -92,6 +106,46 @@ describe("the golden cases", () => {
       ),
       ["api.app.apty.ai", "www.youtube.com"],
     );
+  });
+});
+
+describe("the answers to the golden cases", () => {
+  const answers = new Map();
+  before(async () => {
+    for (const c of ready) {
+      const world = worldOf(c);
+      answers.set(c, await ask(c.wordings[0], world, { guided: true }));
+    }
+  });
+
+  it("show only rows of the page's own Apty version", () => {
+    const mixed = [...answers].filter(([c, { result }]) =>
+      result?.caseRun?.rows.some((row) => row.version !== c.version),
+    );
+    assert.deepEqual(
+      mixed.map(([c]) => c.id),
+      [],
+    );
+  });
+
+  it("never say that nothing was found beside a cause", () => {
+    const contradicting = [];
+    for (const [c, { result, transcript = "" }] of answers) {
+      const caseRun = result?.caseRun;
+      if (!caseRun) continue;
+      const found = [...caseRun.issues, ...caseRun.candidates];
+      const { causes } = result.verdict;
+      if (
+        (causes.length > 0 && caseRun.status === "clear") ||
+        (result.verdict.status === "candidates" &&
+          found.length > 0 &&
+          (/^No cause/.test(result.verdict.headline) ||
+            !found.every((f) => transcript.includes(f.ruleId))))
+      ) {
+        contradicting.push(c.id);
+      }
+    }
+    assert.deepEqual(contradicting, []);
   });
 });
 

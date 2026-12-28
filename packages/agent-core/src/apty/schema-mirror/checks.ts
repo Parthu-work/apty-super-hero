@@ -39,6 +39,11 @@ export const num: Check = (v, f) =>
     ? undefined
     : fault(f, v === undefined ? "missing" : "not a number");
 
+export const atLeast =
+  (min: number): Check =>
+  (v, f) =>
+    num(v, f) ?? (Number(v) >= min ? undefined : fault(f, `below ${min}`));
+
 export const str: Check = (v, f) =>
   typeof v === "string"
     ? undefined

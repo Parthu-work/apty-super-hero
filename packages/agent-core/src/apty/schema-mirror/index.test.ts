@@ -213,7 +213,10 @@ describe("the 5.x step file mirror: one bad step and the file is []", () => {
 
   it.each([
     ["order", { order: -1 }, "below 0"],
+    ["order", { order: "2" }, "not a number"],
+    ["order", { order: undefined }, "missing"],
     ["optionalTimeOut", { optionalTimeOut: 0 }, "below 1"],
+    ["optionalTimeOut", { optionalTimeOut: "5" }, "not a number"],
     [
       "advanceOn",
       { advanceOn: [] },

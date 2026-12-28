@@ -21,6 +21,7 @@ import {
   PROD_LOGS_FROM,
   USER_FILE_RETRIED_FROM,
   VERIFIED_ON,
+  versionOfContentHost,
 } from "@apty/agent-core";
 import { cardOf, ownCard } from "./cards.js";
 import { PAGE_5X } from "./cards-5x.js";
@@ -515,7 +516,11 @@ function pageStep(
   };
   const isApty = (l: LogLine) => {
     const host = hostOf(l.message);
-    return host !== undefined && contentHosts.has(host);
+    return (
+      host !== undefined &&
+      (contentHosts.has(host) ||
+        versionOfContentHost(`https://${host}`) !== undefined)
+    );
   };
   const csp = lines.filter((l) => l.source === "csp-violation");
   const failedLoads = lines.filter((l) => l.source === "resource-error");
@@ -599,8 +604,10 @@ function pageStep(
 }
 
 /** The files the Client asked for say whose cards apply. */
-const clientVersionOf = (evidence: LogEvidence) =>
-  playerVersionOfFiles(evidence.calls.map((c) => c.name));
+const clientVersionOf = (evidence: LogEvidence) => {
+  const called = playerVersionOfFiles(evidence.calls.map((c) => c.name));
+  return called === "unknown" ? (evidence.version ?? called) : called;
+};
 const is4xClient = (evidence: LogEvidence) =>
   clientVersionOf(evidence) === "4.x";
 
@@ -619,7 +626,7 @@ function finish5x(
     verdict,
     confidence: verdict.status === "no_data" ? "unknown" : "likely",
     files: [],
-    notChecked: evidence.connection.ok ? notChecked : [],
+    notChecked: verdict.status === "no_data" ? [] : notChecked,
   };
 }
 
@@ -651,7 +658,8 @@ export function diagnoseLogsAndErrors(
   evidence: LogEvidence,
   about404 = false,
 ): DiagnosisResult {
-  if (!evidence.connection.ok) {
+  // The page's console needs no Client: without one it is all there is to read.
+  if (!evidence.connection.ok && !evidence.page?.ok) {
     const { message, failure } = evidence.connection;
     const data = gate(
       "data",
@@ -705,9 +713,13 @@ export function diagnoseLogsAndErrors(
     );
   }
 
-  const calls = callsStep(evidence, about404);
-  gates.push(...calls.gates);
-  causes.push(...calls.causes);
+  if (evidence.connection.ok) {
+    const calls = callsStep(evidence, about404);
+    gates.push(...calls.gates);
+    causes.push(...calls.causes);
+  } else if (about404) {
+    nexts.push("removalTest");
+  }
 
   const page = evidence.page;
   if (page?.ok) {

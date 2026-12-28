@@ -128,8 +128,14 @@ describe("loadLogEvidence", () => {
     expect(evidence.calls).toHaveLength(3);
   });
 
-  it("says no Client is saved without asking the page", async () => {
-    const pageConsole = vi.fn();
+  it("reads the page's console when no Client is saved, and asks no Client", async () => {
+    const page = {
+      ok: true as const,
+      lines: [],
+      framesRead: 1,
+      framesDisabled: 0,
+    };
+    const pageConsole = vi.fn(async () => page);
 
     const evidence = await loadLogEvidence(undefined, pageConsole);
 
@@ -137,7 +143,11 @@ describe("loadLogEvidence", () => {
       ok: false,
       failure: "not_configured",
     });
-    expect(pageConsole).not.toHaveBeenCalled();
+    expect(evidence.clientLogs).toMatchObject({
+      ok: false,
+      failure: "not_configured",
+    });
+    expect(evidence.page).toBe(page);
     expect(mockSendMessage).not.toHaveBeenCalled();
   });
 });

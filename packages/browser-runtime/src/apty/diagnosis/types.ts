@@ -5,6 +5,7 @@
  */
 
 import type {
+  AptyVersion,
   CaseRunResult,
   ChecklistRow,
   HandoffId,
@@ -917,6 +918,8 @@ export interface LogLine {
 /** What the logs pack reads: the Client's logs and calls, and the page's console. */
 export interface LogEvidence {
   connection: ClientEvidence["connection"];
+  /** The tab's Apty version, for when no call of the Client tells it. */
+  version?: AptyVersion;
   clientLogs:
     | { ok: true; lines: LogLine[] }
     | { ok: false; failure: string; message: string };

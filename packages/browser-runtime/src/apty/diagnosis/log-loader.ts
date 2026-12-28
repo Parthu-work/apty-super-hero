@@ -30,10 +30,17 @@ export async function loadLogEvidence(
   });
   const list = await provider.listResources();
   if (!list.ok) {
+    const { connection } = connectionFailure(list);
     return {
-      connection: connectionFailure(list).connection,
-      clientLogs: { ok: false, failure: "unreachable", message: "" },
+      connection,
+      clientLogs: {
+        ok: false,
+        failure: "unreachable",
+        message: "",
+        ...(connection.ok ? {} : connection),
+      },
       calls: [],
+      page: await pageConsole(),
     };
   }
   const logs = await provider.readLogs();

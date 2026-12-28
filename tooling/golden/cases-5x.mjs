@@ -755,6 +755,18 @@ export const CASES_5X = [
     expect: issue("LOG-03a", "logs-and-errors"),
   },
   {
+    id: "5x-log-page-console-without-the-client",
+    family: "Logs",
+    trap: "with the Apty Client not connected, as by default, the page's console still names the cause",
+    wordings: CONSOLE,
+    world: (w) => {
+      w.console = [
+        { level: "error", message: "Failed to load widget snippet: TypeError" },
+      ];
+    },
+    expect: issue("LOG-03b", "logs-and-errors"),
+  },
+  {
     id: "5x-log-other-error",
     family: "Logs",
     wordings: CONSOLE,

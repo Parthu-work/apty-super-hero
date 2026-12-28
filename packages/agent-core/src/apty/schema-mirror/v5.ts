@@ -11,6 +11,7 @@
 import { isRuleNode } from "../rules/evaluate.js";
 import {
   AUDIT,
+  atLeast,
   autoTriggerTrio,
   bool,
   type Check,
@@ -161,10 +162,7 @@ const splitStep: Check = (v, f) => {
 const STEP_BASE: Record<string, Check> = {
   id: uuid,
   sourceId: uuid,
-  order: (v, f) =>
-    typeof v === "number" && v >= 0
-      ? undefined
-      : { field: f, reason: v === undefined ? "missing" : "below 0" },
+  order: atLeast(0),
   enableEntryPoint: bool,
   focusLock: bool,
   locales: listOf(stepLocale),
@@ -173,10 +171,7 @@ const STEP_BASE: Record<string, Check> = {
   autoPosition: bool,
   showWhenOutsideViewPort: bool,
   enableOptional: bool,
-  optionalTimeOut: (v, f) =>
-    v === null || (typeof v === "number" && v >= 1)
-      ? undefined
-      : { field: f, reason: v === undefined ? "missing" : "below 1" },
+  optionalTimeOut: nullable(atLeast(1)),
   distance: num,
   position: num,
   advanceOn: (v, f) =>
@@ -904,9 +899,10 @@ function announcementItem(item: unknown): Fault | undefined {
 
 /** `commonSchemas.order` (dap/common.schema.ts:91): a number from 1 to 9999. */
 const order: Check = (v, f) =>
-  typeof v === "number" && v >= 1 && v <= 9999
+  num(v, f) ??
+  (Number(v) >= 1 && Number(v) <= 9999
     ? undefined
-    : { field: f, reason: v === undefined ? "missing" : "outside 1 to 9999" };
+    : { field: f, reason: "outside 1 to 9999" });
 
 const nonEmptyListOf =
   (check: Check): Check =>

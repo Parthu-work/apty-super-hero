@@ -99,9 +99,15 @@ const FAULTS = [
     id: "5x-migrated-both-players",
     wordings: ["everything shows twice", "we see two widgets on the page"],
     world: (w) => {
-      w.presence = { ...PLAYER_HERE, widgetHosts: 2, player4x: true };
+      w.presence = { ...PLAYER_HERE };
+      w.page5x = {
+        players: [
+          { version: "5.x", mode: "extension", tenantId: "five" },
+          { version: "4.x", mode: "extension", tenantId: "four" },
+        ],
+      };
     },
-    expect: issue("LD5-C-8", "widget-not-visible"),
+    expect: candidate("LD5-COEX-01", "widget-not-visible"),
   },
   {
     id: "5x-migrated-nothing-published",
