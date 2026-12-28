@@ -82,6 +82,7 @@ describe("a follow-up of the last question", () => {
   it.each([
     ["what about the other tooltip?", "the tooltip is not showing"],
     ["what about Stage help?", "the Stage help tooltip is not showing"],
+    ["ok, and what about Stage help?", "the Stage help tooltip is not showing"],
     [
       "same for the Stage help tooltip",
       "the Stage help tooltip is not showing",
@@ -126,6 +127,7 @@ describe("a follow-up of the last question", () => {
     "what about the announcement that keeps coming back?",
     "thanks",
     "now the workflow does not start",
+    "now Sametime",
     "it works now",
   ])("stands on its own: %s", (message) => {
     expect(asked(message)).toBeUndefined();
