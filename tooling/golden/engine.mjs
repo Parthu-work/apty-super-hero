@@ -192,7 +192,9 @@ function sourcesOf(core, world) {
   const base = {
     connection: { ok: true },
     observedNames: Object.keys(world.files),
-    fromReplay: true,
+    // A case pinned to given IDs says nothing of this page's own player.
+    ...(world.presence ? { presence: world.presence } : { fromReplay: true }),
+    ...(world.clientUpdate ? { clientUpdate: world.clientUpdate } : {}),
     fromCdn: true,
     envId: world.envId,
     replayVersion: world.version,

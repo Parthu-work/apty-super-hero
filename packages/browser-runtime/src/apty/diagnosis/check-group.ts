@@ -29,6 +29,8 @@ export interface GroupCause {
   evidence: string[];
   /** What the cause is about (a flow, a step, a file), for de-duplication. */
   subject: string;
+  /** Which of the rule's causes it is, when the rule has several texts. */
+  variant?: string;
   cardPageId?: string;
 }
 
@@ -58,6 +60,13 @@ export interface CheckGroupPack<Input> {
 /** What there is too much of: people, pages or days that get the item, starts by itself, or runs of a script. */
 export type Excess = "people" | "pages" | "ended" | "often" | "script";
 
+/**
+ * Which way the item goes wrong, where one symptom covers opposite
+ * complaints: a validation that lets a wrong value through, an announcement
+ * that comes back, knowledge content that does not open.
+ */
+export type Reported = "not-blocking" | "comes-back" | "not-opening";
+
 export interface GroupInputBase {
   evidence: ClientEvidence;
   symptoms: readonly SymptomId[];
@@ -69,6 +78,7 @@ export interface GroupInputBase {
   autoStart?: "maybe" | "no";
   /** The message says the item shows, starts or runs more than it should. */
   excess?: Excess;
+  reported?: Reported;
   now: number;
 }
 
@@ -90,6 +100,7 @@ export interface Finding {
   reason?: string;
   fix?: string;
   subject?: string;
+  variant?: string;
   cardPageId?: string;
 }
 
@@ -140,6 +151,7 @@ export function collect(
         fix: f.fix ?? "",
         evidence: f.evidence ?? [],
         subject: f.subject ?? "",
+        ...(f.variant ? { variant: f.variant } : {}),
         ...(f.cardPageId ? { cardPageId: f.cardPageId } : {}),
       });
     }

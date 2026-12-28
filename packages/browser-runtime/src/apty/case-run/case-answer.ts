@@ -16,7 +16,7 @@ import {
   type SymptomId,
 } from "@apty/agent-core";
 import { announcement5x } from "../diagnosis/announcement-5x.js";
-import type { Excess } from "../diagnosis/check-group.js";
+import type { Excess, Reported } from "../diagnosis/check-group.js";
 import { checklist5x } from "../diagnosis/checklist-5x.js";
 import {
   environmentDiff4x,
@@ -38,6 +38,7 @@ import { jsonOf, records, resolveItems, text } from "../diagnosis/pack-kit.js";
 import type { PageFacts4x } from "../diagnosis/page-facts-4x.js";
 import {
   pagePlayers5x,
+  type WidgetQuestion,
   widgetPage4x,
   widgetPage5x,
 } from "../diagnosis/page-players.js";
@@ -51,7 +52,7 @@ import {
 import { routeChange5x } from "../diagnosis/route-change.js";
 import type { WatchClock } from "../diagnosis/step-watch.js";
 import { withStepWatch4x } from "../diagnosis/step-watch-4x.js";
-import { theme5x } from "../diagnosis/theme-rows.js";
+import { theme4x, theme5x } from "../diagnosis/theme-rows.js";
 import { tooMuch4x, tooMuch5x } from "../diagnosis/too-much.js";
 import { type ToolElement, tooltip5x } from "../diagnosis/tooltip-5x.js";
 import type {
@@ -105,6 +106,7 @@ export interface CaseRun4xSources {
   said?: string;
   autoStart?: "maybe" | "no";
   excess?: Excess;
+  reported?: Reported;
   readPage(request: Page4xRequest): Promise<Page4xRead | undefined>;
   pageUrl?: string;
   mode?: "extension" | "injected";
@@ -145,6 +147,7 @@ export async function runCase4x(
     ...(sources.step ? { step: sources.step } : {}),
     ...(sources.autoStart ? { autoStart: sources.autoStart } : {}),
     ...(sources.excess ? { excess: sources.excess } : {}),
+    ...(sources.reported ? { reported: sources.reported } : {}),
     groups: [
       ...GROUPS_4X,
       tooMuch4x as CaseGroup<PageFacts4x>,
@@ -218,9 +221,10 @@ export async function runCase4x(
 }
 
 /**
- * Beside the widget check, which answers S-WIDGET on its own: what the
- * page's players say (two of them, one only in a frame, the Client's own
- * URL list). Undefined when nothing there is wrong.
+ * Beside the widget check, which answers S-WIDGET on its own: whether a
+ * player runs on the page, which ones, the page's policy, the Client's
+ * build, the environment picked and the theme. Undefined when nothing
+ * there is wrong.
  */
 export async function runWidgetPage(
   version: AptyVersion,
@@ -230,6 +234,7 @@ export async function runWidgetPage(
     readPage5x(): Promise<PageFacts5x | undefined>;
     pageUrl?: string;
   },
+  question: WidgetQuestion = {},
 ): Promise<CaseRunResult | undefined> {
   const symptoms: SymptomId[] = ["S-WIDGET"];
   const base = { symptoms, load: sources.load, now: Date.now() };
@@ -238,14 +243,14 @@ export async function runWidgetPage(
       ? await runCase<PageFacts4x>({
           ...base,
           version,
-          groups: [widgetPage4x],
+          groups: [widgetPage4x(question), theme4x as CaseGroup<PageFacts4x>],
           prepare: (evidence) => withRegexOutcomes(evidence, sources.pageUrl),
           pageOf: async () => pageFacts4x(await sources.readPage4x()),
         })
       : await runCase<PageFacts5x>({
           ...base,
           version,
-          groups: [widgetPage5x],
+          groups: [widgetPage5x(question), theme5x as CaseGroup<PageFacts5x>],
           pageOf: async () => (await sources.readPage5x()) ?? {},
         });
   return ran.issues.length + ran.candidates.length > 0 ? ran : undefined;
@@ -399,6 +404,7 @@ export function packAsGroup(result: DiagnosisResult): CaseGroup<unknown> {
 
 export interface CaseRun5xSources {
   excess?: Excess;
+  reported?: Reported;
   load(names: readonly string[]): Promise<ClientEvidence>;
   readOtherList?: ReadOtherList;
   /** The SE's message, without the item's name. */
@@ -467,6 +473,7 @@ export async function runCase5x(
     symptoms: symptoms.filter((s) => CASE_SYMPTOMS.has(s)),
     ...(query ? { query } : {}),
     ...(sources.excess ? { excess: sources.excess } : {}),
+    ...(sources.reported ? { reported: sources.reported } : {}),
     groups: [
       packAsGroup(checked),
       tooMuch5x as CaseGroup<unknown>,

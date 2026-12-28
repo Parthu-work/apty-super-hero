@@ -346,9 +346,12 @@ function recurrenceFindings(
       out.push({
         ...base,
         label: "No button ends it, so it shows again on every load",
-        status: "info",
+        ...(input.reported === "comes-back"
+          ? { status: "unknown" as const, candidate: true }
+          : { status: "info" as const }),
         reason:
-          "A one-time announcement stops only once a Done or Dismiss action is recorded for the user, and this one has neither in the text shown here. To make it stop, add a Done or Dismiss button in Studio and publish.",
+          "A one-time announcement stops only once a Done or Dismiss action is recorded for the user, and this one has neither in the text shown here.",
+        fix: "To make it stop, add a Done or Dismiss button in Studio and publish.",
       });
     } else {
       if (!known) {

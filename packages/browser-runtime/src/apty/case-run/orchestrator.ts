@@ -35,6 +35,7 @@ export interface CaseGroup<Page> {
     step?: number;
     autoStart?: GroupInputBase["autoStart"];
     excess?: GroupInputBase["excess"];
+    reported?: GroupInputBase["reported"];
     page: Page;
     now: number;
   }): GroupOutput;
@@ -48,6 +49,7 @@ export interface CaseRunInput<Page> {
   step?: number;
   autoStart?: GroupInputBase["autoStart"];
   excess?: GroupInputBase["excess"];
+  reported?: GroupInputBase["reported"];
   groups: readonly CaseGroup<Page>[];
   /** Reads content files through the case's one replay (each file fetched once per case). */
   load(names: readonly string[]): Promise<ClientEvidence>;
@@ -164,6 +166,7 @@ export async function runCase<Page>(
         ...(input.step ? { step: input.step } : {}),
         ...(input.autoStart ? { autoStart: input.autoStart } : {}),
         ...(input.excess ? { excess: input.excess } : {}),
+        ...(input.reported ? { reported: input.reported } : {}),
         page,
         now: input.now,
       }),

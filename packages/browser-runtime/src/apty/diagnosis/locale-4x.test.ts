@@ -38,6 +38,10 @@ describe("4.x language rows (LO4)", () => {
       "The language picker lists English, German",
     );
     expect(row(run(undefined, 1, []), "picker")).toBeUndefined();
+    const hidden = LANGS.map((l) => ({ ...l, showInPlayer: false }));
+    expect(run(undefined, 1, hidden).causes).toMatchObject([
+      { ruleId: "LO4-G4-05", kind: "candidate" },
+    ]);
   });
 
   it("G4-05: a language the case names that the picker lacks fails; one it lists passes", () => {

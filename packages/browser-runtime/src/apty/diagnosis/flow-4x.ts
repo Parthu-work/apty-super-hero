@@ -46,7 +46,15 @@ import { frameFindings, frameVerdict, milestoneFrames } from "./frames-4x.js";
 import { ignoreTargetFinding4x } from "./ignore-dom.js";
 import { activeSegments4x, schedule4x } from "./item-gates-4x.js";
 import { locale4x, ssoGated } from "./load-4x.js";
-import { fileOf, isRec, jsonOf, type Rec, records, text } from "./pack-kit.js";
+import {
+  fileOf,
+  isRec,
+  jsonOf,
+  type Rec,
+  records,
+  tagNameIn,
+  text,
+} from "./pack-kit.js";
 import {
   asksClient,
   autoTriggerHistory,
@@ -400,18 +408,20 @@ function tagsFinding(ctx: Ctx): Finding {
   if (holding.length === 0) {
     return { ...base, label: `"${ctx.name}" is in no tag`, status: "pass" };
   }
-  const named = (t: Rec) =>
-    isRec(t.name)
-      ? ctx.locale
-        ? text(t.name[ctx.locale])
-        : undefined
-      : text(t.name);
+  const named = (t: Rec) => tagNameIn(t, ctx.locale);
   const shown = holding.filter(named);
   if (shown.length > 0) {
     return {
       ...base,
       label: `"${ctx.name}" is listed under the tag ${shown.map(named).join(", ")}, not in the flat list`,
-      status: "info",
+      ...(ctx.input.symptoms.includes("S-LIST")
+        ? {
+            status: "unknown" as const,
+            candidate: true,
+            reason: `With group content on, the widget lists "${ctx.name}" only inside its tag, so it is missing from the list the widget opens with.`,
+            fix: `In the widget, open ${shown.map(named).join(" or ")}. To list it on its own, take it out of the tag in 4.x Studio and publish.`,
+          }
+        : { status: "info" as const }),
     };
   }
   return {
@@ -1795,13 +1805,18 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
           result === false
             ? required
               ? "fail"
-              : "info"
+              : i + 1 === ctx.input.step
+                ? "unknown"
+                : "info"
             : result === true
               ? "pass"
               : "unknown",
         source: "page",
         ...(result === false
           ? {
+              ...(!required && i + 1 === ctx.input.step
+                ? { candidate: true }
+                : {}),
               reason: required
                 ? `${label(i)} is required and its display condition is false on this page (a URL parameter it needs is missing), so the step is hidden and the flow stalls with no error.`
                 : `${label(i)} is optional and its condition is false here, so the player skips it.`,

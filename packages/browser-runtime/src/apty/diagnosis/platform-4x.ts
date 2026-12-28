@@ -455,7 +455,13 @@ function ssoDelayRow(input: Platform4xInput): Finding | undefined {
   return {
     ...row("LD4-D-27", "D-27", "Load", "sso-retries"),
     label: "With widget SSO the player may appear minutes later",
-    status: "info",
+    ...(input.symptoms.includes("S-WIDGET")
+      ? {
+          status: "unknown" as const,
+          candidate: true,
+          fix: "Sign in to the SSO prompt, allow pop-ups for this site, and wait up to five minutes. If the widget then shows, the sign-in was holding it.",
+        }
+      : { status: "info" as const }),
     reason:
       "The 4.x player tries the SSO login up to 5 times, 60 s apart, before it starts. A blocked prompt or popup delays it, and if every try fails no player loads.",
   };
@@ -815,6 +821,23 @@ function segmentScriptRuns(input: Platform4xInput): boolean | undefined {
   } catch {
     return true;
   }
+}
+
+/** What stops or picks the player itself, for a question about the widget. */
+export function widgetPlatformFindings4x(input: Platform4xInput): Finding[] {
+  return [
+    loaderCspRow(input),
+    ...(input.page.mode === "injected"
+      ? [
+          trustedTypes4xFinding({
+            ...input.page,
+            playerShown: playerOnPage(input.page),
+          }),
+        ]
+      : []),
+    snippetVersionRow(input),
+    ssoDelayRow(input),
+  ].filter((f): f is Finding => f !== undefined);
 }
 
 /** @internal */

@@ -110,6 +110,31 @@ const shows = (ruleId, status, route = visible, more = {}) => ({
   ...more,
 });
 
+const PLAYER_HERE = {
+  widgetHosts: 1,
+  windowScript: true,
+  injected: false,
+  resourceBufferFull: false,
+};
+/** The page's 5.x Injected player, and its policy. */
+const injectedWith =
+  (policy, page = {}) =>
+  (world) => {
+    env(world).clientVersion = "5.2.5";
+    world.presence = { ...PLAYER_HERE, windowScript: false, injected: true };
+    world.page5x = {
+      mode: "injected",
+      url: "https://crm.example.com/leads/new",
+      csp: { policies: [policy], headerRead: true },
+      injectedUrls: {
+        contentURL: "https://content.example.com",
+        tenantId: "tenant-1",
+        widgetScript: "https://content.example.com/player/widget-script.js",
+      },
+      ...page,
+    };
+  };
+
 const enableLog = (message) => (world) => {
   world.client = {
     logs: [{ level: "error", message, timestamp: 1 }],
@@ -345,6 +370,19 @@ export const CASES_5X = [
     expect: issue("LN5-L5-05", visible, { also: ["SEL-07"] }),
   },
   {
+    id: "5x-validation-no-validator",
+    family: "Validation",
+    wordings: VALIDATION,
+    world: (w) => {
+      Object.assign(item(w, "validation.json"), {
+        isRequiredValidator: false,
+        isRegexValidatorEnabled: false,
+        regexValidator: null,
+      });
+    },
+    expect: candidate("VD5-V5-08"),
+  },
+  {
     id: "5x-validation-element-gone",
     family: "Validation",
     wordings: VALIDATION,
@@ -465,6 +503,15 @@ export const CASES_5X = [
     pageIds: ["1496711204"],
   },
   {
+    id: "5x-announcement-no-button-ends-it",
+    family: "Announcement",
+    wordings: [
+      "the 'Quarter close' announcement keeps showing on every page load",
+      'announcement "Quarter close" comes back every time users log in',
+    ],
+    expect: candidate("AN5-A5-05"),
+  },
+  {
     id: "5x-announcement-no-english-text",
     family: "Announcement",
     wordings: ANNOUNCEMENT,
@@ -532,6 +579,103 @@ export const CASES_5X = [
       ];
     },
     expect: issue("WNV-10", "widget-not-visible"),
+  },
+  {
+    id: "5x-widget-player-on-the-page",
+    family: "Widget",
+    trap: "a healthy page: its player, its policy and its Client are no cause",
+    wordings: WIDGET,
+    world: (w) => {
+      injectedWith("default-src 'self' https: 'unsafe-inline'")(w);
+      w.clientUpdate = {
+        state: "read",
+        installed: "5.2.5",
+        published: "5.2.5",
+      };
+    },
+    expect: shows("WNV-06", "pass", "widget-not-visible"),
+  },
+  {
+    id: "5x-widget-no-player",
+    family: "Widget",
+    trap: "the files are fine: the headline is what the page shows",
+    wordings: WIDGET,
+    world: (w) => {
+      w.presence = { ...PLAYER_HERE, widgetHosts: 0, windowScript: false };
+    },
+    expect: issue("LD5-C-8", "widget-not-visible"),
+  },
+  {
+    id: "5x-widget-site-not-in-the-build",
+    family: "Widget",
+    wordings: WIDGET,
+    world: (w) => {
+      w.presence = {
+        ...PLAYER_HERE,
+        widgetHosts: 0,
+        windowScript: false,
+        clientInstalled: true,
+      };
+    },
+    expect: issue("LD5-C-8", "widget-not-visible", { variant: "notListed" }),
+  },
+  {
+    id: "5x-widget-no-environment-no-player",
+    family: "Widget",
+    trap: "no player runs because no environment covers the page: one cause, not two",
+    wordings: WIDGET,
+    world: (w) => {
+      env(w).urls = ["https://billing.example.com/"];
+      w.presence = { ...PLAYER_HERE, widgetHosts: 0, windowScript: false };
+    },
+    expect: issue("WNV-02", "widget-not-visible"),
+  },
+  {
+    id: "5x-widget-twice",
+    family: "Widget",
+    wordings: [
+      "there are two Apty widgets on the page",
+      "the Apty icon shows twice",
+    ],
+    world: (w) => {
+      w.presence = { ...PLAYER_HERE, widgetHosts: 2 };
+    },
+    expect: issue("LD5-C-8", "widget-not-visible", { variant: "two" }),
+  },
+  {
+    id: "5x-widget-policy-blocks-the-script",
+    family: "Widget",
+    trap: "Injected mode only: the site's own policy stops the player",
+    wordings: WIDGET,
+    world: injectedWith("script-src 'self'", { widgetPresent: false }),
+    expect: issue("LD5-CSP-01", "widget-not-visible"),
+  },
+  {
+    id: "5x-widget-policy-in-extension-mode",
+    family: "Widget",
+    trap: "the Client's scripts are not under the page's policy",
+    wordings: WIDGET,
+    world: (w) => {
+      injectedWith("script-src 'self'")(w);
+      w.presence = PLAYER_HERE;
+      w.page5x.mode = "extension";
+    },
+    expect: shows("WNV-06", "pass", "widget-not-visible"),
+  },
+  {
+    id: "5x-widget-old-client-build",
+    family: "Widget",
+    trap: "an older build may still carry this site: possible, never stated",
+    wordings: WIDGET,
+    world: (w) => {
+      w.presence = PLAYER_HERE;
+      w.clientUpdate = {
+        state: "read",
+        installed: "5.2.3",
+        published: "5.2.5",
+      };
+    },
+    expect: candidate("LD5-ADM5-02", "widget-not-visible"),
   },
   {
     id: "5x-widget-display-none-5.2.4",

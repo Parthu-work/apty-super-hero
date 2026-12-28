@@ -118,6 +118,32 @@ const inFrame = (mode, frame) => (world) => {
     frames: [frameOf(frame)],
   });
 };
+const LETS_THROUGH = [
+  "users can still save although the 'Email check' validation fails",
+  'the "Email check" validation does not block the save button',
+];
+/** A validation that blocks a published set, on this Client release. */
+const disableSet = (release) => (world) => {
+  world.playerRelease = release;
+  Object.assign(item(world, "validation.json"), {
+    isDisableElementsEnabled: true,
+    disableElementsSetId: 61,
+  });
+  item(world, "form.json").disableElementsSets = [{ id: 61, elements: [] }];
+};
+/** Two environments match the page; 4.x sorts their IDs as text, so 10 comes before 2. */
+const twoEnvironments = (world) => {
+  const url = "https://crm.example.com/*";
+  const settings = dataEnv(world);
+  item(world, "app-urls.json").environments = {
+    2: { name: "Production", url },
+    10: { name: "UAT", url },
+  };
+  world.files["app-data.json"].environments = {
+    2: { ...settings, name: "Production", url },
+    10: { ...settings, name: "UAT", url },
+  };
+};
 const atRisk = (world) => {
   Object.assign(item(world, "announcement.json"), {
     isAlert: true,
@@ -440,6 +466,86 @@ export const CASES_4X = [
     expect: candidate("KC4-D-42"),
   },
   {
+    id: "4x-validation-set-released-off-screen",
+    family: "Validation",
+    trap: "the release may do this, the page decides: possible, not stated",
+    wordings: LETS_THROUGH,
+    world: disableSet("4.29.10"),
+    expect: candidate("VD4-V4-09"),
+  },
+  {
+    id: "4x-validation-set-current-release",
+    family: "Validation",
+    trap: "fixed in the installed release: no cause",
+    wordings: LETS_THROUGH,
+    world: disableSet("4.29.17"),
+    expect: stated("info")("VD4-V4-09"),
+  },
+  {
+    id: "4x-validation-stays-disabled-old-release",
+    family: "Validation",
+    trap: "the old release releases the set too early, which is not what is reported",
+    wordings: [
+      "the 'Email check' validation keeps the Save button disabled",
+      'the button stays disabled because of the "Email check" validation',
+    ],
+    world: disableSet("4.29.10"),
+    expect: stated("info")("VD4-V4-09"),
+  },
+  {
+    id: "4x-validation-no-validator",
+    family: "Validation",
+    wordings: VALIDATION,
+    world: (w) => {
+      item(w, "validation.json").validators = [];
+    },
+    expect: candidate("VD4-V4-07"),
+  },
+  {
+    id: "4x-flow-in-a-tag",
+    family: "Workflow list",
+    trap: "published and listed, only not where the SE looks",
+    wordings: NOT_LISTED,
+    world: (w) => {
+      w.files["feature-flag.json"].clientGroupContent = {
+        key: "ClientGroupContent",
+        status: true,
+      };
+      w.files["tags.json"] = [
+        { id: 1, name: { 1: "Sales basics" }, flows: [1001] },
+      ];
+    },
+    expect: candidate("FL4-F4-08", visible, { mentions: ["Sales basics"] }),
+  },
+  {
+    id: "4x-content-link-blocked",
+    family: "Knowledge content",
+    wordings: [
+      "knowledge content 'Expense policy' does not open when I click it",
+      'clicking the "Expense policy" knowledge content does nothing',
+    ],
+    world: (w) => {
+      w.files["knowledge-content.json"] = [
+        content({ type: 0, url: "https://policies.example.com/expenses" }),
+      ];
+    },
+    expect: candidate("KC4-K4-05"),
+  },
+  {
+    id: "4x-announcement-opened-by-link",
+    family: "Shows or starts too much",
+    trap: "the files do not say how a person got it: possible, not stated",
+    wordings: [
+      "people outside the sales team see the 'Quarter close' announcement",
+      'the "Quarter close" announcement is seen by the wrong users',
+    ],
+    world: (w) => {
+      item(w, "announcement.json").externalUniqueId = "quarter-close";
+      w.files["segments.json"][0].announcements = [7001];
+    },
+    expect: candidate("OVR-08"),
+  },
+  {
     id: "4x-onboarding-no-items",
     family: "Onboarding",
     trap: "an onboarding task's name is not looked up in flow.json",
@@ -448,6 +554,25 @@ export const CASES_4X = [
       w.files["onboarding.json"] = [onboarding({ items: [] })];
     },
     expect: issue("ON4-O4-01"),
+  },
+  {
+    id: "4x-onboarding-item-not-published",
+    family: "Onboarding",
+    wordings: [
+      "the onboarding task 'New starter' does not show one of its items",
+      'an item is missing from the onboarding task "New starter"',
+    ],
+    world: (w) => {
+      w.files["onboarding.json"] = [
+        onboarding({
+          items: [
+            { id: 1001, type: 4, itemDeployment: 2 },
+            { id: 1002, type: 4, itemDeployment: 0 },
+          ],
+        }),
+      ];
+    },
+    expect: candidate("ON4-O4-05"),
   },
   {
     id: "4x-onboarding-publishing-off",
@@ -468,6 +593,63 @@ export const CASES_4X = [
       mentions: ["Rebuild & Push"],
     }),
     pageIds: ["1496973452"],
+  },
+  {
+    id: "4x-widget-two-environments-match",
+    family: "Widget",
+    trap: "the one picked may show the widget too: possible, not stated",
+    wordings: WIDGET,
+    world: twoEnvironments,
+    expect: candidate("LD4-P4-06", "widget-not-visible"),
+  },
+  {
+    id: "4x-wrong-environment",
+    family: "Widget",
+    trap: "asked about the environment, which one is picked is the answer",
+    wordings: [
+      "Production pages show UAT content",
+      "the page loads the wrong environment",
+    ],
+    world: twoEnvironments,
+    expect: issue("LD4-P4-06", "widget-not-visible"),
+  },
+  {
+    id: "4x-widget-snippet-pattern",
+    family: "Widget",
+    trap: "Injected mode: one environment's pattern stops the snippet for all",
+    wordings: WIDGET,
+    world: (w) => {
+      // Environment 0 is tested first and does not match in the player.
+      item(w, "app-urls.json").environments[0] = {
+        name: "Training",
+        url: "https://training.example.com/*(",
+      };
+      w.page4x = { ...w.page4x, mode: "injected" };
+    },
+    expect: candidate("LD4-D-25", "widget-not-visible"),
+  },
+  {
+    id: "4x-widget-custom-css",
+    family: "Widget",
+    wordings: WIDGET,
+    world: (w) => {
+      w.files["custom-css.css"] = "/* a < b */ .apty { color: red }";
+    },
+    expect: candidate("TH4-D-11", "widget-not-visible"),
+  },
+  {
+    id: "4x-widget-sso-sign-in",
+    family: "Widget",
+    trap: "the sign-in may only be slow: possible, not stated",
+    wordings: WIDGET,
+    world: (w) => {
+      w.files["feature-flag.json"].widgetSSO = {
+        key: "WidgetSSO",
+        status: true,
+      };
+      w.files["tenant-config.json"] = { widgetSSOConfig: { enabled: true } };
+    },
+    expect: candidate("LD4-D-27", "widget-not-visible"),
   },
   {
     id: "4x-widget-player-off",
