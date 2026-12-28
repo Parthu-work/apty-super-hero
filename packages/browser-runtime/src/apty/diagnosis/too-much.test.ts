@@ -11,12 +11,19 @@ interface Asked {
   symptom?: SymptomId;
   release?: string;
   query?: string;
+  migrated?: boolean;
 }
 
 const ask = (
   pack: typeof tooMuch5x,
   files: Record<string, unknown>,
-  { excess, symptom = "S-TOOLTIP", release, query = "Owner help" }: Asked,
+  {
+    excess,
+    symptom = "S-TOOLTIP",
+    release,
+    query = "Owner help",
+    migrated,
+  }: Asked,
 ) => {
   const evidence = {
     ...evidenceFrom(files),
@@ -28,6 +35,7 @@ const ask = (
     query,
     now: NOW,
     ...(excess ? { excess } : {}),
+    ...(migrated ? { migrated } : {}),
   } as GroupInputBase);
   return {
     rows,
@@ -65,6 +73,24 @@ describe("5.x: more than it should", () => {
     expect(got.possible).toEqual(["OVR-03", "OVR-04"]);
     expect(got.words).toContain("On the form");
     expect(got.words).toContain("Managers");
+  });
+
+  it("a Hide rule is the cause: 5.x shows the item where the rule is true", () => {
+    const got = ask(
+      tooMuch5x,
+      files({ visibilityRuleId: "r1", visibilityRuleAction: "HIDE" }, LISTED),
+      { excess: "pages" },
+    );
+    expect(got.stated).toEqual(["OVR-03"]);
+    expect(got.words).toContain("set to hide where");
+  });
+
+  it("says a 4.x rule may have been left out only when the message says it was moved", () => {
+    const asked = { excess: "pages" } as const;
+    expect(ask(tooMuch5x, files(), asked).words).not.toContain("4.x");
+    const moved = ask(tooMuch5x, files(), { ...asked, migrated: true });
+    expect(moved.stated).toEqual(["OVR-01"]);
+    expect(moved.words).toContain("may not have been able to convert it");
   });
 
   it("no rule is the cause of too many pages, and not of too many people", () => {

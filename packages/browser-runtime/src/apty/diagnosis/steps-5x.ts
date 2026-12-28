@@ -16,6 +16,7 @@
  */
 import { card5x } from "./cards-5x.js";
 import { fileOf, makeGate, type Rec, records, text } from "./pack-kit.js";
+import { rejectedFileCause } from "./schema-causes.js";
 import type { Cause, ClientEvidence, GateResult, LoadedFile } from "./types.js";
 
 export interface Group5x {
@@ -217,6 +218,34 @@ export function stepsGroup5x(
   name: string,
 ): Group5x {
   const file = stepsFileOf(evidence, workflow);
+  if (file?.httpStatus === 404) {
+    const params = { name, file: file.name };
+    const summary = `"${name}" is in the workflow list, but its steps file is not published, so nothing opens when it is launched.`;
+    const lines = [`${file.name}: HTTP 404`];
+    return {
+      gates: [
+        gate(
+          "steps",
+          "fail",
+          "ST5-02",
+          "stepsNotPublished",
+          summary,
+          params,
+          lines,
+        ),
+      ],
+      causes: [
+        {
+          ruleId: "ST5-02",
+          cardPageId: card5x("ST5-02"),
+          params: { ...params, variant: "missing" },
+          summary,
+          fix: "In Studio, publish the workflow again.",
+          evidence: lines,
+        },
+      ],
+    };
+  }
   if (!file || (file.status !== "ok" && file.status !== "empty")) {
     return {
       gates: [
@@ -232,7 +261,23 @@ export function stepsGroup5x(
       causes: [],
     };
   }
-  if (file.wholeFileRejected) return { gates: [], causes: [] };
+  const rejected = rejectedFileCause(file, card5x("ST5-02"));
+  if (rejected) {
+    return {
+      gates: [
+        gate(
+          "steps",
+          "fail",
+          "SCH-02",
+          "fileRejected",
+          rejected.summary,
+          rejected.params,
+          rejected.evidence,
+        ),
+      ],
+      causes: [rejected],
+    };
+  }
   const steps = records(file.json);
   if (steps.length === 0) {
     const summary = `"${name}" has no steps in ${file.name}, so nothing opens when it is launched.`;

@@ -27,6 +27,7 @@ import { withFrameCoverage4x } from "../diagnosis/frame-coverage.js";
 import { withIgnoreDomRegex } from "../diagnosis/ignore-dom.js";
 import { kc5x } from "../diagnosis/kc-5x.js";
 import { launcher5x } from "../diagnosis/launcher-5x.js";
+import { leftBehind5x } from "../diagnosis/left-behind-5x.js";
 import { locale5x, widgetLanguage5x } from "../diagnosis/locale-5x.js";
 import { logs5x } from "../diagnosis/logs-5x.js";
 import {
@@ -405,6 +406,7 @@ export function packAsGroup(result: DiagnosisResult): CaseGroup<unknown> {
 export interface CaseRun5xSources {
   excess?: Excess;
   reported?: Reported;
+  migrated?: boolean;
   load(names: readonly string[]): Promise<ClientEvidence>;
   readOtherList?: ReadOtherList;
   /** The SE's message, without the item's name. */
@@ -474,9 +476,11 @@ export async function runCase5x(
     ...(query ? { query } : {}),
     ...(sources.excess ? { excess: sources.excess } : {}),
     ...(sources.reported ? { reported: sources.reported } : {}),
+    ...(sources.migrated ? { migrated: true } : {}),
     groups: [
       packAsGroup(checked),
       tooMuch5x as CaseGroup<unknown>,
+      leftBehind5x as CaseGroup<unknown>,
       workflow5x as CaseGroup<unknown>,
       scripts5x as CaseGroup<unknown>,
       applicationScripts5x as CaseGroup<unknown>,

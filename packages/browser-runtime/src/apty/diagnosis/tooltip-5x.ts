@@ -195,6 +195,34 @@ function frameFindings(item: Rec, subject: string): Finding[] {
     : [];
 }
 
+const ACTIVE_FIELD: Readonly<Record<string, string>> = {
+  ELEMENT_PICKER: "pickedSelector",
+  CSS: "cssSelector",
+  XPATH: "xPath",
+  JQUERY: "jquerySelector",
+  CUSTOM_SCRIPT: "customScript",
+};
+
+/** SEL-02: the field the player looks the element up by is empty (`element-identification.ts:18-94@7136bd44`). */
+export function noSelectorFinding(
+  item: Rec,
+  noun: string,
+  subject: string,
+): Finding | undefined {
+  const element = isRec(item.element) ? item.element : undefined;
+  const type = text(element?.identificationType);
+  const field = type ? ACTIVE_FIELD[type] : undefined;
+  if (!element || !field || text(element[field])?.trim()) return undefined;
+  return {
+    ...row("SEL-02", "SEL-02/5x", "Element", subject),
+    label: `The ${noun} has no selector`,
+    status: "fail",
+    reason: `The ${noun} is found by ${type}, but its ${field} is empty, so the player finds no element and shows nothing.`,
+    fix: `In Studio, select the ${noun}'s element again, then publish.`,
+    evidence: [`element: identificationType ${type}, ${field} empty`],
+  };
+}
+
 /** T5-04 and T5-06: found, and visible by the player's test (`Tooltip.tsx:105-112`; `element-visibility.service.ts:7-10,60-89`). */
 export function elementFinding(
   page: ToolPage5x,
@@ -202,7 +230,10 @@ export function elementFinding(
   condition: "T5-04" | "L5-05",
   noun: string,
   subject: string,
+  item: Rec,
 ): Finding {
+  const unset = noSelectorFinding(item, noun, subject);
+  if (unset) return unset;
   const base = {
     ...row(`${family}-${condition}`, condition, "Element", subject),
     ...(page.elementSeen ? { evidence: [page.elementSeen] } : {}),
@@ -247,7 +278,7 @@ export function runTooltip5x(input: ToolGroupInput): GroupOutput {
     out.push(
       languageFinding(item, input.page, subject),
       typeFinding(item, subject),
-      elementFinding(input.page, "TP5", "T5-04", "tooltip", subject),
+      elementFinding(input.page, "TP5", "T5-04", "tooltip", subject, item),
       ...frameFindings(item, subject),
     );
   }

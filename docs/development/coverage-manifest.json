@@ -284,7 +284,8 @@
       "OVR-06/5x",
       "OVR-06/4x",
       "OVR-07/5x",
-      "OVR-07/4x"
+      "OVR-07/4x",
+      "ST5-12/5x"
     ],
     "2": [
       "TI5-01",
@@ -348,7 +349,9 @@
       "F4-64",
       "F4-65",
       "F4-76",
-      "D-42"
+      "D-42",
+      "SEL-02/5x",
+      "SEL-19/5x"
     ],
     "3": [
       "A5-02",
@@ -459,7 +462,8 @@
       "OVR-09/5x",
       "OVR-09/4x",
       "OVR-10/5x",
-      "OVR-10/4x"
+      "OVR-10/4x",
+      "SCR-27/5x"
     ]
   },
   "conditions": [
@@ -18258,6 +18262,116 @@
       ]
     },
     {
+      "id": "SCR-27/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "With no application script published, none runs, and a rule that reads a value one sets is false. The 4.x migration copies application scripts as drafts and publishes none. Reported as possible: the tenant may never have had one.",
+      "decidedBy": "F+P",
+      "group": "Scripts",
+      "status": "verified",
+      "ruleIds": ["SCR-27"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/queue-worker-service/src/tasks/migration/application/application-script-target.repository.ts",
+          "from": 36,
+          "to": 77,
+          "what": "scripts inserted as draft versions, versionNumber null, never published",
+          "sha256": "40efea83a0df5c841bcddc911d837970be998f38d80f346b8756e07a6a60fc95"
+        }
+      ],
+      "note": "",
+      "symptoms": [
+        "S-SCRIPT",
+        "S-TOOLTIP",
+        "S-LAUNCHER",
+        "S-VALIDATION",
+        "S-ANNOUNCE",
+        "S-LIST",
+        "S-AUTO",
+        "S-KC"
+      ]
+    },
+    {
+      "id": "SEL-19/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "An element script runs in the top page and in every player iframe, each against its own document, so one written to read the parent page (4.x ran it in the item's frame) can find nothing or another element. Parent access from the content script's world is NOT VERIFIED.",
+      "decidedBy": "F",
+      "group": "Element",
+      "status": "inferred",
+      "ruleIds": ["SEL-19"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/utilities/src/dom/filter-iframe-tool-items.ts",
+          "from": 47,
+          "to": 52,
+          "what": "a CUSTOM_SCRIPT item goes to this frame and to every child frame",
+          "sha256": "3d93a45db2c2580a95d63e2be4d6487886c57c497f74fd0be04d244b7aa94283"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/element-identification/src/element-identification.ts",
+          "from": 81,
+          "to": 94,
+          "what": "the script is run as written; a throw reads as no element",
+          "sha256": "2c7f635246e02f4ea67abb4430158099e8f354fb53923e76f21a90f6a446e16b"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-STEP", "S-TOOLTIP", "S-LAUNCHER", "S-VALIDATION"]
+    },
+    {
+      "id": "SEL-02/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A tooltip, launcher or validation whose active selector field is empty finds no element, so it never shows.",
+      "decidedBy": "F",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": ["SEL-02"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-content-script/src/common/element-identification/element-identification.service.ts",
+          "from": 60,
+          "to": 100,
+          "what": "each identification type hands its own selector on; the others are not tried",
+          "sha256": "6fd1302865b1b4b46f7842dd367511ba5aae3683a08234af3142df033d983eb9"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-TOOLTIP", "S-LAUNCHER", "S-VALIDATION"]
+    },
+    {
+      "id": "ST5-12/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A floating step with no popupPosition is drawn in the middle of the page. Before rc-5.2.5 the 4.x migration wrote none. Reported as possible, and only when the message says the step is in the wrong place: the middle may be meant.",
+      "decidedBy": "F",
+      "group": "Steps",
+      "status": "verified",
+      "ruleIds": ["ST5-12"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-content-script/src/common/tool-items/flows/FloatingStep.tsx",
+          "from": 162,
+          "to": 166,
+          "what": "popupPosition ?? DEFAULT_POPUP_POSITION",
+          "sha256": "dc73c47d9b8b75ed1804be6a274fadd1d270640a5beb852f714488e7e5c00e48"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-STEP"]
+    },
+    {
       "id": "OVR-01/5x",
       "aliases": [],
       "version": "5.x",
@@ -18410,7 +18524,7 @@
       "id": "OVR-03/5x",
       "aliases": [],
       "version": "5.x",
-      "condition": "An item with a visibility rule shows wherever the rule is true. Reported as possible: what the rule is meant to match is the author's to say.",
+      "condition": "An item with a visibility rule shows wherever the rule is true. Reported as possible: what the rule is meant to match is the author's to say. With visibilityRuleAction HIDE it is stated: the mapper reads HIDE as SHOW, so the item shows where it was set to hide.",
       "decidedBy": "F",
       "group": "Rules",
       "status": "verified",
@@ -18424,6 +18538,15 @@
           "to": 40,
           "what": "the rule's result and its action decide",
           "sha256": "07a9ac2da8ed4e1253ad17276eb2fb50191b116a9b0fc18ea1678865d67518a1"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/rule-engine.mapper.ts",
+          "from": 5,
+          "to": 24,
+          "what": "visibilityRuleToRuleEngineMapper always emits action SHOW, ignoring HIDE",
+          "sha256": "0234525feb9f76465b501ab0c4cc5ba282f5de91872f2cd761080df7dbb87d7d"
         }
       ],
       "note": "",

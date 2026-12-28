@@ -205,6 +205,20 @@ const CAUSE_TEXT: Partial<Record<RuleId, CauseKeys>> = {
   "CNV-12": {
     summary: "checkPack.rule.CNV-12.summary",
     fix: "checkPack.rule.CNV-12.fix",
+    variants: {
+      missing: {
+        summary: "checkPack.rule.CNV-12-missing.summary",
+        fix: "checkPack.rule.CNV-12-missing.fix",
+      },
+      hide: {
+        summary: "checkPack.rule.CNV-12-hide.summary",
+        fix: "checkPack.rule.CNV-12-hide.fix",
+      },
+    },
+  },
+  "WNV-00": {
+    summary: "checkPack.rule.WNV-00.summary",
+    fix: "checkPack.rule.WNV-00.fix",
   },
   "WNV-06": {
     summary: "checkPack.rule.WNV-06.summary",
@@ -233,6 +247,12 @@ const CAUSE_TEXT: Partial<Record<RuleId, CauseKeys>> = {
   "ST5-02": {
     summary: "checkPack.rule.ST5-02.summary",
     fix: "checkPack.rule.ST5-02.fix",
+    variants: {
+      missing: {
+        summary: "checkPack.rule.ST5-02-missing.summary",
+        fix: "checkPack.rule.ST5-02-missing.fix",
+      },
+    },
   },
   "LC5-01": {
     summary: "checkPack.rule.LC5-01.summary",

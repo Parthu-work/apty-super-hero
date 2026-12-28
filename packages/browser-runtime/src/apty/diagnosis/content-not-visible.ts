@@ -795,6 +795,45 @@ function languageGate(
   };
 }
 
+/** 5.x shows an item only while its rule is true: a Hide kept from 4.x is read as Show (`rule-engine.mapper.ts:13-24@7136bd44`). */
+export const isHideRule = (item: Rec): boolean =>
+  text(item.visibilityRuleId) !== undefined &&
+  item.visibilityRuleAction === "HIDE";
+
+/** Neither the rule nor a dropped copy of it is in rule.json, or the file was never published. */
+function isRuleMissing(evidence: ClientEvidence, item: Rec): boolean {
+  const ruleId = text(item.visibilityRuleId);
+  const file = fileOf(evidence, "rule.json");
+  if (!ruleId || file.wholeFileRejected) return false;
+  if (file.httpStatus === 404) return true;
+  return isRead(file) && !records(file.json).some((r) => r.id === ruleId);
+}
+
+function missingRule(ruleId: string): { gate: GateResult; cause: Cause } {
+  const rule = short(ruleId);
+  const summary = `The item needs visibility rule ${rule}, which is not published, so the item never shows.`;
+  const lines = [`rule.json: no rule ${rule}`];
+  return {
+    cause: {
+      ruleId: "CNV-12",
+      cardPageId: CARD_PAGE_ID,
+      params: { rule, variant: "missing" },
+      summary,
+      fix: "In Studio, attach the visibility rule again, or remove it, and publish.",
+      evidence: lines,
+    },
+    gate: gate(
+      "visibility-rule",
+      "fail",
+      "CNV-12",
+      "visibilityRuleMissing",
+      summary,
+      { rule },
+      lines,
+    ),
+  };
+}
+
 function visibilityGate(
   evidence: ClientEvidence,
   item: Rec,
@@ -812,6 +851,7 @@ function visibilityGate(
       ),
     };
   }
+  if (isRuleMissing(evidence, item)) return missingRule(ruleId);
   const rule = rules?.find((r) => r.id === ruleId);
   const name = text(rule?.name) ?? short(ruleId);
   const evaluation = evidence.ruleEval;
@@ -832,13 +872,20 @@ function visibilityGate(
       };
     }
     if (result === false) {
-      const summary = `✗ Visibility rule "${name}" false: ${why}`;
+      const hide = isHideRule(item);
+      const summary = `✗ Visibility rule "${name}" false: ${why}${hide ? ". It was set to Hide, but 5.x shows an item only while its rule is true" : ""}`;
       const cause: Cause = {
         ruleId: "CNV-12",
         cardPageId: CARD_PAGE_ID,
-        params: { rule: name, values: why },
+        params: {
+          rule: name,
+          values: why,
+          ...(hide ? { variant: "hide" } : {}),
+        },
         summary,
-        fix: `Check the rule "${name}" against this page and user, and publish.`,
+        fix: hide
+          ? `In Studio, turn the conditions of "${name}" around, so it is true where the item should show, and publish.`
+          : `Check the rule "${name}" against this page and user, and publish.`,
         evidence: [summary],
       };
       return {

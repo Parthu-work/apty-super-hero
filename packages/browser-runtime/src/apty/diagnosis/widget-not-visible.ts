@@ -1287,6 +1287,40 @@ export function diagnoseWidgetNotVisible(
       },
     );
   }
+  if (!given && appUrls.httpStatus === 404) {
+    const summary =
+      "Nothing is published for this tenant on this content host: app-urls.json is not there, so Apty starts on no page.";
+    const lines = ["app-urls.json: HTTP 404"];
+    return finish(
+      evidence,
+      [
+        gate(
+          "data",
+          "fail",
+          "WNV-00",
+          "tenantNotPublished",
+          summary,
+          {},
+          lines,
+        ),
+      ],
+      {
+        status: "cause_found",
+        headline: summary,
+        causes: [
+          {
+            ruleId: "WNV-00",
+            cardPageId: CARD_APP_URLS,
+            params: {},
+            summary,
+            fix: "In Admin, save the application's environments and publish its content. If the tenant was moved, check that the Client was built for the new content host.",
+            evidence: lines,
+          },
+        ],
+        nextCheck: "readStatus",
+      },
+    );
+  }
   if (!given && appUrls.status !== "ok") {
     const problem = FILE_PROBLEMS[appUrls.status];
     const data = gate(

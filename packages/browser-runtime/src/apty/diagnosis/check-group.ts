@@ -65,7 +65,11 @@ export type Excess = "people" | "pages" | "ended" | "often" | "script";
  * complaints: a validation that lets a wrong value through, an announcement
  * that comes back, knowledge content that does not open.
  */
-export type Reported = "not-blocking" | "comes-back" | "not-opening";
+export type Reported =
+  | "not-blocking"
+  | "comes-back"
+  | "not-opening"
+  | "misplaced";
 
 export interface GroupInputBase {
   evidence: ClientEvidence;
@@ -79,6 +83,8 @@ export interface GroupInputBase {
   /** The message says the item shows, starts or runs more than it should. */
   excess?: Excess;
   reported?: Reported;
+  /** The message says it came with a move from 4.x to 5.x. */
+  migrated?: boolean;
   now: number;
 }
 

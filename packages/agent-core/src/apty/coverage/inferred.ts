@@ -33,6 +33,7 @@ export const INFERRED_CONDITIONS: ReadonlySet<string> = new Set([
   "W5-70",
   "W5-75",
   "W5-76",
+  "SEL-19/5x",
 ]);
 
 /**

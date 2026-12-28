@@ -22,6 +22,10 @@ describe("which of a symptom's opposite complaints is made", () => {
     ["S-KC", "clicking it does nothing", "not-opening"],
     ["S-KC", "it is missing from the widget", undefined],
     ["S-LIST", "it does not open", undefined],
+    ["S-STEP", "step 2 is in the middle of the screen", "misplaced"],
+    ["S-STEP", "the balloon opens in the wrong place", "misplaced"],
+    ["S-STEP", "step 2 is on the wrong element", undefined],
+    ["S-TOOLTIP", "it is in the middle of the screen", undefined],
   ] as const)("%s, '%s': %s", (symptom, message, reported) => {
     expect(reportedOf(message, [symptom])).toBe(reported);
   });

@@ -49,6 +49,7 @@ import {
   type Finding,
   type GroupInputBase,
 } from "./check-group.js";
+import { isHideRule } from "./content-not-visible.js";
 import { schedule4x } from "./item-gates-4x.js";
 import { FILES_4X } from "./item-rules.js";
 import { names4x } from "./named-item.js";
@@ -78,7 +79,9 @@ const KIND_OF: Partial<Record<SymptomId, ContentKind>> = {
   "S-KC": "knowledgeContent",
 };
 
-const kindAsked = (symptoms: readonly SymptomId[]): ContentKind | undefined =>
+export const kindAsked = (
+  symptoms: readonly SymptomId[],
+): ContentKind | undefined =>
   symptoms.map((s) => KIND_OF[s]).find((kind) => kind !== undefined);
 
 /** Shown at an element, so only on the pages that have it. */
@@ -110,6 +113,10 @@ interface Limits {
   kind: ContentKind;
   ruleId: string | undefined;
   ruleName: string;
+  /** 5.x: set to Hide on 4.x, which 5.x reads as Show. */
+  hide?: boolean;
+  /** The message says the item came from 4.x. */
+  migrated?: boolean;
   /** The segments that list the item; undefined when their file was not read. */
   segments: string[] | undefined;
   where: string;
@@ -121,10 +128,22 @@ const nowhereElse = (kind: ContentKind) =>
 /** Nothing limits it, or only one of the two does. */
 function limitFindings(
   version: AptyVersion,
-  { name, kind, ruleId, ruleName, segments, where }: Limits,
+  {
+    name,
+    kind,
+    ruleId,
+    ruleName,
+    segments,
+    where,
+    hide = false,
+    migrated = false,
+  }: Limits,
   excess: Excess,
   studio: string,
 ): Finding[] {
+  const lost = migrated
+    ? " If it had one on 4.x, the migration may not have been able to convert it: it keeps the item and drops that rule."
+    : "";
   const v = version === "4.x" ? "4x" : "5x";
   const base = { subject: name, evidence: [where] };
   const label = KINDS[kind].label;
@@ -140,7 +159,7 @@ function limitFindings(
         reason:
           version === "4.x"
             ? `"${name}" has no visibility rule and no segment lists it, so everyone outside your segments sees it, on ${nowhereElse(kind)}.`
-            : `"${name}" has no visibility rule and no segment lists it, so everyone sees it, on ${nowhereElse(kind)}.`,
+            : `"${name}" has no visibility rule and no segment lists it, so everyone sees it, on ${nowhereElse(kind)}.${lost}`,
         fix: `In ${studio}, ${excess === "pages" ? `give the ${label} a visibility rule for the pages it belongs on` : `add the ${label} to a segment of the people it is for`}, then publish and reload.`,
       },
     ];
@@ -156,8 +175,21 @@ function limitFindings(
       ...(excess === "pages"
         ? { status: "fail" as const }
         : { status: "info" as const }),
-      reason: `"${name}" has no visibility rule, so it shows on ${nowhereElse(kind)}${segments ? ` to the people in ${quoted(segments)}` : ""}.`,
+      reason: `"${name}" has no visibility rule, so it shows on ${nowhereElse(kind)}${segments ? ` to the people in ${quoted(segments)}` : ""}.${lost}`,
       fix: `In ${studio}, give the ${label} a visibility rule for the pages it belongs on, then publish and reload.`,
+    });
+  } else if (hide) {
+    out.push({
+      ...base,
+      ruleId: "OVR-03",
+      condition: "OVR-03/5x",
+      group: "Rules",
+      label: `Visibility rule "${ruleName}" was set to Hide`,
+      status: "fail",
+      reason: `"${name}" was set to hide where "${ruleName}" is true, but 5.x shows an item only while its rule is true. So it shows exactly where it should be hidden.`,
+      fix: `In ${studio}, turn the conditions of "${ruleName}" around, so it is true where the ${label} should show, then publish and reload.`,
+      evidence: [`${where}`, "visibilityRuleAction HIDE"],
+      variant: "hide",
     });
   } else {
     out.push({
@@ -199,7 +231,7 @@ function limitFindings(
 }
 
 function limits5x(
-  { evidence, query }: GroupInputBase,
+  { evidence, query, migrated }: GroupInputBase,
   kind: ContentKind,
 ): Limits | undefined {
   const spec = KINDS[kind];
@@ -224,6 +256,8 @@ function limits5x(
           .filter((s) => texts(s[spec.segmentField]).includes(id))
           .map((s) => text(s.name) ?? "(unnamed)")
       : undefined,
+    hide: isHideRule(item),
+    ...(migrated ? { migrated } : {}),
     where: `${spec.file} and segment.json: the item's visibilityRuleId, and the segments that list it`,
   };
 }

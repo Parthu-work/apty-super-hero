@@ -73,10 +73,12 @@ describe("the golden cases", () => {
     assert.deepEqual(dropped, [
       "4x-flow-without-steps",
       "4x-onboarding-no-items",
+      "5x-migrated-step-not-valid",
+      "5x-migrated-step-not-valid-on-launch",
     ]);
   });
 
-  it("name no host but the reserved example ones and Apty's public AI host", () => {
+  it("name no host but the reserved ones and Apty's public AI host", () => {
     const hosts = ready.flatMap((c) =>
       [
         ...`${JSON.stringify(worldOf(c))} ${c.wordings.join(" ")}`.matchAll(
@@ -85,7 +87,9 @@ describe("the golden cases", () => {
       ].map(([, host]) => host),
     );
     assert.deepEqual(
-      [...new Set(hosts)].filter((h) => !/(^|\.)example\.(com|net)$/.test(h)),
+      [...new Set(hosts)].filter(
+        (h) => !/(^|\.)(example\.(com|net)|invalid)$/.test(h),
+      ),
       ["api.app.apty.ai"],
     );
   });
