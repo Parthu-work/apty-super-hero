@@ -373,6 +373,7 @@ export type RuleId =
   | `CTX4-${string}`
   | `CTX5-${string}`
   | `SCR-${string}`
+  | `OVR-${string}`
   | `TP5-${string}`
   | `LN5-${string}`
   | `VD5-${string}`
@@ -1036,6 +1037,8 @@ export interface DiagnosisResult {
   itemRules?: ItemRule[];
   /** The question only asked what the item's rules are. */
   rulesAsked?: true;
+  /** The complaint is too much of it: it shows too widely, starts too often, or its script runs too often. */
+  excess?: "shown" | "often" | "script";
   /** No item has the name as typed: the item checked is the only one whose name contains it. */
   namedAs?: { typed: string; name: string; nearest?: true };
   /** Hand-off topics the message also mentions: shown below the result, which stays the answer. */

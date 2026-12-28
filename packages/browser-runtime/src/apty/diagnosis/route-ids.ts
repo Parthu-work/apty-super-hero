@@ -30,6 +30,8 @@ interface RouteSpec {
   /** It is no failure to show: the result is who the rules let see the item. */
   rulesOnly?: true;
   symptom?: "S-AUTO" | "S-LAUNCH";
+  /** The complaint is too much of it: only what makes it so is the answer. */
+  excess?: "shown" | "often" | "script";
 }
 
 const OF_KIND: Record<ContentKind, SymptomId> = {
@@ -67,6 +69,7 @@ export const ROUTES = {
     pack: "content-not-visible",
     rules: true,
     rulesOnly: true,
+    excess: "shown",
   },
   SOME_PAGES: {
     subjects: ALL,
@@ -207,6 +210,50 @@ export const ROUTES = {
     symptoms: () => ["S-CHECKLIST"],
     pack: "content-not-visible",
   },
+  STARTS_TOO_OFTEN: {
+    subjects: ["workflow"],
+    label: "It starts by itself too often",
+    description:
+      "A workflow starts by itself on every visit, or where or when it should not.",
+    symptoms: () => ["S-AUTO"],
+    pack: "content-not-visible",
+    symptom: "S-AUTO",
+    excess: "often",
+  },
+  OLD_CONTENT: {
+    subjects: ALL,
+    label: "It shows old text or an old version",
+    description:
+      "The item still shows its old wording, image or steps after a change was published.",
+    symptoms: own,
+    pack: "content-not-visible",
+  },
+  COVERED: {
+    subjects: ALL,
+    label: "It covers something, or is covered",
+    description:
+      "The item sits behind a dialog or header of the page, or covers a part of the page.",
+    symptoms: own,
+    pack: "content-not-visible",
+  },
+  ITEM_OTHER: {
+    subjects: ALL,
+    label: "Something else is wrong with it",
+    description: "Any other problem with one item of content.",
+    symptoms: (kind) =>
+      kind === undefined || kind === "workflow"
+        ? ["S-LAUNCH", "S-STEP"]
+        : own(kind),
+    pack: "content-not-visible",
+  },
+  LOOK: {
+    subjects: ["widget", ...ALL],
+    label: "Its colours, font or size are wrong",
+    description:
+      "The theme, colours, fonts, sizes or custom CSS of the widget or the content are wrong or missing.",
+    symptoms: () => ["S-LOOK"],
+    pack: "logs-and-errors",
+  },
   WIDGET_MISSING: {
     subjects: ["widget"],
     label: "The widget does not show",
@@ -243,6 +290,14 @@ export const ROUTES = {
     symptoms: () => ["S-WIDGET"],
     pack: "widget-not-visible",
   },
+  WIDGET_OTHER: {
+    subjects: ["widget"],
+    label: "Something else is wrong with the widget",
+    description:
+      "The widget shows, but late, in the wrong place, over a part of the page, or not as it should.",
+    symptoms: () => ["S-WIDGET"],
+    pack: "widget-not-visible",
+  },
   CONSOLE_ERRORS: {
     subjects: ["widget"],
     label: "The console shows errors",
@@ -266,6 +321,15 @@ export const ROUTES = {
       "A custom, segmentation, application or page-change script fails, never runs or runs on some pages only.",
     symptoms: () => ["S-SCRIPT"],
     pack: "logs-and-errors",
+  },
+  SCRIPT_REPEATS: {
+    subjects: ["script"],
+    label: "A custom script runs too often",
+    description:
+      "A segmentation, application or page-change script runs many times, or again on every page or page change.",
+    symptoms: () => ["S-SCRIPT"],
+    pack: "logs-and-errors",
+    excess: "script",
   },
   VALIDATOR_WRONG: {
     subjects: ["script"],

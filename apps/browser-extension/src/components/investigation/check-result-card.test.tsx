@@ -382,6 +382,17 @@ describe("CheckResultCard", () => {
       expect(screen.getByRole("region", { name })).toBeInTheDocument();
     });
 
+    it.each([
+      ["shown", "Why “Close a deal” shows more widely than it should"],
+      ["often", "Why “Close a deal” starts more often than it should"],
+      ["script", "Why an Apty script runs again and again"],
+    ])("titles a complaint of too much by what there is too much of: %s", (excess, name) => {
+      render(
+        <CheckResultCard tool={tool({ ...fourX, rulesAsked: true, excess })} />,
+      );
+      expect(screen.getByRole("region", { name })).toBeInTheDocument();
+    });
+
     it("offers to read the Client's version when a row depends on it", async () => {
       vi.stubGlobal("chrome", {
         ...globalThis.chrome,

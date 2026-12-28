@@ -1,5 +1,5 @@
 /**
- * The theme, custom CSS and font rows (Phase 3) for S-PAGE and S-WIDGET:
+ * The theme, custom CSS and font rows (Phase 3) for S-PAGE, S-WIDGET and S-LOOK:
  * D-11 and D-40 on 4.x (apty-assist `player3.0/src/` at `bbb4cbc`), C-21
  * on 5.x (apty-dap `packages/` at `3f3adba`). Files are read as text only.
  * The inline-style CSP for custom-css.css is the scripts group's (SCR-12).
@@ -22,7 +22,11 @@ import { fileOf } from "./pack-kit.js";
 import { flagsUnread4x, publishing4x } from "./publishing-4x.js";
 import type { RuleId } from "./types.js";
 
-const THEME_SYMPTOMS: ReadonlySet<SymptomId> = new Set(["S-PAGE", "S-WIDGET"]);
+const THEME_SYMPTOMS: ReadonlySet<SymptomId> = new Set([
+  "S-PAGE",
+  "S-WIDGET",
+  "S-LOOK",
+]);
 
 const runs = (input: GroupInputBase) =>
   input.symptoms.some((s) => THEME_SYMPTOMS.has(s));

@@ -3403,6 +3403,32 @@ describe("a feature this version names differently, or lacks (owner C15 step 4)"
     );
   });
 
+  it("a message naming two kinds checks both, though the item is known to be one of them", async () => {
+    const respond = createDiagnosisResponder({
+      filesOf: async () => evidenceFrom(capture()),
+      pageUrlOf: async () => PAGE,
+      intakeOf: vi.fn(intakeFor("5.x")),
+    });
+    const symptomsOf = async (message: string) =>
+      (
+        await settledOf(
+          await respond(message, {
+            runContext: { conversationId: `both-${message}`, tabId: 3 },
+          }),
+        )
+      ).caseRun?.symptoms;
+    expect(
+      await symptomsOf("the 'Owner help' tooltip/launcher isn't showing"),
+    ).toEqual(["S-TOOLTIP", "S-LAUNCHER"]);
+    expect(await symptomsOf("the 'Owner help' tooltip isn't showing")).toEqual([
+      "S-TOOLTIP",
+    ]);
+    // A kind's word in the name names no second kind.
+    expect(
+      await symptomsOf("the 'New launcher guide' tooltip isn't showing"),
+    ).toEqual(["S-TOOLTIP"]);
+  });
+
   it("5.x: 'the onboarding tasks aren't showing' runs the checklist checks with the note", async () => {
     const intakeOf = vi.fn(intakeFor("5.x"));
     const respond = createDiagnosisResponder({

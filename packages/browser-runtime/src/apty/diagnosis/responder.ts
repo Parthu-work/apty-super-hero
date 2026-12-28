@@ -124,6 +124,7 @@ import {
   readOtherApplicationList,
   tabOf,
 } from "./apty-files.js";
+import type { Excess } from "./check-group.js";
 import { diagnoseContentNotVisible, filesFor } from "./content-not-visible.js";
 import {
   CONTENT_FILES_4X,
@@ -209,11 +210,7 @@ import { diagnosePageReadiness } from "./page-readiness.js";
 import { withPolicyPauses } from "./paused-rules.js";
 import { withRegexOutcomes } from "./regex-outcomes.js";
 import { restrictionPatterns5x } from "./restriction-5x.js";
-import {
-  CLASSIFIER_THRESHOLD,
-  type ClassifiedRoute,
-  classifyRoute,
-} from "./route-classifier.js";
+import { CLASSIFIER_THRESHOLD, classifyRoute } from "./route-classifier.js";
 import {
   isRouteId,
   kindOfRoute,
@@ -224,9 +221,12 @@ import {
   asksAboutRules,
   asksHowTo,
   asksToCheck,
+  asksWhatMigrationLeft,
+  autoStartSaid,
   bareItemName,
   checkFor,
   checksFor,
+  excessOf,
   handoffIn,
   hasKindWord,
   isAboutAllOfKind,
@@ -242,8 +242,10 @@ import {
   routesFor,
   type SymptomRoute,
   saysItsName,
+  saysKind,
   symptomOfKind,
   tidied,
+  widerRoute,
   withWorkflowSymptom,
   workflowFallbackSymptoms,
 } from "./router.js";
@@ -266,13 +268,14 @@ import type {
   NotChecked,
 } from "./types.js";
 import { KINDS } from "./types.js";
+import { kindSaid, widelyRead } from "./wide-wording.js";
 import {
   diagnoseWidgetNotVisible,
   restrictionStep,
   WIDGET_FILES,
 } from "./widget-not-visible.js";
 import { WIDGET_FILES_4X } from "./widget-not-visible-4x.js";
-import { problemOnly } from "./wording.js";
+import { problemOnly, reportsTrouble } from "./wording.js";
 import type { PageFacts5x } from "./workflow-5x.js";
 
 export const RUN_DIAGNOSIS = "run_diagnosis";
@@ -921,6 +924,69 @@ function withoutLeads(caseRun: CaseRunResult): CaseRunResult {
   };
 }
 
+const isExcess = (ruleId: string) => ruleId.startsWith("OVR-");
+/** The rows that say no published item has the name. */
+const NOT_PUBLISHED = /^CNV-02$|^FL4-F4-01$|-D-42$/;
+
+/**
+ * What stops an item cannot be why there is too much of it: only the
+ * excess findings answer, or that no published item has the name. A
+ * script's own errors stay, after them.
+ */
+function onlyExcess(caseRun: CaseRunResult, excess: Excess): CaseRunResult {
+  const keep = <T extends { ruleId: string }>(causes: readonly T[]): T[] => [
+    ...causes.filter((c) => isExcess(c.ruleId) || NOT_PUBLISHED.test(c.ruleId)),
+    ...(excess === "script" ? causes.filter((c) => !isExcess(c.ruleId)) : []),
+  ];
+  const issues = keep(caseRun.issues);
+  const candidates = keep(caseRun.candidates);
+  const status =
+    caseRun.status === "no_data"
+      ? caseRun.status
+      : issues.length > 0
+        ? "issues"
+        : candidates.length > 0
+          ? "candidates"
+          : "clear";
+  return {
+    ...caseRun,
+    issues,
+    candidates,
+    status,
+    headline:
+      status === caseRun.status ? caseRun.headline : CASE_HEADLINES[status],
+  };
+}
+
+function withoutOwnCauses(
+  settled: { result: DiagnosisResult; transcript: string },
+  excess: Excess,
+): { result: DiagnosisResult; transcript: string } {
+  const { result } = settled;
+  const shown = {
+    ...result,
+    excess:
+      excess === "often" || excess === "script" ? excess : ("shown" as const),
+  };
+  const published = !result.gates.some(
+    (g) => g.id === "published" && g.status === "fail",
+  );
+  if (result.verdict.causes.length === 0 || !published) {
+    return { ...settled, result: shown };
+  }
+  const { nextCheck: _nextCheck, ...verdict } = result.verdict;
+  const cleared: DiagnosisResult = {
+    ...shown,
+    verdict: {
+      ...verdict,
+      status: "no_cause_in_data",
+      headline: "Nothing stops it; see what makes it show or start.",
+      causes: [],
+    },
+  };
+  return { result: cleared, transcript: transcriptOf(cleared) };
+}
+
 /** "What are its rules?" asks for the rules, not for a support case about a failure. */
 function rulesAnswer(result: DiagnosisResult): DiagnosisResult {
   const { nextCheck, ...verdict } = result.verdict;
@@ -1321,18 +1387,33 @@ const WORKFLOW_ONLY: ReadonlySet<SymptomId> = new Set([
   "S-STEP",
 ]);
 
+const KIND_OF_SYMPTOM: ReadonlyMap<SymptomId, ContentKind> = new Map(
+  (Object.keys(KINDS) as ContentKind[]).map((kind) => [
+    symptomOfKind(kind),
+    kind,
+  ]),
+);
+
 /** The words may read as a workflow's ("the Owner help icon is floating"); once the item is known, its kind decides. */
 function symptomsOfItem(
   symptoms: readonly SymptomId[],
   kind: ContentKind | undefined,
+  /** The message without the item's name, which may hold another kind's word. */
+  words: string,
 ): SymptomId[] {
-  return kind && kind !== "workflow"
-    ? [
-        ...new Set(
-          symptoms.map((s) => (WORKFLOW_ONLY.has(s) ? symptomOfKind(kind) : s)),
-        ),
-      ]
-    : [...symptoms];
+  if (!kind || kind === "workflow") return [...symptoms];
+  const own = symptomOfKind(kind);
+  // "The tooltip/launcher": both kinds are named, so both are checked.
+  const bothNamed = symptoms.includes(own);
+  const others = (s: SymptomId) => {
+    const named = KIND_OF_SYMPTOM.get(s);
+    return (
+      WORKFLOW_ONLY.has(s) ||
+      (named !== undefined && !(bothNamed && saysKind(words, named))) ||
+      (s === "S-ONBOARD" && kind !== "checklist")
+    );
+  };
+  return [...new Set(symptoms.map((s) => (others(s) ? own : s)))];
 }
 
 /** The enabled symptoms the message reports; only these take the intake. */
@@ -1350,6 +1431,7 @@ function intakeSymptoms(
   const named = symptomsOfItem(
     checksFor(input, chosen).map((found) => found.symptom),
     grounded,
+    withoutName(input, "query" in route ? route.query : undefined),
   ).filter((symptom) => ENABLED_SYMPTOMS.has(symptom));
   if (named.length > 0) return named;
   if (
@@ -1367,7 +1449,10 @@ function intakeSymptoms(
     !hasSymptomWord(input) &&
     !asksAboutRules(input)
   ) {
-    return ["S-LIST", "S-LAUNCH", "S-AUTO"];
+    const wider = widerRoute(input, grounded, route.query ?? "");
+    return wider.length > 0
+      ? wider.map((found) => found.symptom)
+      : ["S-LIST", "S-LAUNCH", "S-AUTO"];
   }
   const own = symptomOfRoute(route);
   if (own) return [own];
@@ -1854,6 +1939,7 @@ const WITHOUT_ITEM: ReadonlySet<SymptomId> = new Set([
   "S-ONBOARD",
   "S-LINK",
   "S-SCRIPT",
+  "S-LOOK",
 ]);
 
 /**
@@ -1869,6 +1955,30 @@ function leavesItemOpen(
     !symptoms.some((s) => WITHOUT_ITEM.has(s)) &&
     !(symptoms.includes("S-LAUNCHER") && symptoms.includes("S-VALIDATION"))
   );
+}
+
+/** The item whose own name holds the word that gave the kind: "Start the tour" is a launcher, not a tour. */
+async function namedDespiteKind(
+  input: string,
+  kind: ContentKind,
+  sources: ResponderSources,
+  runContext: unknown,
+): Promise<NamedItem | undefined> {
+  const read = await nameEvidence(sources, runContext).catch(() => undefined);
+  const said = read ? itemsSaid(input, read.evidence, read.version) : [];
+  const [item, ...others] = said;
+  if (!item || others.length > 0 || item.kind === kind) return undefined;
+  const typed = item.typed ?? item.name;
+  if (typed.toLowerCase() !== item.name.toLowerCase()) return undefined;
+  const rest = withoutName(input, typed).toLowerCase();
+  // "Start the tour … used to kick off the onboarding": the launcher named first is the subject.
+  const onboardingLater =
+    kind === "checklist" &&
+    input.trim().toLowerCase().startsWith(typed.toLowerCase()) &&
+    /\bonboarding\b/.test(rest);
+  return onboardingLater || (!kindSaid(rest) && !hasKindWord(rest))
+    ? item
+    : undefined;
 }
 
 /** The route with the item it is about, or what to ask when the message leaves that open. */
@@ -2020,7 +2130,8 @@ async function whichItemAnswer(
 /** The route for a kind the published content gave, with the item's own name. */
 function routeForNamed(input: string, kind: ContentKind, name: string): Route {
   const route = checkFor(input, kind) ??
-    checksFor(input, kind)[0]?.route ?? {
+    checksFor(input, kind)[0]?.route ??
+    widerRoute(input, kind, name)[0]?.route ?? {
       packId: "content-not-visible",
       kind,
     };
@@ -2191,6 +2302,13 @@ export function createDiagnosisResponder(
       if (quoted) {
         input = quoted;
         handoff = undefined;
+      } else if (
+        handoff.id === "MIGRATION_SKIPS" &&
+        isAboutMigration(input) &&
+        !asksWhatMigrationLeft(input) &&
+        (await publishedIn(input, sources, runContext))
+      ) {
+        handoff = undefined;
       }
     }
     if (handoff) return handoffAnswer(handoff, input, sources, runContext);
@@ -2258,6 +2376,15 @@ export function createDiagnosisResponder(
           : undefined;
       if (held) return held;
       named = await namedInContent(input, sources, runContext, wordKind);
+      if (!named && wordKind) {
+        const other = await namedDespiteKind(
+          input,
+          wordKind,
+          sources,
+          runContext,
+        );
+        named = other && [other];
+      }
       if (named) rememberNamed(conversation, input, named);
     }
     // A name the content does not publish is checked as typed, so the
@@ -2383,7 +2510,10 @@ export function createDiagnosisResponder(
         {
           input,
           symptoms: [...symptoms, ...(intake?.symptoms ?? [])],
-          kindKnown: Boolean(chosen ?? request?.kind) || hasKindWord(input),
+          kindKnown:
+            Boolean(chosen ?? request?.kind) ||
+            hasKindWord(input) ||
+            kindSaid(input.toLowerCase()) !== undefined,
           ...(settledItem ? { item: settledItem } : {}),
           ...(request?.notListed ? { notListed: true } : {}),
         },
@@ -2404,7 +2534,11 @@ export function createDiagnosisResponder(
       }
       route = identified.route;
       if (intake && "kind" in route) {
-        const own = symptomsOfItem(intake.symptoms, route.kind);
+        const own = symptomsOfItem(
+          intake.symptoms,
+          route.kind,
+          withoutName(input, route.typed ?? route.query),
+        );
         intake = { ...intake, symptoms: own };
       }
     }
@@ -2709,16 +2843,24 @@ export function createGuideResponder(
       runCheck?.packId === GUIDE_PACK || runCheck?.packId === CHECK_ANYWAY_PACK;
     if (!input.trim() || (runCheck && !asked)) return undefined;
     const key = await hasKey().catch(() => false);
-    if (!asked) {
-      if (asksHowTo(input)) {
-        return key ? undefined : howToAnswer(input, sources, runContext);
-      }
+    const howTo = !asked && asksHowTo(input);
+    // "What is a cost centre stopped showing" is no question once the item's name is out.
+    const holdsName =
+      howTo && reportsTrouble(input.toLowerCase())
+        ? await publishedIn(input, sources, runContext)
+        : undefined;
+    if (
+      howTo &&
+      (!holdsName || asksHowTo(withoutName(input, holdsName.name)))
+    ) {
+      return key ? undefined : howToAnswer(input, sources, runContext);
     }
     const problem = reportsProblem(input.replace(AGAIN, ""));
     const words = problemOnly(input.toLowerCase());
     const nameable =
       asked ||
       problem ||
+      (!key && mayHoldName(input)) ||
       words !== undefined ||
       namesAptySubject(input) ||
       (asksToCheck(input) && mayHoldName(input));
@@ -2801,7 +2943,11 @@ export function createGuideResponder(
                   },
           });
           if (isLocalAnswer(answer)) {
-            return withReadAs(answer, input, choice, item?.name);
+            const label =
+              choice.kind === "handoff"
+                ? (handoffOf(choice.handoffId)?.title ?? "")
+                : routeSpec(choice.routeId).label;
+            return withReadAs(answer, input, label, item);
           }
         }
         suggestion =
@@ -2811,23 +2957,63 @@ export function createGuideResponder(
       }
     }
     if (key && !asked && !problem && !named) return undefined;
+    const item = held
+      ? itemsSaid(input, held.evidence, held.version)[0]
+      : undefined;
+    const wide = asked
+      ? undefined
+      : widelyRead(
+          withoutName(input, item?.typed ?? item?.name).toLowerCase(),
+          item?.kind,
+        );
+    if (wide) {
+      const answer = await diagnose(input, {
+        ...context,
+        runCheck: {
+          packId: ROUTE_PACK,
+          ...wide,
+          ...(item ? { item: { name: item.name, id: item.id } } : {}),
+        },
+      });
+      if (isLocalAnswer(answer)) {
+        return withReadAs(answer, input, routeSpec(wide.routeId).label, item);
+      }
+    }
     return guideAnswer(input, near, suggestion, sources, runContext);
   };
+}
+
+const withoutName = (input: string, name: string | undefined): string => {
+  const at = name ? input.toLowerCase().indexOf(name.toLowerCase()) : -1;
+  return at < 0 || !name
+    ? input
+    : `${input.slice(0, at)} ${input.slice(at + name.length)}`.trim();
+};
+
+/** The published item the message names, when its files may be read without asking. */
+async function publishedIn(
+  input: string,
+  sources: ResponderSources,
+  runContext: unknown,
+): Promise<NamedItem | undefined> {
+  if (await askFirstOn(sources)) return undefined;
+  const read = await nameEvidence(sources, runContext).catch(() => undefined);
+  return read ? itemsSaid(input, read.evidence, read.version)[0] : undefined;
 }
 
 /** The answer with what the message was read as, so the card can say it and offer the picker. */
 function withReadAs(
   answer: LocalAnswer,
   input: string,
-  choice: ClassifiedRoute,
-  item: string | undefined,
+  label: string,
+  item: { name: string } | undefined,
 ): LocalAnswer {
-  const label =
-    choice.kind === "handoff"
-      ? (handoffOf(choice.handoffId)?.title ?? "")
-      : routeSpec(choice.routeId).label;
   const readAs = applyResultPrivacy(
-    { label, ...(item ? { item } : {}), question: input.slice(0, 300) },
+    {
+      label,
+      ...(item ? { item: item.name } : {}),
+      question: input.slice(0, 300),
+    },
     currentValuePolicy(),
   );
   return { ...answer, params: { ...(answer.params as object), readAs } };
@@ -3142,6 +3328,12 @@ async function runCaseRoute(
       }
     : loadOnce;
   const said = query ? input.replaceAll(query, " ") : input;
+  const autoStart = autoStartSaid(said, symptoms);
+  const excess = excessOf(
+    said,
+    "excess" in route ? route.excess : undefined,
+    symptoms,
+  );
   const readOtherList = sources.otherListOf
     ? (applicationId: string, environmentId: string, file: string) =>
         sources.otherListOf?.(runContext, applicationId, environmentId, file) ??
@@ -3179,6 +3371,8 @@ async function runCaseRoute(
           load: loadCase,
           ...(readOtherList ? { readOtherList } : {}),
           said,
+          ...(autoStart ? { autoStart } : {}),
+          ...(excess ? { excess } : {}),
           readPage: async (request) => {
             const page = await sources.page4xOf?.(runContext, request);
             snippetRelease ??= clientRelease4x(page?.snippet?.clientVersion);
@@ -3195,6 +3389,7 @@ async function runCaseRoute(
             typeof navigator === "undefined" || navigator.onLine !== false,
         })
       : await runCase5x(symptoms, query, settled.result, {
+          ...(excess ? { excess } : {}),
           load: loadCase,
           ...(readOtherList ? { readOtherList } : {}),
           said,
@@ -3237,15 +3432,17 @@ async function runCaseRoute(
           onRow: push,
           ...(previous ? { previous } : {}),
         });
-  const caseRun = pausedCaseRun(ran, paused);
+  const all = pausedCaseRun(ran, paused);
+  const caseRun = excess ? onlyExcess(all, excess) : all;
   rememberCaseRows(conversation, key, caseRun.rows);
+  const own = excess ? withoutOwnCauses(settled, excess) : settled;
   return withCaseRun(
     snippetRelease
       ? {
-          ...settled,
-          result: { ...settled.result, playerRelease: snippetRelease },
+          ...own,
+          result: { ...own.result, playerRelease: snippetRelease },
         }
-      : settled,
+      : own,
     caseRun,
     input,
     versionNotes,
@@ -3266,7 +3463,9 @@ function withCaseRun(
   const conversation = conversationOf(runContext) ?? "";
   const shownCase = applyResultPrivacy(
     {
-      ...(settled.result.rulesAsked ? withoutLeads(caseRun) : caseRun),
+      ...(settled.result.rulesAsked && !settled.result.excess
+        ? withoutLeads(caseRun)
+        : caseRun),
       question: input.slice(0, 300),
       ...(versionNotes.length > 0 ? { versionNotes: [...versionNotes] } : {}),
     },

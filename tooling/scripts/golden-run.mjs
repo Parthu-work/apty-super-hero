@@ -30,7 +30,7 @@ async function runCase(golden) {
   for (const wording of golden.wordings) {
     const score = scoreAnswer(
       golden.expect,
-      await ask(wording, worldOf(golden)),
+      await ask(wording, worldOf(golden), { guided: true }),
     );
     scores.push({
       ...score,

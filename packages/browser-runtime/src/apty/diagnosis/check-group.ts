@@ -55,6 +55,9 @@ export interface CheckGroupPack<Input> {
   run(input: Input): GroupOutput;
 }
 
+/** What there is too much of: people, pages or days that get the item, starts by itself, or runs of a script. */
+export type Excess = "people" | "pages" | "ended" | "often" | "script";
+
 export interface GroupInputBase {
   evidence: ClientEvidence;
   symptoms: readonly SymptomId[];
@@ -62,6 +65,10 @@ export interface GroupInputBase {
   query?: string;
   /** The workflow step the SE named, 1-based. */
   step?: number;
+  /** The message does not say, or only leaves open, that the workflow should have started by itself. */
+  autoStart?: "maybe" | "no";
+  /** The message says the item shows, starts or runs more than it should. */
+  excess?: Excess;
   now: number;
 }
 

@@ -80,6 +80,16 @@ const AFTER_MOVE = new RegExp(
 );
 const OVER_VISIBLE =
   /\b(?:visible|shown|showing|shows?(?: up)?|appears?|displayed|seen|pops up|available)\b[^.?!]{0,20}\b(?:to|for|by) (?:the )?(?:wrong|all|every|everyone|everybody|other|people who|users? who|users? that|anyone|too many|unintended|people outside)\b|\b(?:everyone|everybody|all users|wrong (?:users?|people|audience|group|role|department)|other (?:users?|teams?|departments?|roles?))\b[^.?!]{0,20}\b(?:can )?(?:sees?|gets?|receives?)\b|\bshould(?: not|n't) (?:see|be (?:visible|shown|seen|showing)|show|get|appear)\b|\bnot (?:supposed|meant|allowed) to (?:see|be|show|get)\b|\bwrong (?:audience|users?|people)\b/;
+/** On pages it does not belong on, or to people it is not for. */
+const TOO_WIDE =
+  /\b(?:on|across|in|over) (?:every|each|all(?: of)?|too many|far too many|other|unrelated) (?:single )?(?:the |our )?(?:other )?(?:pages?|screens?|tabs?|sites?|applications?|apps?)\b|\beverywhere\b|\b(?:people|users?|colleagues?|staff|someone|anyone|everyone) (?:who are |from )?(?:outside|not in|not part of)\b/;
+const NOT_ANYWHERE =
+  /\b(?:not|never|no longer|cannot|missing|gone|stopped)\b|n't\b/;
+const SHOWN =
+  /\b(?:shows?|shown|showing|appears?|appearing|sees?|seeing|visible|gets?|getting|displays?|displayed|pops? up|there|is|are)\b/;
+/** It came back after it was closed, rather than being on many pages. */
+const CAME_BACK =
+  /\b(?:again|back|repeat\w*|re-?appear\w*|each time|every time|keeps?|closed|closing|dismiss\w*)\b/;
 const REPEATS =
   /\b(?:repeats?|repeating|repeated(?:ly)?|re-?appears?|re-?appearing)\b|\bkeeps? (?:on )?(?:showing|appearing|coming|popping|displaying|returning)\b|\b(?:comes?|pops?|shows?|appears?|showing|coming|appearing|there)(?: up)?(?: back)? (?:again|every (?:time|day|login|page|visit)|each time|on every)\b|\bcomes? back\b|\bshown (?:again|twice|every)\b|\bagain (?:and again|after (?:it|i|they|we|being|closing|dismissing))\b/;
 const LATE =
@@ -123,11 +133,25 @@ const FRAME =
 const FRAME_PROBLEM = new RegExp(
   `${NEG}|\\bmissing\\b|\\bcan't\\b|\\bunable\\b|\\bnothing\\b`,
 );
+const NOTHING_OF_APTY =
+  /\b(?:nothing|none|no part) (?:from|of) apty\b|\bno apty\b|\bapty\b[^.?!]{0,20}(?:\bnot|n't|\bnever) (?:show|appear|load)/;
 /** With no kind named, a flow's wording counts only when the subject can be one: "the page is stuck" is the site's. */
 const FLOW_SUBJECT =
   /^\W*(?:(?:sometimes|now|today|hi|hello|help|why|when i \w+)\W+)*it\b|\bsteps?\b|\bballo?ons?\b|\bbranch\b|\bcontent\b|\bnext button\b/;
 const SITE_SUBJECT =
   /\b(?:page|site|browser|computer|laptop|form|screen|tab|app|application) (?:is|gets?|keeps?|seems?|hangs?|freezes?)\b/;
+
+const LOOK_NOUN =
+  "(?:theme|colou?rs?|fonts?|font sizes?|branding|(?:custom )?css|stylesheet)";
+/** The theme, colours or fonts are what is wrong, not a word of the page's own. */
+const LOOK = new RegExp(
+  [
+    `\\b${LOOK_NOUN}\\b[^.?!]{0,20}\\b(?:gone|lost|missing|wrong|off|different|broken|not|never|no longer|still|changed|has no|have no|ignored|too|tiny|huge)\\b|\\b${LOOK_NOUN} (?:\\w+ )?\\w+n't\\b`,
+    `\\b(?:wrong|lost|lose|loses|different|bad|no|old|default|missing)\\s+(?:\\w+ ){0,3}${LOOK_NOUN}\\b`,
+    "\\b(?:wrong|old|default|missing|no) logo\\b|\\blogo\\b[^.?!]{0,30}\\b(?:missing|gone|wrong|old|not|never|default)\\b",
+    "\\b(white|black|gr[ea]y|blue|dark|light) (?:text |letters |writing )?on (?:a |an )?\\1\\b",
+  ].join("|"),
+);
 
 /** Wording a main pattern takes for another problem: read before them. */
 export function leadingRoute(
@@ -137,12 +161,20 @@ export function leadingRoute(
   if (VALIDATOR.test(wording)) return "VALIDATOR_WRONG";
   if (RULE_SCRIPT.test(wording)) return "RULE_SCRIPT_WRONG";
   if (SCRIPT_FAILS.test(wording) && !kind) return "SCRIPT_FAILS";
+  if (LOOK.test(wording)) return "LOOK";
   if (CLIENT_OLD.test(wording)) return "CLIENT_OLD";
   if (TWO_WIDGETS.test(wording)) return "TWO_WIDGETS";
   if (WRONG_ENVIRONMENT.test(wording) && !kind) return "WRONG_ENVIRONMENT";
-  if (OVER_VISIBLE.test(wording) && kind) return "OVER_VISIBLE";
+  if (kind && isTooWide(wording)) return "OVER_VISIBLE";
   return undefined;
 }
+
+const isTooWide = (wording: string) =>
+  OVER_VISIBLE.test(wording) ||
+  (TOO_WIDE.test(wording) &&
+    SHOWN.test(wording) &&
+    !CAME_BACK.test(wording) &&
+    !NOT_ANYWHERE.test(wording.replace(/\bnot (?:in|part of)\b/g, "")));
 
 const TOOL: ReadonlySet<ContentKind | undefined> = new Set([
   "tooltip",
@@ -163,7 +195,7 @@ export function wordedRoute(
       !SITE_SUBJECT.test(wording));
   if (TOOL.has(kind) && LATE.test(wording)) return "LATE";
   if (kind === "announcement" && REPEATS.test(wording)) return "REPEATS";
-  if (kind && OVER_VISIBLE.test(wording)) return "OVER_VISIBLE";
+  if (kind && isTooWide(wording)) return "OVER_VISIBLE";
   if (kind && SOME_PAGES.test(wording)) return "SOME_PAGES";
   if (TOOL.has(kind) && AFTER_MOVE.test(wording)) return "SOME_PAGES";
   if (kind === "launcher" && CLICK_NOTHING.test(wording)) return "DOES_NOTHING";
@@ -172,6 +204,8 @@ export function wordedRoute(
     if (BALLOON.test(wording)) return "BALLOON_NOT_SHOWN";
     if (SKIPS.test(wording)) return "SKIPS";
   }
+  if (FRAME.test(wording) && NOTHING_OF_APTY.test(wording))
+    return "WIDGET_MISSING";
   if (FRAME.test(wording) && FRAME_PROBLEM.test(wording))
     return kind ? "WRONG_ELEMENT" : "PAGE_SELECTION";
   if (

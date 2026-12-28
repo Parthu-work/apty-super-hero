@@ -36,7 +36,10 @@ function startOf(answer) {
   const about = answer.symptoms ?? [];
   const has = (id) => about.includes(id);
   const subjects = [
-    ...(answer.route === "widget-not-visible" || has("S-WIDGET")
+    // The language check is the widget's: it decides the one the widget shows.
+    ...(answer.route === "widget-not-visible" ||
+    has("S-WIDGET") ||
+    has("S-LOCALE")
       ? ["widget"]
       : []),
     ...(has("S-SCRIPT") ? ["script"] : []),
@@ -114,7 +117,14 @@ export function summaryOf(rows) {
       reachable,
       (r) => r.got.start === "handoff",
     ),
-    "states a false cause": count(rows, (r) => r.causes.length > 0),
+    // The healthy tenant's items really have no rule, no segment and no end
+    // date, so for "everyone sees it" that is the true answer, not a false one.
+    "states a false cause": count(rows, (r) =>
+      r.causes.some((id) => !id.startsWith("OVR-")),
+    ),
+    "says nothing limits it": count(rows, (r) =>
+      r.causes.some((id) => id.startsWith("OVR-")),
+    ),
     "published item called unpublished": count(named, (r) => r.unpublished),
     "invented name called unpublished": count(
       rows.filter((r) => !r.expect.item),

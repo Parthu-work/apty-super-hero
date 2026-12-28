@@ -34,7 +34,7 @@ const LABELS = "packages/agent-core/src/apty/coverage/rule-labels.ts";
 export const KB_CARDS = "docs/development/kb-cards.json";
 const PAGE_ID = /(?<!\d)1\d{9}(?!\d)/g;
 /** Packs that answer for both versions; every other rule names its version in its prefix. */
-const BOTH_VERSIONS = /^(?:SCR|LOG)-/;
+const BOTH_VERSIONS = /^(?:SCR|LOG|OVR)-/;
 const FOUR_X = /^(?:[A-Z]+4|W4X|C4X)-/;
 
 /** `{ rules, pages }` a card file maps: the rule's own card, and the pages its packs pick from. */

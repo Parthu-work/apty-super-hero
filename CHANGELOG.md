@@ -6,6 +6,14 @@ full commit-level history.
 
 ## Unreleased
 
+- **"It shows too much" has an answer.** Every check asked what stops an item, so "everyone can see our tooltip" ended in "No issue found". Now:
+  - Shown to too many people or on too many pages: the cause is stated when no visibility rule and no segment limits the item. When one does, the rule or segment to look at is named as possible. On 4.x the answer also says that segments do not limit a person who is in none of them.
+  - Still shown after its end: whether the item has an end date, and that the 5.x player ends nothing on a date.
+  - Starts at every visit: the auto-trigger's frequency, or that the workflow has no auto-trigger, so something else opens it.
+  - A script that runs again and again: the 5.x scripts set to run on DOM change, or the 4.x rules that have a script.
+- **More ways of saying it start a check**, with no AI key too: "everything shows twice", "the steps are all centred", "our theme colours are gone", and most sentences that say what is wrong without the word the patterns knew. The result says how the sentence was read. A sentence that names no kind of content still gets the picker.
+- A workflow that is "not in the widget" is no longer said to fail because its auto-start already ran: that was never what was asked.
+
 - **A problem said to have come with the migration gets its check.** "After migrating to 5.x the Owner help tooltip is not showing" used to end in "Not checked here". It now runs the same check as without the migration words, with the migration advice closed below the result. A question about what the migration itself left out is still handed off.
 - Every "Not checked here" card has **Check it anyway**: the question gets its check, or the two-click picker, and never the same card again.
 - **A published item is never called unpublished because of how the question was typed.**

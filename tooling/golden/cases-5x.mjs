@@ -742,6 +742,109 @@ export const CASES_5X = [
     expect: issue("CNV-02"),
   },
   {
+    id: "5x-shows-too-widely-not-published",
+    family: "Shows or starts too much",
+    trap: "an item nobody published cannot be the one that shows",
+    wordings: [
+      'everyone can see the "Tax code help" tooltip',
+      'the "Tax code help" tooltip shows on every page',
+    ],
+    world: () => {},
+    expect: issue("CNV-02"),
+  },
+  {
+    id: "5x-shows-too-widely",
+    family: "Shows or starts too much",
+    trap: "a missing rule is what shows it to everyone, not a healthy row",
+    wordings: [
+      'everyone can see the "Owner help" tooltip, it is only for managers',
+      'the "Owner help" tooltip shows on every page',
+    ],
+    world: () => {},
+    expect: issue("OVR-01"),
+  },
+  {
+    id: "5x-shows-too-widely-in-a-segment",
+    family: "Shows or starts too much",
+    trap: "what the segment is meant to match is not in the files: possible, not stated",
+    wordings: [
+      'the "Owner help" tooltip shows to the wrong people',
+      'users who are not in sales see the "Owner help" tooltip',
+    ],
+    world: (w) => {
+      Object.assign(item(w, "tooltip.json"), {
+        visibilityRuleId: RULE,
+        visibilityRuleAction: "SHOW",
+      });
+      w.files["segment.json"] = [segment5x("tooltipIds", itemId(1))];
+    },
+    expect: candidate("OVR-04"),
+  },
+  {
+    id: "5x-starts-every-time",
+    family: "Shows or starts too much",
+    trap: "the auto-trigger works as set; the setting is the cause",
+    wordings: [
+      `workflow "${LEAD}" starts by itself on every login`,
+      `the "${LEAD}" workflow auto starts every time, it should be once only`,
+    ],
+    world: (w) => {
+      item(w, "workflow.json").stepsAutoTrigger = [
+        {
+          id: w.files[STEPS_FILE][0].id,
+          stepType: "ATTACHED",
+          sourceId: w.files[STEPS_FILE][0].sourceId,
+          attachedRule: {
+            id: RULE,
+            ruleAction: {
+              type: "AUTO_TRIGGER",
+              metaData: {
+                action: "AUTO_TRIGGER",
+                frequency: "EVERY_TIME",
+                delay: 0,
+              },
+              toolDetails: {
+                toolType: "WORKFLOW",
+                toolId: workflowId(1),
+                stepId: w.files[STEPS_FILE][0].sourceId,
+              },
+            },
+          },
+        },
+      ];
+    },
+    expect: issue("OVR-06"),
+  },
+  {
+    id: "5x-starts-with-no-auto-trigger",
+    family: "Shows or starts too much",
+    trap: "no auto-trigger is not why it starts: never stated as the cause",
+    wordings: [
+      `workflow "${LEAD}" opens by itself each time someone logs in`,
+      `"${LEAD}" workflow keeps starting automatically`,
+    ],
+    world: () => {},
+    expect: candidate("OVR-07"),
+  },
+  {
+    id: "5x-script-runs-again",
+    family: "Shows or starts too much",
+    wordings: [
+      "our script runs again on every page change",
+      "the segment script runs many times",
+    ],
+    world: (w) => {
+      w.files["application-script.json"] = [
+        {
+          id: "0a000000-0000-7000-8000-000000000001",
+          executeOn: "DOM_CHANGE",
+          scriptContent: "return {}",
+        },
+      ];
+    },
+    expect: issue("OVR-09", "logs-and-errors"),
+  },
+  {
     id: "5x-generic-noun",
     family: "Names",
     trap: "a generic noun is not an item's name: with several published, it asks which one",

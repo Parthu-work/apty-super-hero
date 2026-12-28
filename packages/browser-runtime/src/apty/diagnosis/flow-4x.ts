@@ -545,6 +545,16 @@ const actionOf = (s: Rec) =>
 const metaOf = (s: Rec) => (actionOf(s).metaData ?? {}) as Rec;
 const toolOf = (s: Rec) => (actionOf(s).toolDetails ?? {}) as Rec;
 
+/** Why a workflow does not start by itself is no more than possible until the message says it should have. */
+const asPossible = (
+  f: Finding,
+  autoStart: Flow4xInput["autoStart"],
+): Finding =>
+  f.status === "fail" &&
+  (autoStart === "no" || (autoStart === "maybe" && f.condition === "F4-20"))
+    ? { ...f, status: "unknown", candidate: true }
+    : f;
+
 /** The auto-trigger rows (F4-20, F4-21, F4-22/F4-70, F4-63, F4-66, F4-67, F4-68, F4-69). */
 function autoTriggerFindings(ctx: Ctx, steps: Rec[] | undefined): Finding[] {
   const out: Finding[] = [];
@@ -2033,9 +2043,9 @@ export function runFlow4x(input: Flow4xInput): GroupOutput {
     if (launching) all.push(...launchFindings(ctx));
     if (auto) {
       all.push(
-        ...autoTriggerFindings(ctx, stepsRead.steps).flatMap((f) =>
-          f.ruleId === "FL4-F4-76" ? fromSteps([f]) : [f],
-        ),
+        ...autoTriggerFindings(ctx, stepsRead.steps)
+          .flatMap((f) => (f.ruleId === "FL4-F4-76" ? fromSteps([f]) : [f]))
+          .map((f) => asPossible(f, input.autoStart)),
       );
     }
     if ((launching || stepping) && stepsRead.steps) {
