@@ -59,6 +59,7 @@ export type SymptomId =
   | "S-PAGE"
   | "S-SCRIPT"
   | "S-LOOK"
+  | "S-LAYER"
   | "S-SAVE"
   | "S-REMIND"
   | "S-LINK"
@@ -99,6 +100,8 @@ const OWN: Record<SymptomId, readonly CheckGroup[]> = {
   "S-SCRIPT": ["Load", "Scripts"],
   // The theme and custom CSS rows are the Platform group's.
   "S-LOOK": ["Load"],
+  // Read from the page; its rows are the Platform group's.
+  "S-LAYER": ["Load"],
   "S-SAVE": ["Load", "User history"],
   "S-REMIND": ["Load", "User history"],
   "S-LINK": ["Load", "Item", "Launch"],
@@ -121,6 +124,7 @@ const PHASE_SYMPTOMS: ReadonlyArray<readonly SymptomId[]> = [
     "S-REMIND",
     "S-SCRIPT",
     "S-LOOK",
+    "S-LAYER",
     "S-DAPTY",
     "S-LOGS",
     "S-PAGE",

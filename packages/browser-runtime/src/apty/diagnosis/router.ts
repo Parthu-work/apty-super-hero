@@ -28,6 +28,7 @@ import type { ContentKind } from "./types.js";
 import { widelyRead } from "./wide-wording.js";
 import {
   BLANK_ICON,
+  isUnderPage,
   leadingRoute,
   reportsTrouble,
   wordedRoute,
@@ -968,7 +969,14 @@ function wordedId(
 ): RouteId | undefined {
   const lower = plain(message);
   if (STUDIO_UI.test(lower) || AUTHORING.test(lower)) return undefined;
-  return read(wordingWithoutName(message, chosen), kind);
+  const worded = read(wordingWithoutName(message, chosen), kind);
+  // "Our dialog covers the Owner help tooltip": the verb can go with an unquoted name.
+  return (
+    worded ??
+    (read === leadingRoute && isUnderPage(lower.replace(QUOTED_ALL, " "))
+      ? "UNDER_PAGE"
+      : undefined)
+  );
 }
 
 /**

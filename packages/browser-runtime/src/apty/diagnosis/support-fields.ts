@@ -125,6 +125,8 @@ const BY_FAMILY: Record<string, Family> = {
   FR4: itemIn("form.json"),
   KC4: itemIn("knowledge-content.json"),
   KC5: itemIn("knowledge-content.json"),
+  LAY4: itemIn("tenant-config.json"),
+  LAY5: ANY_ITEM,
   LC5: itemIn("workflow.json", STEPS_5X),
   LD4: APPLICATION,
   LD5: APPLICATION,

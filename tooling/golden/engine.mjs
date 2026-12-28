@@ -269,6 +269,7 @@ function sourcesOf(core, world) {
     scriptLookupsOf: async () => undefined,
     worldReadsOf: async () => undefined,
     salesforceFrameOf: async () => undefined,
+    layersOf: async () => world.layers ?? { boxes: [] },
     daptyOf: async () =>
       core.daptyEvidenceFromCalls(world.daptyCalls ?? [], "page"),
     daptyFilesOf: async (_context, _id) => ({
@@ -302,7 +303,11 @@ let conversation = 0;
  * `guided` also runs what follows a message no pattern matched, with no AI
  * key: the guided picker ("guide") instead of "model".
  */
-export async function ask(question, world, { guided = false, runCheck } = {}) {
+export async function ask(
+  question,
+  world,
+  { guided = false, runCheck, conversation: kept } = {},
+) {
   const core = await loadEngine();
   conversation += 1;
   client = world.client;
@@ -313,7 +318,7 @@ export async function ask(question, world, { guided = false, runCheck } = {}) {
   const sources = sourcesOf(core, world);
   const diagnose = core.createDiagnosisResponder(sources);
   const context = {
-    runContext: { conversationId: `golden-${conversation}` },
+    runContext: { conversationId: kept ?? `golden-${conversation}` },
     ...(runCheck ? { runCheck } : {}),
   };
   let answer = await diagnose(question, context);
