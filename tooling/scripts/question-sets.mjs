@@ -26,8 +26,9 @@ const stated = (answer) =>
 
 /** What the message started: a check, a question, a hand-off or the picker. */
 function startOf(answer) {
-  if (answer.route === "handoff")
-    return { start: "handoff", topic: answer.handoffId };
+  // A how-to the KB did not answer ends in its topic's card.
+  const topic = answer.handoffId ?? answer.result?.handoff?.id;
+  if (topic) return { start: "handoff", topic };
   if (answer.route === "guided_picker") return { start: "picker" };
   if (answer.route === "case_intake" || answer.result?.whichItem)
     return { start: "question", kind: answer.result?.whichItem?.kind };

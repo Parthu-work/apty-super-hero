@@ -15,6 +15,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
+import { PLAYER_STRINGS, playerLanguage } from "../golden/player-strings.mjs";
 import {
   launchBrowser,
   openSidePanel,
@@ -176,18 +177,9 @@ before(async () => {
     [`${tenant}/content-config.json`]: JSON.stringify({}),
     [`${app}/app-data.json`]: JSON.stringify(appData),
     // The default language's player strings, a root file (AUDIT-CORRECTIONS B2).
-    "/locales/en.json": "{}",
+    "/locales/en.json": JSON.stringify(PLAYER_STRINGS),
     // A published application has its languages (SE flow WP8 reads them).
-    [`${app}/application-locales.json`]: JSON.stringify([
-      {
-        id: "1a000000-0000-7000-8000-000000000001",
-        localeCode: "en",
-        name: "English",
-        enabled: true,
-        isDefault: true,
-        rtl: false,
-      },
-    ]),
+    [`${app}/application-locales.json`]: JSON.stringify([playerLanguage("en")]),
     [`${app}/users/u-7/widget-chat/chat-list.json`]: JSON.stringify({
       chats: [{ id: CHAT_ID, name: "Reports", lastUpdate: "2026-10-31" }],
     }),

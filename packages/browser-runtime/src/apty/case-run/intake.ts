@@ -150,6 +150,7 @@ function pageReasonOf(
 ): IntakePageReason | undefined {
   if (page === undefined) return "no-tab";
   if (page.ok) return undefined;
+  if (page.reason === "tab-closed") return "no-tab";
   return PAGE_REASONS.has(page.reason)
     ? (page.reason as IntakePageReason)
     : "not-readable";

@@ -13,6 +13,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
+import { PLAYER_STRINGS } from "../golden/player-strings.mjs";
 import {
   axeInBothThemes,
   describeViolations,
@@ -64,7 +65,7 @@ function routes() {
     [`${tenant}/content-config.json`]: "{}",
     [`${tenant}/app-urls.json`]: JSON.stringify(appUrls),
     [`${app}/app-data.json`]: files["app-data.json"],
-    "/locales/en.json": "{}",
+    "/locales/en.json": JSON.stringify(PLAYER_STRINGS),
     ...Object.fromEntries(
       Object.entries(files).map(([name, text]) => [`${env}/${name}`, text]),
     ),

@@ -500,7 +500,22 @@ describe("CheckResultCard", () => {
         />,
       );
       expect(screen.getByTestId("named-as")).toHaveTextContent(
-        "No workflow is named “deal”: this checks “Close a deal”, the only one whose name contains it. If you meant another, give its full name.",
+        "No workflow is named “deal”: this checks “Close a deal”, the only one whose name contains it. If “deal” is the exact name, it is not published in this environment.",
+      );
+    });
+
+    it("says what the item is when the message calls it another kind", () => {
+      render(
+        <CheckResultCard
+          tool={tool({
+            ...fourX,
+            subject: { ...fourX.subject, name: "Close a deal" },
+            saidKind: "tooltip",
+          })}
+        />,
+      );
+      expect(screen.getByTestId("said-kind")).toHaveTextContent(
+        "No tooltip is named “Close a deal”: it is a published workflow, and this checks it.",
       );
     });
 

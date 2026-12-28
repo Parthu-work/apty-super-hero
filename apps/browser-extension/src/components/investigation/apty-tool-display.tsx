@@ -207,10 +207,15 @@ function ToolDisplay(props: ToolDisplaySlotProps) {
     isAskDaptyRetryOutput(props.tool.output)
   ) {
     return (
-      <AskDaptyGuidancePanel
-        askDapty={props.tool.output.askDapty}
-        question={(props.tool.input as { question?: string } | null)?.question}
-      />
+      <div className="space-y-2">
+        <AskDaptyGuidancePanel
+          askDapty={props.tool.output.askDapty}
+          question={
+            (props.tool.input as { question?: string } | null)?.question
+          }
+        />
+        {isHandoffOutput(props.tool.output) && <HandoffCard {...props} />}
+      </div>
     );
   }
   if (

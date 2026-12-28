@@ -171,7 +171,7 @@ function announcementsFile(
 ): MirrorOutcome {
   return perItem(json, (item) => {
     const properties = isRec(item) ? item.properties : undefined;
-    if (!isRec(properties)) {
+    if (!isRec(properties) || Object.keys(properties).length === 0) {
       return {
         field: "properties",
         reason: "missing, so the player throws when it shows the announcement",

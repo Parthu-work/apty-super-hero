@@ -47,9 +47,13 @@ import { ignoreTargetFinding4x } from "./ignore-dom.js";
 import { activeSegments4x, schedule4x } from "./item-gates-4x.js";
 import { locale4x, ssoGated } from "./load-4x.js";
 import {
+  emptyAs,
   fileOf,
+  given,
   isRec,
   jsonOf,
+  listKnown,
+  notThere,
   type Rec,
   records,
   tagNameIn,
@@ -116,9 +120,7 @@ interface Ctx {
 /** rules.json's rules, when it was read: an empty list is read too. */
 const rulesOf = (input: Flow4xInput): Rec[] | undefined => {
   const file = fileOf(input.evidence, "rules.json");
-  return file.status === "ok" || file.status === "empty"
-    ? records(file.json)
-    : undefined;
+  return listKnown(file) ? records(file.json) : undefined;
 };
 
 /** A-3/A-4: the rule's inputs the Agent decided and those left open, for a row's reason. */
@@ -146,25 +148,24 @@ function flowFileFindings(
     group: "Item" as CheckGroup,
     subject: "flow.json",
   };
-  if (file.status === "empty") {
+  if (file.status === "empty" || notThere(file)) {
     return {
       findings: [
         {
           ...base,
-          label: "flow.json is empty",
+          label: "flow.json holds no flow",
           ...(publishing === "off"
             ? {
                 status: "unknown",
                 candidate: true,
-                reason: `flow.json is an empty list. ${flowsFromServer4x("any flow")}`,
+                reason: `flow.json ${emptyAs(file)}. ${flowsFromServer4x("any flow")}`,
               }
             : {
                 status: "fail",
-                reason:
-                  "flow.json is an empty list: no flow is published in this environment.",
+                reason: `No flow is published in this environment: flow.json ${emptyAs(file)}.`,
               }),
           fix: "In 4.x Studio, publish the flow to this environment, then reload.",
-          evidence: ["flow.json: []"],
+          evidence: [`flow.json: ${notThere(file) ? "HTTP 404" : "[]"}`],
         },
       ],
     };
@@ -443,7 +444,7 @@ function audienceFinding(ctx: Ctx, ruleId: RuleId = "FL4-F4-02"): Finding {
     subject: ctx.id,
   };
   const file = fileOf(ctx.input.evidence, "segments.json");
-  if (file.status !== "ok" && file.status !== "empty") {
+  if (!listKnown(file)) {
     return {
       ...base,
       label: "Segments: not read",
@@ -555,6 +556,31 @@ const actionOf = (s: Rec) =>
 const metaOf = (s: Rec) => (actionOf(s).metaData ?? {}) as Rec;
 const toolOf = (s: Rec) => (actionOf(s).toolDetails ?? {}) as Rec;
 
+/**
+ * AT4-01: the player plays the flow the rule's action names, not the one
+ * the rule is attached to, and shows its flow-error message when it knows
+ * none by that id (`rule-engine.effects.ts:256-284,313-331`,
+ * `flows.effects.ts:574-601`).
+ */
+function otherTarget(ctx: Ctx, trigger: Rec): Finding | undefined {
+  const target = toolOf(trigger).toolId;
+  if (String(target) === ctx.id) return undefined;
+  const flows = records(jsonOf(ctx.input.evidence, "flow.json"));
+  const other = flows.find((f) => String(f.id) === String(target));
+  return {
+    ruleId: "AT4-01" as RuleId,
+    condition: "AT4-01",
+    group: "Auto-trigger",
+    label: `The auto-trigger starts "${ctx.name}"`,
+    status: "fail",
+    reason: other
+      ? `The auto-trigger of "${ctx.name}" starts "${flowNames(other)[0] ?? String(target)}", not "${ctx.name}".`
+      : `The auto-trigger of "${ctx.name}" starts workflow ${given(target)}, which is not published, so the player shows its workflow error instead.`,
+    fix: "In 4.x Studio, attach the auto-trigger rule to the step again so it starts this workflow, publish and reload.",
+    evidence: [`flow.json: toolDetails.toolId = ${given(target)}`],
+  };
+}
+
 /** Why a workflow does not start by itself is no more than possible until the message says it should have. */
 const asPossible = (
   f: Finding,
@@ -587,7 +613,7 @@ function autoTriggerFindings(ctx: Ctx, steps: Rec[] | undefined): Finding[] {
     return out;
   }
   const known = rulesOf(ctx.input);
-  const ruleIds = triggers.map((t) => String((t.attachedRule as Rec).id));
+  const ruleIds = triggers.map((t) => given((t.attachedRule as Rec).id));
   const missing = known
     ? ruleIds.filter((id) => !known.some((r) => String(r.id) === id))
     : [];
@@ -620,6 +646,11 @@ function autoTriggerFindings(ctx: Ctx, steps: Rec[] | undefined): Finding[] {
           evidence: ruleIds.map((id) => `flow.json: auto-trigger rule ${id}`),
         },
   );
+
+  for (const [i, trigger] of triggers.entries()) {
+    const wrong = otherTarget(ctx, trigger);
+    if (wrong) out.push({ ...wrong, subject: `${ctx.id}:target:${i}` });
+  }
 
   // F4-69 (rule-engine.effects.ts:259-284): every flow in file order, first passing one wins.
   const flows = records(jsonOf(ctx.input.evidence, "flow.json"));
@@ -1732,7 +1763,7 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
               ? text(step.customScript)
               : (text(step.attachTo) ?? text(step.jQuerySelector));
       const kind =
-        STEP_TYPES[type] ?? `type ${String(step.elementIdentificationType)}`;
+        STEP_TYPES[type] ?? `type ${given(step.elementIdentificationType)}`;
       if (!selector) {
         out.push({
           ...st("F4-31", sid, "Element"),

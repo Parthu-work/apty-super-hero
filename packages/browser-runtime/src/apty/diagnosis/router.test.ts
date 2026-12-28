@@ -1001,6 +1001,11 @@ describe("a step that does not show, as an SE types it (on-call report, 4.x Info
     ["step 2 of the Create lead workflow is not showing", "Create lead", 2],
     ["the 3rd step of Create lead workflow is stuck", "Create lead", 3],
     ["second step in onboarding workflow isn't appearing", "onboarding", 2],
+    [
+      'step 2 of the "New launcher guide" workflow does not show',
+      "New launcher guide",
+      2,
+    ],
   ])("%s", (said, name, step) => {
     expect(namesGivenIn(said)).toEqual([name]);
     expect(routeSymptom(said)).toMatchObject({
@@ -1008,6 +1013,23 @@ describe("a step that does not show, as an SE types it (on-call report, 4.x Info
       kind: "workflow",
       step,
     });
+  });
+
+  it("is not misled by a kind's word in the workflow's name, quoted or not", () => {
+    for (const said of [
+      "step 2 of the Widget tour workflow does not show",
+      "step 2 of the workflow for tooltips workflow does not show",
+      'step 2 of the "Announcement of the week" workflow is missing',
+    ]) {
+      expect(routeSymptoms(said, "workflow").map((s) => s.symptom)).toContain(
+        "S-STEP",
+      );
+    }
+    expect(
+      routeSymptoms(
+        'the "Step 2 approval" workflow is not showing in the widget',
+      ),
+    ).toEqual([expect.objectContaining({ symptom: "S-LIST" })]);
   });
 
   it("reads the WorkFlow Error modal as a step that failed while playing", () => {

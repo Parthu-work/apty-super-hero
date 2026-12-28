@@ -49,6 +49,24 @@ const fixtureFiles = () =>
     ]),
   );
 
+/** Every section the player's own check asks of a language's strings (apty-dap @7136bd44 `locale.schema.ts:231-249`). */
+const PLAYER_STRINGS = Object.fromEntries(
+  [
+    "widgetWheelOptions",
+    "aiAssistant",
+    "reminders",
+    "configurations",
+    "helpLibrary",
+    "buttons",
+    "validations",
+    "workflows",
+    "emptyWidget",
+    "toolNames",
+    "needHelp",
+    "checklists",
+  ].map((section) => [section, {}]),
+);
+
 /** A content host serving the synthetic 5.x files; `override` replaces or removes (undefined) one. */
 function contentHost(override: Record<string, string | undefined> = {}) {
   const files = { ...fixtureFiles(), ...override };
@@ -57,10 +75,19 @@ function contentHost(override: Record<string, string | undefined> = {}) {
     [`${CDN}/tenant-${TENANT}/app-${APP}/app-data.json`]:
       files["app-data.json"],
     // The default language's player strings, a root file (AUDIT-CORRECTIONS B2).
-    [`${CDN}/locales/en.json`]: "{}",
+    [`${CDN}/locales/en.json`]: JSON.stringify(PLAYER_STRINGS),
     // A published application has its languages (SE flow WP8 reads them).
     [`${CDN}/tenant-${TENANT}/app-${APP}/application-locales.json`]:
-      JSON.stringify([{ localeCode: "en", enabled: true, isDefault: true }]),
+      JSON.stringify([
+        {
+          id: "1a000000-0000-7000-8000-000000000001",
+          localeCode: "en",
+          name: "English",
+          enabled: true,
+          isDefault: true,
+          rtl: false,
+        },
+      ]),
     ...Object.fromEntries(
       Object.entries(files).map(([name, text]) => [
         `${ENV_PATH}/${name}`,
@@ -312,7 +339,10 @@ describe("check packs on replayed files, with no Client record", () => {
       },
       { "tooltip.json": undefined },
     );
-    expect(result.verdict.status).toBe("no_data");
+    expect(result.verdict.causes[0]).toMatchObject({
+      ruleId: "CNV-02",
+      params: { variant: "notThere" },
+    });
     expect(result.files.find((f) => f.name === "tooltip.json")).toMatchObject({
       status: "http_error",
       httpStatus: 404,

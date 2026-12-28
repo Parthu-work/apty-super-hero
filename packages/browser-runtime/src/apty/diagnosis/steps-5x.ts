@@ -130,14 +130,13 @@ export function startStepOf(
 }
 
 /**
- * The step a launch with no requested step starts at, by its order and its
- * place in the steps file (1-based, as the element check numbers steps),
- * once the start is decided (A-5).
+ * The step a launch with no requested step starts at, once the start is
+ * decided (A-5).
  */
 function startStepPart5x(
   evidence: ClientEvidence,
   workflow: Rec,
-): { order: number; n: number; step: Rec } | undefined {
+): { order: number; step: Rec } | undefined {
   const file = stepsFileOf(evidence, workflow);
   if (file?.status !== "ok") return undefined;
   const steps = records(file.json);
@@ -149,9 +148,8 @@ function startStepPart5x(
         ? 1
         : undefined;
   if (order === undefined) return undefined;
-  const index = steps.findIndex((s) => orderOf(s) === order);
-  const step = steps[index];
-  return step ? { order, n: index + 1, step } : undefined;
+  const step = steps.find((s) => orderOf(s) === order);
+  return step ? { order, step } : undefined;
 }
 
 /**
@@ -162,7 +160,7 @@ function startStepPart5x(
 export function startStepCandidates5x(
   evidence: ClientEvidence,
   workflow: Rec,
-): Array<{ order: number; n: number; step: Rec }> {
+): Array<{ order: number; step: Rec }> {
   const decided = startStepPart5x(evidence, workflow);
   if (decided) return [decided];
   const file = stepsFileOf(evidence, workflow);
@@ -185,9 +183,8 @@ export function startStepCandidates5x(
   }
   if (!ended) orders.push(1);
   return [...new Set(orders)].flatMap((order) => {
-    const index = steps.findIndex((s) => orderOf(s) === order);
-    const step = steps[index];
-    return step ? [{ order, n: index + 1, step }] : [];
+    const step = steps.find((s) => orderOf(s) === order);
+    return step ? [{ order, step }] : [];
   });
 }
 

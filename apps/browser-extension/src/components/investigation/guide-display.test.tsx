@@ -108,6 +108,22 @@ describe("what is not checked here", () => {
     );
   });
 
+  it("stands below Ask Dapty's answer to a how-to, without a button to check", () => {
+    show(
+      "ask_dapty_retry",
+      { question: QUESTION },
+      {
+        askDapty: { kind: "gave_up", label: "Ask Dapty asked: gave up" },
+        handoff: handoffOf("ONPREM_INFRA"),
+      },
+    );
+    expect(screen.getByText("Ask Dapty asked: gave up")).toBeInTheDocument();
+    const card = screen.getByRole("region", { name: /^Not checked here: / });
+    expect(card).toHaveTextContent("Who can fix it");
+    expect(card).not.toHaveTextContent("nothing was requested");
+    expect(screen.queryByRole("button", { name: /Check/ })).toBeNull();
+  });
+
   it("offers the check of the part this page can show", () => {
     const question = "yesterday's completions are missing in the report";
     const sendMessage = show(

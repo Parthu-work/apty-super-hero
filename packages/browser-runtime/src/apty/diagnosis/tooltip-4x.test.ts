@@ -7,6 +7,7 @@ import tooltips from "./fixtures/content-4x/tooltip.json";
 import type { Rec } from "./pack-kit";
 import type { PageFacts4x } from "./page-facts-4x";
 import { runTooltip4x, tooltip4x } from "./tooltip-4x";
+import type { LoadedFile } from "./types";
 
 const NOW = Date.parse("2026-11-29T12:00:00Z");
 const DAY = 86_400_000;
@@ -140,6 +141,52 @@ describe("4.x tooltip rows (TP4)", () => {
       ((f["form.json"] as Rec[])[0] as Rec).frameIdentificationType = 9;
     });
     expect(row(never, "TP4-T4-02")?.reason).toMatch(/unknown to the player/);
+  });
+
+  it("T4-02: with no page published at all, none is ever active", () => {
+    const pageRow = (form: LoadedFile) => {
+      const evidence = evidenceFrom({
+        ...capture("content-4x"),
+        "tooltip.json": tooltips,
+      });
+      return row(
+        runTooltip4x({
+          evidence: {
+            ...evidence,
+            files: { ...evidence.files, "form.json": form },
+          },
+          symptoms: ["S-TOOLTIP"],
+          query: TOOLTIP,
+          page: {},
+          now: NOW,
+        }),
+        "TP4-T4-02",
+      );
+    };
+    const name = "form.json";
+    expect(pageRow({ name, status: "empty", json: [] })).toMatchObject({
+      status: "fail",
+      reason: expect.stringMatching(/empty list/),
+    });
+    expect(
+      pageRow({ name, status: "http_error", httpStatus: 404 }),
+    ).toMatchObject({
+      status: "fail",
+      reason: expect.stringMatching(/never published \(404\)/),
+    });
+  });
+
+  it("T4-03: an element found in a way the player does not know is never found; a missing way picks the element itself", () => {
+    const by = (type: unknown) =>
+      row(
+        run((tooltip) => {
+          if (type === undefined) delete tooltip.elementIdentificationType;
+          else tooltip.elementIdentificationType = type;
+        }),
+        "TP4-T4-03",
+      )?.status;
+    expect(by(99)).toBe("fail");
+    expect(by(undefined)).not.toBe("fail");
   });
 
   it("T4-03: an XPath element must be present and visible; other kinds are candidates", () => {

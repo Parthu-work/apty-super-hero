@@ -5,6 +5,7 @@
  */
 import { cpSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { PLAYER_STRINGS, playerLanguage } from "../golden/player-strings.mjs";
 import {
   launchBrowser,
   ROOT,
@@ -119,17 +120,8 @@ export async function startSite5x() {
       })),
     ),
     [`${app}/app-data.json`]: files5["app-data.json"],
-    [`${app}/application-locales.json`]: JSON.stringify([
-      {
-        id: "1a000000-0000-7000-8000-000000000001",
-        localeCode: "en",
-        name: "English",
-        enabled: true,
-        isDefault: true,
-        rtl: false,
-      },
-    ]),
-    "/locales/en.json": "{}",
+    [`${app}/application-locales.json`]: JSON.stringify([playerLanguage("en")]),
+    "/locales/en.json": JSON.stringify(PLAYER_STRINGS),
     ...Object.fromEntries(
       Object.entries(files5).map(([name, text]) => [`${env}/${name}`, text]),
     ),

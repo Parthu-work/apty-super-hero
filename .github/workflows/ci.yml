@@ -150,3 +150,6 @@ jobs:
 
       - name: Golden set of support questions
         run: npm run golden
+
+      - name: Every single fault, on a tenant with nothing else wrong
+        run: npm run faults

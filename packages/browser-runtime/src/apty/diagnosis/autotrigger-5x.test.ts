@@ -115,6 +115,41 @@ describe("autoTriggerGroup5x", () => {
     expect(unused.causes[0]?.summary).toMatch(/reads only auto-trigger steps/);
   });
 
+  it("says when the rule starts another workflow, or one that is not published", () => {
+    const listed = (sourceIds: string[]): ClientEvidence => {
+      const base = evidence(true);
+      return {
+        ...base,
+        files: {
+          ...base.files,
+          "workflow.json": {
+            name: "workflow.json",
+            status: "ok",
+            json: sourceIds.map((sourceId) => ({
+              ...workflow(),
+              sourceId,
+              locales: [{ locale: "en", name: `Workflow ${sourceId}` }],
+            })),
+          },
+        },
+      };
+    };
+    const onIt = (sourceIds: string[]) =>
+      autoTriggerGroup5x(
+        listed(sourceIds),
+        { ...workflow(), sourceId: "src-9" },
+        "W",
+        NOW,
+      ).causes.filter((c) => c.ruleId === "AT5-06");
+    expect(onIt(["src-9", "src-1"])[0]?.summary).toMatch(/Workflow src-1/);
+    expect(onIt(["src-9"])[0]?.summary).toMatch(/not published/);
+    expect(
+      autoTriggerGroup5x(listed(["src-1"]), workflow(), "W", NOW).causes.filter(
+        (c) => c.ruleId === "AT5-06",
+      ),
+    ).toEqual([]);
+  });
+
   it("decides the attached rule on the page", () => {
     const off = autoTriggerGroup5x(evidence(false, ""), workflow(), "W", NOW);
     expect(off.causes.map((c) => c.ruleId)).toEqual(["AT5-02"]);

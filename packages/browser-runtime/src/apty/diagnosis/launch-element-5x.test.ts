@@ -2,9 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 import type { ElementProbe } from "../element-probe.js";
 import { diagnoseContentNotVisible } from "./content-not-visible.js";
 import { capture, evidenceFrom } from "./diagnosis-test-utils.js";
-import tourSteps from "./fixtures/content-5x/workflow-0c000000-0000-7000-8000-000000000002.json";
+import tourFile from "./fixtures/content-5x/workflow-0c000000-0000-7000-8000-000000000002.json";
 import { withStartStepElement5x } from "./launch-element-5x.js";
 
+/** The file's order is not the steps' order: its second row is step 1. */
+const tourSteps = tourFile.map((step, i) => ({
+  ...step,
+  order: [3, 1, 2][i],
+}));
 const TOUR_FILE = "workflow-0c000000-0000-7000-8000-000000000002.json";
 const withTourSteps = () =>
   evidenceFrom({ ...capture(), [TOUR_FILE]: tourSteps });

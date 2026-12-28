@@ -1473,7 +1473,7 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
               : result.packId === "element-not-found"
                 ? subject.query
                   ? t("checkPack.titleElement", {
-                      name: subject.name ?? subject.query,
+                      name: subject.name ?? subject.query ?? "",
                     })
                   : t("checkPack.titleElementGeneric")
                 : subject.kind === "logs"
@@ -1484,7 +1484,7 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
                       ? t("checkPack.titleScan", { kind })
                       : subject.query
                         ? t("checkPack.titleItem", {
-                            name: subject.name ?? subject.query,
+                            name: subject.name ?? subject.query ?? "",
                           })
                         : t("checkPack.titleGeneric");
   const blockedRows = scan?.rows.filter((r) => r.blockers.length > 0) ?? [];
@@ -1539,6 +1539,15 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
               : "checkPack.namedAs",
             { typed: result.namedAs.typed, name: result.namedAs.name, kind },
           )}
+        </p>
+      )}
+      {result.saidKind && (
+        <p className="text-sm text-foreground" data-testid="said-kind">
+          {t("checkPack.saidKind", {
+            said: t(`checkPack.kind.${result.saidKind}`),
+            name: subject.name ?? subject.query ?? "",
+            kind,
+          })}
         </p>
       )}
       {result.onlyOne && (

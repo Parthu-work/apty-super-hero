@@ -23,15 +23,18 @@ import { listGroup5x, localeField } from "./list-5x.js";
 import { environmentUnpublished5x, loadGroup5x } from "./load-5x.js";
 import {
   connectionProblem,
+  emptyAs,
   FILE_PROBLEMS,
   fileOf,
   fileParams,
   isRead,
   jsonOf,
   labelOf,
+  listKnown,
   looks4x,
   makeGate,
   namesOf,
+  notThere,
   type Rec,
   records,
   resolveItems,
@@ -54,6 +57,7 @@ import {
   type ClientEvidence,
   type ContentKind,
   type DiagnosisResult,
+  type FileStatus,
   type GateId,
   type GateReason,
   type GateResult,
@@ -354,11 +358,13 @@ function nonePublished(draft: Draft, file: LoadedFile, gates: GateResult[]) {
       kind: spec.label,
       name: draft.query ?? "",
       file: spec.file,
-      variant: "none",
+      variant: notThere(file) ? "notThere" : "none",
     },
-    summary: `No ${spec.label} is published in this environment: ${spec.file} is an empty list${named}.`,
+    summary: `No ${spec.label} is published in this environment: ${spec.file} ${emptyAs(file)}${named}.`,
     fix: `Publish the ${spec.label} to the environment the user is on; each environment has its own published content.`,
-    evidence: [`${spec.file}: an empty list (HTTP ${file.httpStatus ?? "?"})`],
+    evidence: [
+      `${spec.file}: ${notThere(file) ? "" : "an empty list "}(HTTP ${file.httpStatus ?? "?"})`,
+    ],
   };
   gates.push(
     gate(
@@ -1044,9 +1050,12 @@ function checkContentNotVisible(
   }
 
   const kindFile = fileOf(evidence, spec.file);
-  // An empty list is the environment's published list: the player shows none of this kind.
-  if (kindFile.status !== "ok" && kindFile.status !== "empty") {
-    const problem = FILE_PROBLEMS[kindFile.status];
+  const environment = notThere(kindFile)
+    ? environmentUnpublished5x(evidence)
+    : undefined;
+  // An empty list, or none, is what this environment publishes: the player shows none of this kind.
+  if (environment || !listKnown(kindFile)) {
+    const problem = FILE_PROBLEMS[kindFile.status as Exclude<FileStatus, "ok">];
     const data = gate(
       "data",
       "fail",
@@ -1055,12 +1064,11 @@ function checkContentNotVisible(
       problem.text(kindFile),
       fileParams(kindFile),
     );
-    const env = environmentUnpublished5x(evidence);
-    if (env) {
-      return finish(draft, [data, env.gate], {
+    if (environment) {
+      return finish(draft, [data, environment.gate], {
         status: "cause_found",
-        headline: env.cause.summary,
-        causes: [env.cause],
+        headline: environment.cause.summary,
+        causes: [environment.cause],
         nextCheck: "checkEnvironmentId",
       });
     }

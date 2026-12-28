@@ -297,6 +297,10 @@ export type RuleId =
   | "SEL-17"
   | "SEL-18"
   | "SEL-19"
+  | "LD4-D-43"
+  | "LD5-05"
+  | "AT4-01"
+  | "AT5-06"
   | "SB4-02"
   | "SB4-01"
   | "SB5-02"
@@ -765,6 +769,8 @@ export type GateReason =
   | "noStepHere"
   | "autoTriggerSteps"
   | "autoTriggerNone"
+  | "autoTriggerOther"
+  | "autoTriggerNoTarget"
   | "autoTriggerUnused"
   | "autoTriggerRuleTrue"
   | "autoTriggerRuleFalse"
@@ -784,6 +790,11 @@ export type GateReason =
   | "localesNoneEnabled"
   | "localesMissing"
   | "localeStringsMissing"
+  | "localeStringsBroken"
+  | "localesDropped"
+  | "localesBroken"
+  | "localeNoCode"
+  | "localesUnread"
   | "themeSystem"
   | "themeMissing"
   | "oldPlayerDropsFiles"
@@ -1094,4 +1105,6 @@ export interface DiagnosisResult {
   alsoHandoffs?: HandoffId[];
   /** The item checked, taken because no other of its kind is published; the message does not name it. */
   onlyOne?: string;
+  /** The kind the message calls the item: none of that kind has the name, and one of the kind checked does. */
+  saidKind?: ContentKind;
 }

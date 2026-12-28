@@ -169,7 +169,9 @@ function flagsFinding(input: Load4xInput): Finding | undefined {
   const read = flagsRead4x(flags);
   if (read === "read") return undefined;
   const how = flags.httpStatus
-    ? ` (HTTP ${flags.httpStatus})`
+    ? flags.httpStatus === 200
+      ? ": it is not valid JSON"
+      : ` (HTTP ${flags.httpStatus})`
     : flags.detail
       ? ` (${flags.detail})`
       : "";
@@ -239,8 +241,12 @@ function partialFlagsFinding(input: Load4xInput): Finding | undefined {
     condition: "D-41",
     group: "Load",
     label: `Feature flags present but partial: ${partial.join(", ")}`,
-    status: "fail",
-    reason: `feature-flag.json gives ${partial.join(", ")} without a status, so each replaces its default and reads as off${lostTrue.length > 0 ? ` (${lostTrue.join(", ")} default to on)` : ""}.`,
+    ...(lostTrue.length > 0
+      ? { status: "fail" as const }
+      : partial.includes("publishingSystem")
+        ? { status: "unknown" as const, candidate: true as const }
+        : { status: "info" as const }),
+    reason: `feature-flag.json gives ${partial.join(", ")} without a status, so each reads as off${lostTrue.length > 0 ? `, though ${lostTrue.join(" and ")} default to on` : ", which is also its default"}.`,
     fix: "Publish the tenant's feature flags again with each flag's status set, then reload.",
     evidence: partial.map((name) => `feature-flag.json: ${name} has no status`),
     subject: "feature-flag.json",

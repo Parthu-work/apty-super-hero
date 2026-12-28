@@ -15,6 +15,7 @@ import {
   fileOf,
   fileParams,
   forbiddenNote4x,
+  given,
   isRec,
   jsonOf,
   makeGate,
@@ -683,7 +684,7 @@ function audienceFor4x(
         ruleId: "W4X-04",
         cardPageId: CARD_4X["W4X-04"],
         params: { env: envLabel },
-        summary: `The player is not switched on for ${envLabel} (app-data.json enablePlayer is ${env ? String(env.enablePlayer) : "missing"}), so the widget does not show.`,
+        summary: `The player is not switched on for ${envLabel} (app-data.json enablePlayer is ${env ? given(env.enablePlayer) : "missing"}), so the widget does not show.`,
         fix: "In 4.x Admin, turn the player on for this environment, publish and reload.",
         evidence: [
           `app-data.json environments[${envId}].enablePlayer = ${env ? String(env.enablePlayer) : "(no such environment)"}`,
@@ -768,11 +769,11 @@ function widgetAudience(
       params: {
         env: envLabel,
         variant: "display",
-        display: String(config.display),
+        display: given(config.display),
       },
-      summary: `The widget's audience for ${envLabel} is "${String(config.display)}", which the 4.x player does not show.`,
+      summary: `The widget's audience for ${envLabel} is "${given(config.display)}", which the 4.x player does not show.`,
       fix: "In 4.x Admin, set who sees the widget (all users or selected segments), publish and reload.",
-      evidence: [`${where}.display = ${String(config.display)}`],
+      evidence: [`${where}.display = ${given(config.display)}`],
     });
     return;
   }

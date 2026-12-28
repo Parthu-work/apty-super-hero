@@ -177,6 +177,47 @@ describe.each(VERSIONS)("the item of a message, %s", (version) => {
     expect(missed).toEqual([]);
   });
 
+  it("checks the item under its own kind when the message calls it another", async () => {
+    const got = await ask(
+      'the "Start the tour" tooltip is not showing',
+      version,
+    );
+    expect(got.name).toBe("Start the tour");
+    expect(got.result).toMatchObject({
+      subject: { kind: "launcher" },
+      saidKind: "tooltip",
+    });
+    const same = await ask('the "Save hint" tooltip is not showing', version);
+    expect(same.result?.saidKind).toBeUndefined();
+    const gone = await ask('the "Month end" tooltip is not showing', version);
+    expect(gone.result?.saidKind).toBeUndefined();
+    expect(gone.result?.subject.kind).toBe("tooltip");
+  });
+
+  it("does not call an item unpublished as one kind when it is published as the other the message names", async () => {
+    const got = await ask(
+      'the "Save hint" tooltip/launcher is not showing',
+      version,
+      {
+        more: {
+          intakeOf: async (
+            _context: unknown,
+            { symptoms }: { symptoms: Intake["symptoms"] },
+          ) => ({
+            symptoms,
+            groups: [],
+            fields: [{ field: "version", value: version }],
+            missing: [],
+            ready: true,
+          }),
+        },
+      },
+    );
+    expect(got.result?.caseRun?.symptoms).toEqual(["S-TOOLTIP", "S-LAUNCHER"]);
+    expect(got.name).toBe("Save hint");
+    expect(JSON.stringify(got.result)).not.toMatch(/No \w+ named/);
+  });
+
   it("shows what it is reading when the file that names the item is slow, and answers the same", async () => {
     let arrive = () => {};
     const arrived = new Promise<void>((resolve) => {
@@ -242,6 +283,32 @@ describe.each(VERSIONS)("the item of a message, %s", (version) => {
         expect.objectContaining({ id: `load:${file}` }),
       ]),
     });
+  });
+
+  it("takes no words of the sentence for the validation's name", async () => {
+    const { result } = await ask(
+      "The red warning of our form check does not go away after the value is fixed",
+      version,
+      {
+        runCheck: {
+          packId: "route",
+          routeId: "WRONG_RESULT",
+          kind: "validation",
+        },
+        more: {
+          intakeOf: async (_context: unknown, { symptoms }: Intake) => ({
+            symptoms,
+            groups: [],
+            fields: [{ field: "version", value: version }],
+            missing: [],
+            ready: true,
+          }),
+        },
+      },
+    );
+    expect(result?.subject.kind).toBe("validation");
+    expect(result?.subject.query).toBeUndefined();
+    expect(JSON.stringify(result)).not.toContain("“red warning");
   });
 
   it("asks which one, or scans them all, when the message names none", async () => {

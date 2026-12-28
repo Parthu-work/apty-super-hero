@@ -789,6 +789,8 @@ describe("a page Chrome lets the extension read nothing of", () => {
       "page-blocked",
     ],
     [PAGE, "Frame with ID 0 is showing error page", "page-error"],
+    [PAGE, "No tab with id: 7.", "tab-closed"],
+    [PAGE, "Frame with ID 0 was removed.", "loading"],
     [
       PAGE,
       "Cannot access contents of the page. Extension manifest must request permission to access the respective host.",

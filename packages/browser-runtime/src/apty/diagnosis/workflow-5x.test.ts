@@ -8,7 +8,6 @@ import { publish5x } from "./publish-5x";
 import type { LoadedFile } from "./types";
 import {
   type PageFacts5x,
-  permalink5x,
   runWorkflow5x,
   startUpLoggedAtDebug5x,
   workflow5x,

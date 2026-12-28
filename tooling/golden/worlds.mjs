@@ -1,3 +1,5 @@
+import { PLAYER_STRINGS } from "./player-strings.mjs";
+
 /**
  * Two synthetic tenants, one per Apty version, in which every item shows as
  * it should. A golden case changes one thing and asks why. Nothing here is
@@ -492,7 +494,7 @@ export function world5x() {
           type: "LINK",
         },
       ],
-      "locales/en.json": { done: "Done" },
+      "locales/en.json": structuredClone(PLAYER_STRINGS),
       "themes/default-themes.json": [
         theme5x(9, "Apty Light", { id: APTY_LIGHT, isSystem: true }),
       ],

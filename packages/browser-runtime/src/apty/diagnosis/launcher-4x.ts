@@ -27,7 +27,14 @@ import {
   type Tool4xInput,
 } from "./item-gates-4x.js";
 import { locale4x } from "./load-4x.js";
-import { fileOf, isRec, type Rec, records, text } from "./pack-kit.js";
+import {
+  fileOf,
+  isRec,
+  listKnown,
+  type Rec,
+  records,
+  text,
+} from "./pack-kit.js";
 import { keptRows } from "./schema-causes.js";
 import type { RuleId } from "./types.js";
 
@@ -74,7 +81,7 @@ function targetRow(
   const label = `"${g.name}" opens a ${kind} that exists`;
   const loaded = fileOf(input.evidence, file);
   const id = g.item[key];
-  if (loaded.status !== "ok" && loaded.status !== "empty") {
+  if (!listKnown(loaded)) {
     return {
       ...base,
       label,
@@ -133,13 +140,25 @@ function localeRow(g: Item4x, locale: string | undefined): Finding {
   const message = g.item.hoverMessage;
   const languages =
     typeof message === "string"
-      ? [String(g.item.localeId)]
+      ? message && g.item.localeId != null
+        ? [String(g.item.localeId)]
+        : []
       : isRec(message)
         ? Object.keys(message)
         : [];
   const evidence = [
     `launcher.json: message for locale ${languages.join(", ") || "none"}`,
   ];
+  if (languages.length === 0) {
+    return {
+      ...base,
+      label: `"${g.name}" has a message`,
+      status: "fail",
+      reason: `"${g.name}" has no message in any language, and the 4.x player shows a launcher only with one, so it never shows.`,
+      fix: "In 4.x Studio, give the launcher a message, publish and reload.",
+      evidence,
+    };
+  }
   if (!locale) {
     return {
       ...base,
@@ -205,6 +224,7 @@ export function runLauncher4x(input: Tool4xInput): GroupOutput {
         family: "LN4",
         noun: "launcher",
         file: "launcher.json",
+        dropped: { ruleId: "LN4-L4-04", condition: "L4-04" },
       }),
     );
   }

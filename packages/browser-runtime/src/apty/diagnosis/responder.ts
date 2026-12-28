@@ -252,6 +252,7 @@ import {
   saysKind,
   symptomOfKind,
   tidied,
+  topicAskedIn,
   topicHintedIn,
   topicsBeside,
   widerRoute,
@@ -286,6 +287,7 @@ import type {
   RuleId,
 } from "./types.js";
 import { KINDS } from "./types.js";
+import { NOTHING_PUBLISHED_4X } from "./unpublished-4x.js";
 import { kindSaid, widelyRead } from "./wide-wording.js";
 import {
   diagnoseWidgetNotVisible,
@@ -461,6 +463,18 @@ function namedAsText(result: DiagnosisResult): string {
   return `No ${kindLabel(result)} is named “${typed}”: this checks “${name}”, ${nearest ? "the nearest published name" : "the only one whose name contains it"}.`;
 }
 
+function asSaid(
+  result: DiagnosisResult,
+  route: Extract<Route, { kind: ContentKind }>,
+): DiagnosisResult {
+  const named = withNamedAs(
+    result,
+    route.typed,
+    route.onlyOne ? route.query : undefined,
+  );
+  return route.saidKind ? { ...named, saidKind: route.saidKind } : named;
+}
+
 /** What the session keeps of a check, for the model to read on later turns. */
 export function transcriptOf(
   result: DiagnosisResult,
@@ -471,6 +485,11 @@ export function transcriptOf(
     `${subjectLine(result)} from ${readFrom(result, source)} (${result.cardPageId ? `KB card ${result.cardPageId}; ` : ""}${result.verifiedOn}).`,
     `Result: ${verdict.status.replace(/_/g, " ")}. ${verdict.headline}`,
     ...(result.namedAs ? [namedAsText(result)] : []),
+    ...(result.saidKind
+      ? [
+          `No ${KINDS[result.saidKind].label} has this name: it is a ${kindLabel(result)}, and this checks it.`,
+        ]
+      : []),
     ...(result.onlyOne
       ? [
           `This checks “${result.onlyOne}”, the only published ${kindLabel(result)}.`,
@@ -838,10 +857,7 @@ async function checkPack(
             probeElement,
           )
         : played;
-    return fromCdn(
-      withNamedAs(paged, route.typed, route.onlyOne ? route.query : undefined),
-      evidence,
-    );
+    return fromCdn(asSaid(paged, route), evidence);
   }
   if (route.packId === "logs-and-errors") {
     const evidence = await loadLogEvidence(clientExtensionId, pageConsole);
@@ -922,10 +938,7 @@ async function checkPack(
     route.symptom === "S-LAUNCH" && !looks4x(evidence)
       ? await withStepPages5x(launched, evidence, route.query, probeElement)
       : launched;
-  return fromCdn(
-    withNamedAs(paged, route.typed, route.onlyOne ? route.query : undefined),
-    evidence,
-  );
+  return fromCdn(asSaid(paged, route), evidence);
 }
 
 /**
@@ -1889,6 +1902,25 @@ function pickedRoute(input: string, picked: Picked): Route {
   return (first as SymptomRoute).route;
 }
 
+const shownHandoff = ({
+  matchers: _matchers,
+  platform: _platform,
+  ...shown
+}: Handoff) => shown;
+
+const notCheckedNote = (handoff: Handoff): string =>
+  [
+    `Not checked here: ${handoff.title}. ${handoff.whyNotChecked}`,
+    "To collect:",
+    ...handoff.whatToCollect.map((line) => `- ${line}`),
+    `Who can fix it: ${handoff.whoFixes}.`,
+    handoff.kbPageIds.length > 0
+      ? `KB pages: ${handoff.kbPageIds.join(", ")}.`
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
 /**
  * What the Agent does not check, why, and what to collect: no check runs
  * and no file or page is read.
@@ -1900,25 +1932,14 @@ async function handoffAnswer(
   runContext: unknown,
 ) {
   await getRedactionMode();
-  const { matchers: _matchers, platform: _platform, ...shown } = handoff;
   return {
     toolName: HANDOFF_TOOL,
     params: applyResultPrivacy(
       { topic: handoff.id, query: input.slice(0, 300) },
       currentValuePolicy(),
     ) as { topic: string; query: string },
-    result: { handoff: shown },
-    transcript: [
-      `Not checked here: ${handoff.title}. ${handoff.whyNotChecked}`,
-      "To collect:",
-      ...handoff.whatToCollect.map((line) => `- ${line}`),
-      `Who can fix it: ${handoff.whoFixes}.`,
-      handoff.kbPageIds.length > 0
-        ? `KB pages: ${handoff.kbPageIds.join(", ")}.`
-        : "",
-    ]
-      .filter(Boolean)
-      .join("\n"),
+    result: { handoff: shownHandoff(handoff) },
+    transcript: notCheckedNote(handoff),
     decision: {
       route: "check",
       ...tabVersionOf(await sources.pageUrlOf(runContext)),
@@ -1957,7 +1978,13 @@ function withAlsoHandoffs<
 function wantsItem(input: string, found: CheckRoute | undefined): boolean {
   if (!found) return true;
   if (found.packId === "widget-not-visible") return true;
-  if (!("kind" in found)) return false;
+  if (!("kind" in found)) {
+    // "Quarter close: the text runs over the edge": how one item looks.
+    return (
+      !hasKindWord(input) &&
+      checksFor(input).some((s) => s.symptom === "S-LOOK")
+    );
+  }
   return (
     !found.query ||
     (!hasKindWord(input) &&
@@ -2023,9 +2050,32 @@ async function namedDespiteKind(
     kind === "checklist" &&
     input.trim().toLowerCase().startsWith(typed.toLowerCase()) &&
     /\bonboarding\b/.test(rest);
-  return onboardingLater || (!kindSaid(rest) && !hasKindWord(rest))
+  // "Start the tour hangs on the first balloon": a name said in full and first is the subject.
+  const leads =
+    typed.includes(" ") &&
+    input.trim().toLowerCase().startsWith(typed.toLowerCase());
+  return onboardingLater || ((leads || !kindSaid(rest)) && !hasKindWord(rest))
     ? item
     : undefined;
+}
+
+/**
+ * The one item of another kind with exactly this name, when the kind the
+ * message says has none: SEs call a launcher a tooltip, and a true name
+ * must not be answered as "not published".
+ */
+async function ofAnotherKind(
+  name: string,
+  said: ContentKind,
+  sources: ResponderSources,
+  runContext: unknown,
+): Promise<NamedItem | undefined> {
+  const read = await nameEvidence(sources, runContext).catch(() => undefined);
+  if (!read) return undefined;
+  const items = namedItemsIn(`"${name}"`, read.evidence, read.version).filter(
+    (item) => item.exact && item.kind !== said,
+  );
+  return items.length === 1 ? items[0] : undefined;
 }
 
 /** The route with the item it is about, or what to ask when the message leaves that open. */
@@ -2076,8 +2126,20 @@ async function withItem(
     read.version,
   );
   switch (identity.is) {
-    case "asTyped":
-      return { route };
+    case "asTyped": {
+      const other =
+        only && name
+          ? await ofAnotherKind(name, only, sources, runContext)
+          : undefined;
+      return {
+        route: other
+          ? ({
+              ...routeForNamed(input, other.kind, other.name),
+              saidKind: only,
+            } as Route)
+          : route,
+      };
+    }
     case "nothingListed":
       return { route: unnamed };
     case "ask":
@@ -3295,10 +3357,21 @@ async function howToAnswer(
         : Promise.resolve({ kind: "not_set_up", reason: "no_policy" }),
     push: (row) => channel.push(row),
   })
-    .then((summary) => ({
-      result: { askDapty: summary },
-      transcript: summary?.label ?? "",
-    }))
+    .then((summary) => {
+      const topic =
+        summary?.kind === "kb_answer"
+          ? undefined
+          : handoffOf(topicAskedIn(input) ?? "");
+      return {
+        result: {
+          askDapty: summary,
+          ...(topic ? { handoff: shownHandoff(topic) } : {}),
+        },
+        transcript: [summary?.label, topic && notCheckedNote(topic)]
+          .filter(Boolean)
+          .join("\n"),
+      };
+    })
     .finally(() => channel.close());
   return {
     toolName: ASK_DAPTY_RETRY_TOOL,
@@ -3475,7 +3548,7 @@ async function runCaseRoute(
   const query =
     "query" in route
       ? route.query
-      : symptoms.includes("S-SCRIPT")
+      : symptoms.includes("S-SCRIPT") && !("kind" in route)
         ? namesGivenIn(input)[0]
         : undefined;
   const pageUrl = await sources.pageUrlOf(runContext);
@@ -3781,7 +3854,9 @@ function ledByCase(
         ...verdict,
         status: "no_data" as const,
         headline: noDataReason ?? "Apty's files could not be read.",
-        nextCheck: "fixRequest" as const,
+        nextCheck: noDataReason?.startsWith(NOTHING_PUBLISHED_4X)
+          ? ("checkEnvironmentId" as const)
+          : ("fixRequest" as const),
       },
     };
     return {

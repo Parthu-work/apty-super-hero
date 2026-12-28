@@ -105,6 +105,23 @@ describe("4.x Load and Widget groups (WP9)", () => {
     expect(row(run(), "LD4-D-41")).toBeUndefined();
   });
 
+  it("D-41: a flag that is off by default reads the same without a status; publishing, which most tenants have on, is a candidate", () => {
+    const partial = (name: string) => {
+      const out = run((f) => {
+        f["feature-flag.json"] = {
+          ...(f["feature-flag.json"] as Rec),
+          [name]: { key: name },
+        };
+      });
+      return [
+        row(out, "LD4-D-41")?.status,
+        out.causes.find((c) => c.ruleId === "LD4-D-41")?.kind,
+      ];
+    };
+    expect(partial("errorInsightsConfig")).toEqual(["info", undefined]);
+    expect(partial("publishingSystem")).toEqual(["unknown", "candidate"]);
+  });
+
   it("D-41: a value flag's numeric status, and a flag the player has no default for, are not partial (live 4.x check)", () => {
     const out = run((f) => {
       f["feature-flag.json"] = {

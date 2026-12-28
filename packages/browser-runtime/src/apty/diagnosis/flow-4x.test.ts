@@ -369,6 +369,27 @@ describe("4.x flow groups: auto-trigger and its history (WP9)", () => {
     expect(row(missing, "AT4-F4-20")?.status).toBe("fail");
   });
 
+  it("the auto-trigger may start another flow than the one it is on, or one that is gone", () => {
+    const starts = (toolId: number) =>
+      row(
+        run("Create a lead", ["S-AUTO"], (f) => {
+          withTrigger("Once")(f);
+          const [trigger] = flowOf(f, 18515).stepsAttachedRules as Rec[];
+          const attached = (trigger as Rec).attachedRule as Rec;
+          attached.ruleAction = {
+            ...(attached.ruleAction as Rec),
+            toolDetails: { toolType: "workflow", toolId },
+          };
+        }),
+        "AT4-01",
+      );
+    expect(starts(18515)?.status ?? "pass").toBe("pass");
+    expect(starts(987654)).toMatchObject({
+      status: "fail",
+      reason: expect.stringMatching(/987654, which is not published/),
+    });
+  });
+
   it("A-3/A-4 (4.x): the auto-trigger rule's inputs are named on its row", () => {
     const out = run(
       "Create a lead",

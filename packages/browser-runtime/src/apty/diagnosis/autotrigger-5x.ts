@@ -19,9 +19,17 @@
  */
 
 import { card5x } from "./cards-5x.js";
-import { jsonOf, makeGate, type Rec, records, text } from "./pack-kit.js";
+import {
+  fileOf,
+  labelOf,
+  makeGate,
+  type Rec,
+  records,
+  text,
+} from "./pack-kit.js";
 import { RESTRICTION_FIX, restriction5x } from "./restriction-5x.js";
 import { fixedInRelease } from "./rule-rows.js";
+import { keptRows } from "./schema-causes.js";
 import type { Group5x } from "./steps-5x.js";
 import type { Cause, ClientEvidence, GateResult, LoadedFile } from "./types.js";
 
@@ -113,6 +121,7 @@ function userFileOf(evidence: ClientEvidence): LoadedFile | undefined {
 interface Trigger {
   ruleId: string;
   stepId: string;
+  toolId?: string;
   frequency: unknown;
 }
 
@@ -124,10 +133,59 @@ function triggersOf(workflow: Rec): Trigger[] {
     const meta = action?.metaData as Rec | undefined;
     const ruleId = text(rule?.id);
     const stepId = text(details?.stepId);
+    const toolId = text(details?.toolId);
     return ruleId && stepId
-      ? [{ ruleId, stepId, frequency: meta?.frequency }]
+      ? [
+          {
+            ruleId,
+            stepId,
+            ...(toolId ? { toolId } : {}),
+            frequency: meta?.frequency,
+          },
+        ]
       : [];
   });
+}
+
+/**
+ * The player starts the workflow the rule's action names, by its sourceId,
+ * and only warns in the console when none has it (apty-dap @7136bd44
+ * `tool-items/workflow/workflow-autotrigger.service.ts:188-197`,
+ * `libs/client/workflow-engine/src/run/workflow-engine.service.ts:519-535`).
+ */
+function otherTarget(
+  evidence: ClientEvidence,
+  trigger: Trigger,
+  sourceId: string,
+  name: string,
+): { gate: GateResult; cause: Cause } | undefined {
+  if (!trigger.toolId || trigger.toolId === sourceId) return undefined;
+  const file = fileOf(evidence, "workflow.json");
+  if (file.status !== "ok") return undefined;
+  const other = keptRows(file).find((w) => text(w.sourceId) === trigger.toolId);
+  const target = trigger.toolId.slice(0, 8);
+  const params: GateResult["params"] = other
+    ? { name, other: labelOf(other), variant: "other" }
+    : { name, target };
+  const summary = other
+    ? `The auto-trigger of "${name}" starts "${labelOf(other)}", not "${name}".`
+    : `The auto-trigger of "${name}" starts workflow ${target}, which is not published, so nothing starts.`;
+  return {
+    gate: gate(
+      "auto-trigger",
+      "fail",
+      "AT5-06",
+      other ? "autoTriggerOther" : "autoTriggerNoTarget",
+      summary,
+      params,
+    ),
+    cause: cause(
+      "AT5-06",
+      params,
+      summary,
+      "In Studio, attach the auto-trigger rule to the step again so it starts this workflow, and publish.",
+    ),
+  };
 }
 
 const hasWorkflowLevelFields = (workflow: Rec) =>
@@ -185,6 +243,12 @@ export function autoTriggerGroup5x(
 
   const ruleEval = evidence.ruleEval;
   for (const trigger of triggers) {
+    const wrong = otherTarget(evidence, trigger, sourceId, name);
+    if (wrong) {
+      gates.push(wrong.gate);
+      causes.push(wrong.cause);
+      continue;
+    }
     const ruleName = ruleEval?.names[trigger.ruleId] ?? trigger.ruleId;
     const result = ruleEval?.results[trigger.ruleId];
     if (result === false) {

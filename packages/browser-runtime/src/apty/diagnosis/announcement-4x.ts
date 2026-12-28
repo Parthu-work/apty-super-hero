@@ -32,15 +32,22 @@ import {
   ruleRow,
   type Tool4xInput,
 } from "./item-gates-4x.js";
-import { fileOf, isRec, type Rec, records, text } from "./pack-kit.js";
+import {
+  fileOf,
+  isRec,
+  listKnown,
+  type Rec,
+  records,
+  text,
+} from "./pack-kit.js";
 import {
   asksClient,
   clientVersionOf4x,
   type PageFacts4x,
   unknownRelease4x,
 } from "./page-facts-4x.js";
-import { droppedItemCause, keptRows } from "./schema-causes.js";
-import type { LoadedFile, RuleId } from "./types.js";
+import { keptRows } from "./schema-causes.js";
+import type { RuleId } from "./types.js";
 import { flagOn } from "./widget-not-visible-4x.js";
 
 const V: AptyVersion = "4.x";
@@ -372,8 +379,19 @@ function segmentFinding(input: Announcement4xInput, g: Item4x): Finding {
   );
 }
 
-/** A4-12: all its conditions must hold, each asked of the page with a timeout (`announcements.effects.ts:156-169,254-260`). */
+/** A4-12: all its conditions must hold, each asked of the page with a timeout (`announcements.effects.ts:156-169,254-260`; no list throws there, which ends the loop, lines 196-229). */
 function conditionsFinding(item: Rec, subject: string): Finding | undefined {
+  if (!Array.isArray(item.conditions)) {
+    return {
+      ...row("AN4-A4-12", "A4-12", "Rules", subject),
+      label: "It has a list of conditions, even an empty one",
+      status: "fail",
+      reason:
+        "Its list of conditions is missing. The player stops with an error when it reaches this announcement, so neither it nor any announcement after it shows.",
+      fix: "In 4.x Studio, open the announcement, save and publish it again, then reload.",
+      evidence: ["announcement.json: conditions is not set"],
+    };
+  }
   const conditions = records(item.conditions);
   if (conditions.length === 0) return undefined;
   return {
@@ -407,7 +425,7 @@ function templateFinding(
   const file = fileOf(input.evidence, "smart-canvas-templates.json");
   const base = row("AN4-A4-14", "A4-14", "Item", subject);
   const label = "Its smart-canvas template is published";
-  if (file.status !== "ok" && file.status !== "empty") {
+  if (!listKnown(file)) {
     return {
       ...base,
       label,
@@ -484,40 +502,6 @@ function linkFinding(item: Rec, subject: string): Finding {
       };
 }
 
-/**
- * A4-15: with no text for the locale or locale 1 the player throws when it
- * shows the announcement (`announcements.tsx:501-503`); the schema mirror
- * drops it, so it is named here instead of reading as not found.
- */
-function droppedFinding(
-  file: LoadedFile | undefined,
-  query: string | undefined,
-): GroupOutput {
-  const rows = Array.isArray(file?.json) ? records(file.json) : [];
-  const item = file ? namedItem4x(rows, query) : undefined;
-  const drop =
-    file && item
-      ? droppedItemCause(
-          file,
-          item,
-          "announcement",
-          text(item.name) ?? String(item.id),
-          "",
-        )
-      : undefined;
-  if (!item || !drop) return { rows: [], causes: [] };
-  return collect(V, [
-    {
-      ...row("AN4-A4-15", "A4-15", "Item", String(item.id)),
-      label: `The announcement "${text(item.name) ?? String(item.id)}" has text the player can show`,
-      status: "fail",
-      reason: drop.summary,
-      fix: drop.fix,
-      evidence: drop.evidence,
-    },
-  ]);
-}
-
 /** @internal */
 export function runAnnouncement4x(input: Announcement4xInput): GroupOutput {
   const shown = input.symptoms.includes("S-ANNOUNCE");
@@ -528,17 +512,15 @@ export function runAnnouncement4x(input: Announcement4xInput): GroupOutput {
   const item = namedItem4x(kept, input.query);
   if (!item) {
     if (!shown) return { rows: [], causes: [] };
-    const dropped = droppedFinding(file, input.query);
-    return dropped.rows.length > 0
-      ? dropped
-      : collect(
-          V,
-          notPublishedRows4x(input, {
-            family: "AN4",
-            noun: "announcement",
-            file: "announcement.json",
-          }),
-        );
+    return collect(
+      V,
+      notPublishedRows4x(input, {
+        family: "AN4",
+        noun: "announcement",
+        file: "announcement.json",
+        dropped: { ruleId: "AN4-A4-15", condition: "A4-15" },
+      }),
+    );
   }
   const name = text(item.name) ?? String(item.id);
   const subject = String(item.id);

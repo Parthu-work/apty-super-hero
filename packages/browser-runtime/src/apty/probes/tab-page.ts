@@ -102,7 +102,9 @@ export type PageRefusal =
   | "not-readable"
   | "restricted-page"
   | "page-blocked"
-  | "page-error";
+  | "page-error"
+  | "tab-closed"
+  | "loading";
 
 const STORES =
   /^https:\/\/(?:chromewebstore\.google\.com|chrome\.google\.com\/webstore)(?:[/?#]|$)/;
@@ -110,6 +112,9 @@ const STORES =
 /** @internal Chrome's own message, and the address it is about, as one of the reasons an SE can act on. */
 export function refusalOf(url: string, message = ""): PageRefusal {
   if (/showing error page/i.test(message)) return "page-error";
+  if (/no tab with id|tab was closed/i.test(message)) return "tab-closed";
+  // The page navigated while it was read.
+  if (/frame .*was removed/i.test(message)) return "loading";
   if (/ExtensionsSettings policy|blocked by .*policy/i.test(message)) {
     return "page-blocked";
   }
@@ -674,8 +679,8 @@ export function tabAptyPage(tabId: number): AptyPage {
           !again.probe.ok &&
           again.probe.reason === "no-apty";
         return stillLoading ? { ok: false, reason: "loading" } : again.probe;
-      } catch {
-        return { ok: false, reason: "not-readable" };
+      } catch (error) {
+        return { ok: false, reason: refusalOf("", String(error)) };
       }
     },
     async userValue(source, key) {

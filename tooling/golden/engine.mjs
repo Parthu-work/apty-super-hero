@@ -121,7 +121,9 @@ const served = (name, json) =>
   json === undefined
     ? notPublished(name)
     : typeof json === "string"
-      ? { name, status: "ok", httpStatus: 200, text: json }
+      ? name.endsWith(".json")
+        ? { name, status: "unparsable", httpStatus: 200 }
+        : { name, status: "ok", httpStatus: 200, text: json }
       : json?.$status
         ? { name, status: json.$status, httpStatus: json.httpStatus }
         : {
@@ -335,7 +337,8 @@ export async function ask(
     )(question, context);
   }
   if (!core.isLocalAnswer(answer)) return { route: "model", rules: {} };
-  const { result } = answer;
+  // A how-to's answer streams, and is all in its last part.
+  const { result } = answer.result ? answer : await answer.final;
   if (answer.toolName === "not_checked_here") {
     return {
       route: "handoff",

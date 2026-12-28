@@ -340,7 +340,7 @@ describe("the routes the site's Apty version allows (KB-RAG K29, B4)", () => {
     await screen.findByText("Route: Capture and reload this tab.");
     expect(
       screen.getByText(
-        "No Apty file could be read. The files can still be read from this page:",
+        "No Apty file could be read. The files can still be read another way:",
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/A 4\.x tenant's files/)).toBeNull();

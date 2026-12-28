@@ -6,6 +6,22 @@ full commit-level history.
 
 ## Unreleased
 
+- **Broken, missing and misnamed content is answered for what it is.**
+  - A list file that was never published reads as "none of this kind is published", as the player reads it. It used to end in "could not be read".
+  - A file every item needs (rules, segments, themes, pages) that answers an error is a possible cause, with what the player goes without.
+  - An item called by the wrong kind ("the Start the tour tooltip", which is a launcher) is found and checked, and the answer says so.
+  - Steps are counted in the order the player shows them, also when the file lists them in another.
+  - An auto-trigger rule that starts another workflow, or one that is not published, is named.
+- **More ordinary sentences start the right thing.**
+  - Other words for an item ("the pulsing dot", "the i icon next to the field", "the message box at login") are read as that item.
+  - Requests about people and rights, usage figures, certificates, exports and who changed what get their "Not checked here" card.
+  - Without an AI key, a how-to question on such a topic also gets the card when Ask Dapty has no answer.
+  - A message with one problem to check and one that no page shows ("the usage numbers are off, and the widget is not showing") gets the check and a "Not checked here" note. The second part used to be dropped.
+  - "Issue with Apty, please check" is answered with a question. It used to start the widget check.
+  - Words of a sentence about a validation are no longer taken for its name. The answer could say that no validation of that name is published.
+- **A pasted text with thousands of spaces no longer freezes the side panel.**
+- **A slow content file no longer leaves an empty wait.** The live checklist starts after a second and shows which file is being read.
+- **A page closed while the check reads it** is reported as closed. The answer used to blame Chrome's site access setting.
 - **The answer starts with the cause.** Then come the fix, who can do it, and the evidence.
   - Of several causes, the one that keeps all of Apty off the page comes first, and the answer says the others cannot be seen until it is fixed.
   - A question about one item now also finds that no environment covers the page (5.x). It used to say "no cause in the files".

@@ -9,9 +9,11 @@
  * lists; rules.json holds the rules flows attach. Not runtime-verified.
  * Only workflows (flows) are ported; another kind keeps the version gate.
  */
+
 import { CARD_4X, card4x } from "./cards-4x.js";
 import { closestNamesLine } from "./closest-names.js";
 import {
+  emptyAs,
   FILE_PROBLEMS,
   fileOf,
   fileParams,
@@ -19,6 +21,7 @@ import {
   isRead,
   jsonOf,
   makeGate,
+  notThere,
   type Rec,
   records,
   short,
@@ -45,6 +48,7 @@ import type {
   RuleId,
   Verdict,
 } from "./types.js";
+import { environmentUnpublished4x } from "./unpublished-4x.js";
 import {
   FOUR_X_CONFIDENCE,
   FOUR_X_VERIFIED_ON,
@@ -333,19 +337,41 @@ export function diagnoseContentNotVisible4x(
       nextCheck: "evidence4x",
     });
   }
-  if (flowFile.status === "empty") {
+  const environment = environmentUnpublished4x(evidence);
+  if (environment) {
+    const data = gate(
+      "data",
+      "fail",
+      "C4X-00",
+      "httpError",
+      environment,
+      fileParams(flowFile),
+    );
+    return finish(draft, [data], {
+      status: "no_data",
+      headline: environment,
+      causes: [],
+      nextCheck: "checkEnvironmentId",
+    });
+  }
+  if (flowFile.status === "empty" || notThere(flowFile)) {
     return foundOrOpen(
       draft,
       [],
       causeOf(
         "C4X-01",
-        "flow.json is an empty list: no flow is published in this environment.",
+        `No flow is published in this environment: flow.json ${emptyAs(flowFile)}.`,
         "In 4.x Studio, publish the flow to this environment, then reload.",
-        { httpStatus: flowFile.httpStatus ?? 0 },
-        [`flow.json: [] (HTTP ${flowFile.httpStatus})`],
+        {
+          httpStatus: flowFile.httpStatus ?? 0,
+          ...(notThere(flowFile) ? { variant: "notThere" } : {}),
+        },
+        [
+          `flow.json: ${notThere(flowFile) ? "" : "[] "}(HTTP ${flowFile.httpStatus})`,
+        ],
       ),
       undefined,
-      "readStatus",
+      notThere(flowFile) ? "afterPublish" : "readStatus",
     );
   }
   if (flowFile.status !== "ok") {
