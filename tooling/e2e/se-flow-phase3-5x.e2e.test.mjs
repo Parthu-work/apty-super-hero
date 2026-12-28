@@ -775,18 +775,17 @@ describe("Phase 3, 5.x: each symptom and its decided cause", () => {
 });
 
 describe("Phase 3, 5.x: the union, A-10, the IDs, a how-to and Re-check", () => {
-  it("the union: 'the popup keeps showing' runs the announcement and the auto-start rows", async () => {
+  it("'the popup keeps showing' runs the checks of what the name is: an announcement", async () => {
     const run = await phase3Case("/app.html", {
       message: "the 'Quarter close reminder' popup keeps showing",
-      // The workflow titles come first (Phase 3 step 4, the titles).
-      title: "Why “Quarter close reminder” may not start by itself",
+      title: ANNOUNCE_TITLE,
     });
     const shown = families(run);
-    assert.ok(shown.has("AN5") && shown.has("AT5"), seen(run));
+    assert.ok(shown.has("AN5") && !shown.has("AT5"), seen(run));
     for (const file of ["announcement.json", "workflow.json"]) {
       assert.ok(
         run.requests.some((r) => r.path === `${env}/${file}`),
-        `${file} read for the union`,
+        `${file} read to find what has the name`,
       );
     }
   });

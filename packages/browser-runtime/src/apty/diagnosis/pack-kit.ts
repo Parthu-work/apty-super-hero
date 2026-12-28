@@ -95,7 +95,9 @@ const NEAREST = 0.6;
 export function withNamedAs(
   result: DiagnosisResult,
   typed: string | undefined,
+  onlyOne?: string,
 ): DiagnosisResult {
+  if (onlyOne) return { ...result, onlyOne };
   const name = result.subject.name;
   const wanted = typed?.trim();
   if (!wanted || !name || result.namedAs) return result;

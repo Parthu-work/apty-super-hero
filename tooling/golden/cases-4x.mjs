@@ -248,6 +248,21 @@ export const CASES_4X = [
     expect: issue("TP4-T4-02"),
   },
   {
+    id: "4x-tooltip-none-published",
+    family: "Tooltip",
+    trap: "an empty list is the cause, not a check that found nothing",
+    wordings: [
+      "a tooltip is not showing",
+      "the Region help tooltip does not show up",
+    ],
+    world: (w) => {
+      w.files["tooltip.json"] = [];
+    },
+    expect: issue("TP4-D-42", "content-not-visible", {
+      mentions: ["No tooltip is published in this environment"],
+    }),
+  },
+  {
     id: "4x-tooltip-publishing-off",
     family: "Publishing",
     trap: "publishing off: the content can come from the server",
@@ -556,10 +571,20 @@ export const CASES_4X = [
   {
     id: "4x-generic-noun",
     family: "Names",
-    trap: "a generic noun is not an item's name",
+    trap: "a generic noun is not an item's name: with several published, it asks which one",
+    wordings: [
+      "my workflow is missing from the widget",
+      "a workflow is not visible in the widget",
+    ],
+    expect: { route: "which_item" },
+  },
+  {
+    id: "4x-generic-noun-one-published",
+    family: "Names",
+    trap: "a generic noun is not an item's name: the only one published is checked",
     wordings: [
       "the tooltip is not showing on the page",
-      "my workflow is missing from the widget",
+      "our tooltip isn't visible",
     ],
     expect: { route: visible },
   },

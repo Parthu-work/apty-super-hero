@@ -201,11 +201,11 @@ export function runLauncher4x(input: Tool4xInput): GroupOutput {
   if (!item) {
     return collect(
       V,
-      notPublishedRows4x(
-        input.evidence,
-        { family: "LN4", noun: "launcher", file: "launcher.json" },
-        input.query,
-      ),
+      notPublishedRows4x(input, {
+        family: "LN4",
+        noun: "launcher",
+        file: "launcher.json",
+      }),
     );
   }
   const id = String(item.id);

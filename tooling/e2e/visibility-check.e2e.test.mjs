@@ -206,12 +206,12 @@ describe("visibility check, end to end", () => {
     await app.close();
   });
 
-  it("scans every workflow when none is named", async () => {
+  it("scans every workflow when asked about all of them", async () => {
     await connectClient();
     const { app, panel } = await panelOnApp();
     const before = model.requests.length;
 
-    await sendChat(panel, "my workflow is not visible in the widget");
+    await sendChat(panel, "my workflows are not visible in the widget");
 
     const card = panel.getByRole("region", {
       name: "Visibility check: every workflow",

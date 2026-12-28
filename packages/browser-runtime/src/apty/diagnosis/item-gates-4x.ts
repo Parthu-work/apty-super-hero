@@ -557,25 +557,34 @@ const SERVER_TOO: ReadonlySet<Item4x["family"]> = new Set([
 
 /**
  * Owner 3b-Q1: the item the SE named is in no row of its file, by the 4.x
- * workflow check's name rule. Only a file read decides; an unread one is the
- * no-data rule's (C14). Each file is the one the player loads for the kind
+ * workflow check's name rule, or none is named and the file has no row.
+ * Only a file read decides; an unread one is the no-data rule's (C14). Each
+ * file is the one the player loads for the kind
  * (`resolver.effects.ts:122-130`, `api/backend.ts:323-356`).
  */
 const MAX_LISTED = 5;
 
 export function notPublishedRows4x(
-  evidence: ClientEvidence,
+  {
+    evidence,
+    query,
+    symptoms,
+  }: { evidence: ClientEvidence; query?: string; symptoms: readonly string[] },
   g: Pick<Item4x, "family" | "noun"> & { file: string },
-  query: string | undefined,
   namesOf: (item: Rec) => string[] = flowNames,
 ): Finding[] {
   const wanted = query?.trim();
-  if (!wanted) return [];
+  // A question that may be about another kind says nothing of this one's empty file.
+  if (!wanted && symptoms.length > 1) return [];
   const file = fileOf(evidence, g.file);
   if (file.status !== "ok" && file.status !== "empty") return [];
   const items = records(file.json);
-  const matches = resolveFlows(items, wanted, namesOf);
-  const label = `“${wanted}” is in ${g.file}`;
+  if (!wanted && items.length > 0) return [];
+  const matches = wanted ? resolveFlows(items, wanted, namesOf) : [];
+  const label = wanted
+    ? `“${wanted}” is in ${g.file}`
+    : `${g.file} lists a ${g.noun}`;
+  const missing = wanted ? `No ${g.noun} named “${wanted}”` : `No ${g.noun}`;
   if (matches.length > 1) {
     // The group found no single item to check; saying nothing read as a pass.
     const names = matches
@@ -586,7 +595,7 @@ export function notPublishedRows4x(
         ruleId: `${g.family}-D-42` as RuleId,
         condition: "D-42",
         group: "Item",
-        subject: wanted,
+        subject: wanted ?? g.noun,
         label,
         status: "unknown",
         reason: `${matches.length} rows of ${g.file} match “${wanted}”: ${names.join(", ")}${matches.length > MAX_LISTED ? ", …" : ""}. Say which ${g.noun} you mean, and the check runs on it.`,
@@ -599,9 +608,11 @@ export function notPublishedRows4x(
     ruleId: `${g.family}-D-42` as RuleId,
     condition: "D-42",
     group: "Item" as const,
-    subject: wanted,
+    subject: wanted ?? g.noun,
     label,
-    evidence: [`${g.file}: ${items.length} row(s), none named “${wanted}”`],
+    evidence: [
+      `${g.file}: ${items.length} row(s)${wanted ? `, none named “${wanted}”` : ""}`,
+    ],
   };
   const publishing = publishing4x(evidence);
   if (SERVER_TOO.has(g.family) && publishing !== "on") {
@@ -612,8 +623,8 @@ export function notPublishedRows4x(
         candidate: true,
         reason:
           publishing === "off"
-            ? `No ${g.noun} named “${wanted}” is in ${g.file}, but this tenant's publishing flag is off, so the 4.x player can load its ${g.noun}s from the Assist server instead. Whether it is published there is NOT VERIFIED.`
-            : `${flagsUnread4x(g.file)} No ${g.noun} named “${wanted}” is in ${g.file}; whether it is published on the Assist server is NOT VERIFIED.`,
+            ? `${missing} is in ${g.file}, but this tenant's publishing flag is off, so the 4.x player can load its ${g.noun}s from the Assist server instead. Whether it is published there is NOT VERIFIED.`
+            : `${flagsUnread4x(g.file)} ${missing} is in ${g.file}; whether it is published on the Assist server is NOT VERIFIED.`,
       },
     ];
   }
@@ -621,7 +632,7 @@ export function notPublishedRows4x(
     {
       ...base,
       status: "fail",
-      reason: `No ${g.noun} named “${wanted}” is published in this environment: ${g.file} holds none.`,
+      reason: `${missing} is published in this environment: ${g.file} holds none.`,
       fix: `In 4.x Studio, publish the ${g.noun} to this environment (check its name), then reload.`,
     },
   ];

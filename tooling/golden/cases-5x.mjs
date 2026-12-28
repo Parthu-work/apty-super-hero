@@ -233,7 +233,11 @@ export const CASES_5X = [
                 toolId: workflowId(1),
                 stepId: w.files[STEPS_FILE][0].sourceId,
               },
-              metaData: { action: "START", frequency: "EVERY_TIME", delay: 0 },
+              metaData: {
+                action: "AUTO_TRIGGER",
+                frequency: "EVERY_TIME",
+                delay: 0,
+              },
             },
           },
         },
@@ -425,11 +429,22 @@ export const CASES_5X = [
     family: "Announcement",
     wordings: ANNOUNCEMENT,
     world: (w) => {
+      const box = { x: 0, y: 0, width: 0, height: 0 };
       item(w, "announcement.json").locales[0].contentJSON = {
+        ...box,
         rows: [
           {
+            ...box,
             columns: [
-              { ctas: { actions: [{ id: "done-1", actionType: "DONE" }] } },
+              {
+                ...box,
+                contentHTML: "<p>Help</p>",
+                ctas: {
+                  actions: [
+                    { id: itemId(40), actionType: "DONE", label: "Done" },
+                  ],
+                },
+              },
             ],
           },
         ],
@@ -439,7 +454,7 @@ export const CASES_5X = [
           announcements: [
             {
               id: itemId(4),
-              actionID: "done-1",
+              actionID: itemId(40),
               completionTime: "2026-10-01T10:00:00.000Z",
             },
           ],
@@ -455,7 +470,11 @@ export const CASES_5X = [
     wordings: ANNOUNCEMENT,
     world: (w) => {
       item(w, "announcement.json").locales = [
-        { locale: "fr", contentHTML: "<p>Bonjour</p>" },
+        {
+          ...item(w, "announcement.json").locales[0],
+          locale: "fr",
+          contentHTML: "<p>Bonjour</p>",
+        },
       ];
     },
     expect: candidate("AN5-A5-02"),
@@ -713,10 +732,20 @@ export const CASES_5X = [
   {
     id: "5x-generic-noun",
     family: "Names",
-    trap: "a generic noun is not an item's name",
+    trap: "a generic noun is not an item's name: with several published, it asks which one",
+    wordings: [
+      "my workflow is missing from the widget",
+      "a workflow is not visible in the widget",
+    ],
+    expect: { route: "which_item" },
+  },
+  {
+    id: "5x-generic-noun-one-published",
+    family: "Names",
+    trap: "a generic noun is not an item's name: the only one published is checked",
     wordings: [
       "the tooltip is not showing on the page",
-      "my workflow is missing from the widget",
+      "our tooltip isn't visible",
     ],
     expect: { route: visible },
   },

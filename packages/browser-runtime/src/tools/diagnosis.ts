@@ -13,6 +13,7 @@ import {
   readDaptyForTab,
 } from "../apty/diagnosis/dapty-sources.js";
 import {
+  itemOfModel,
   RUN_DIAGNOSIS,
   runPack,
   tabUrlOf,
@@ -34,6 +35,9 @@ const KIND_NAMES: [
   "dapty",
   ...(Object.keys(KINDS) as ContentKind[]),
 ];
+
+const isContentKind = (kind: string): kind is ContentKind =>
+  Object.hasOwn(KINDS, kind);
 
 /** @internal */
 export const runDiagnosisTool = tool({
@@ -76,6 +80,28 @@ export const runDiagnosisTool = tool({
     const runContext = (context as ToolRunContext)?.context;
     recordToolCall(runContext?.conversationId, RUN_DIAGNOSIS, { kind });
     const config = await getAptyIntegrationConfig();
+    const files = (names: readonly string[]) =>
+      readAptyFilesForTab(runContext, config.clientExtensionId, names);
+    const item =
+      name && isContentKind(kind)
+        ? await itemOfModel(
+            {
+              packId:
+                problem === "element-not-found"
+                  ? "element-not-found"
+                  : "content-not-visible",
+              kind,
+              name,
+            },
+            {
+              clientExtensionId: async () => config.clientExtensionId,
+              filesOf: async (_context, _extensionId, names) => files(names),
+            },
+            runContext,
+          )
+        : undefined;
+    if (item && "whichItem" in item) return item;
+    const query = item?.query;
     return runPack(
       kind === "dapty"
         ? { packId: "dapty-conversation" }
@@ -89,13 +115,13 @@ export const runDiagnosisTool = tool({
                 ? {
                     packId: "element-not-found",
                     kind,
-                    ...(name ? { query: name } : {}),
+                    ...(query ? { query } : {}),
                     ...(step ? { step } : {}),
                   }
                 : {
                     packId: "content-not-visible",
                     kind,
-                    ...(name ? { query: name } : {}),
+                    ...(query ? { query } : {}),
                     ...(language ? { language } : {}),
                   },
       config.clientExtensionId,
@@ -107,8 +133,7 @@ export const runDiagnosisTool = tool({
         dapty: () => readDaptyForTab(runContext, config.clientExtensionId),
         daptyFiles: () =>
           readDaptyFilesForTab(runContext, config.clientExtensionId),
-        files: (names) =>
-          readAptyFilesForTab(runContext, config.clientExtensionId, names),
+        files,
       },
     );
   },
