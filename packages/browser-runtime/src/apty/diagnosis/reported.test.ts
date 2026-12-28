@@ -25,7 +25,13 @@ describe("which of a symptom's opposite complaints is made", () => {
     ["S-STEP", "step 2 is in the middle of the screen", "misplaced"],
     ["S-STEP", "the balloon opens in the wrong place", "misplaced"],
     ["S-STEP", "step 2 is on the wrong element", undefined],
+    ["S-STEP", "the highlight stays on top of our dialog", "highlight-stays"],
+    ["S-STEP", "the workflow skips step 3", "skips"],
+    ["S-STEP", "clicking the launcher again closes the step", "relaunched"],
     ["S-TOOLTIP", "it is in the middle of the screen", undefined],
+    ["S-TOOLTIP", "the balloon is far from its icon", "away"],
+    ["S-TOOLTIP", "it opens in the wrong place", "away"],
+    ["S-VALIDATION", "the message is not next to the field", "away"],
   ] as const)("%s, '%s': %s", (symptom, message, reported) => {
     expect(reportedOf(message, [symptom])).toBe(reported);
   });

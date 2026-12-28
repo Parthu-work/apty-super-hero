@@ -55,7 +55,12 @@ function facts(
 async function checked(
   name: string,
   page: PageInputFacts | undefined,
-  options: { rules?: unknown[]; slow?: string[]; release?: string } = {},
+  options: {
+    rules?: unknown[];
+    only?: unknown[];
+    slow?: string[];
+    release?: string;
+  } = {},
 ) {
   const files = capture();
   if (options.rules)
@@ -63,6 +68,7 @@ async function checked(
       ...(files["rule.json"] as unknown[]),
       ...options.rules,
     ];
+  if (options.only) files["rule.json"] = options.only;
   const requests: unknown[] = [];
   const read = {
     ...evidenceFrom(files),
@@ -138,6 +144,42 @@ describe("segment and visibility rows decided on the page (SE flow WP5)", () => 
         '✗ Visibility rule "On a lead page" false: localStorage.page "account" is not "lead"',
     });
     expect(result.verdict.causes.map((c) => c.ruleId)).toContain("CNV-12");
+  });
+
+  it("decides a numeric rule as the installed release does, and says when a newer one would not", async () => {
+    const rules = (capture()["rule.json"] as Record<string, unknown>[]).map(
+      (rule) =>
+        rule.name === "On a lead page"
+          ? {
+              ...rule,
+              definition: {
+                type: "condition",
+                operator: "gt",
+                left: { kind: "var", source: "localStorage", key: "amount" },
+                right: { kind: "literal", value: "5" },
+              },
+            }
+          : rule,
+    );
+    const page = facts({ role: "sales", amount: "50" });
+    const on = async (release?: string) =>
+      (
+        await checked("Qualify a lead", page, {
+          only: rules,
+          ...(release ? { release } : {}),
+        })
+      ).result;
+    expect(gate(await on("5.2.5"), "visibility-rule")?.status).toBe("pass");
+    expect(gate(await on(), "visibility-rule")?.status).toBe("unknown");
+    const old = await on("5.2.4");
+    expect(gate(old, "visibility-rule")).toMatchObject({
+      status: "fail",
+      detail:
+        '✗ Visibility rule "On a lead page" false: localStorage.amount "50" is greater than "5", but this Client decides it the other way (it reads the numbers as dates)',
+    });
+    expect(old.verdict.causes.find((c) => c.ruleId === "CNV-12")?.fix).toBe(
+      "Update the Apty Client to 5.2.5 or newer: it decides this rule the right way.",
+    );
   });
 
   it("? says why a rule is not decided: storage the page does not allow to be read", async () => {

@@ -62,11 +62,28 @@ function toComparable(v: unknown): number | null {
   return null;
 }
 
+/** rc-5.2.5:packages/libs/shared/rules-engine/src/rule/compare.ts:115-124. */
+const DECIMAL_TEXT = /^[-+]?(\d+(\.\d*)?|\.\d+)(e[-+]?\d+)?$/i;
+
+function toPlainNumber(v: unknown): number | null {
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  if (typeof v !== "string" || !DECIMAL_TEXT.test(v.trim())) return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Before 5.2.5 the date parser reads "10" as a day in 2001; from it, two plain numbers are compared as numbers (:103-113). */
 function numbers(
   left: unknown,
   right: unknown,
   fn: (a: number, b: number) => boolean,
+  numbersFirst: boolean,
 ) {
+  if (numbersFirst) {
+    const a = toPlainNumber(left);
+    const b = toPlainNumber(right);
+    if (a !== null && b !== null) return fn(a, b);
+  }
   const a = toComparable(left);
   const b = toComparable(right);
   return a !== null && b !== null && fn(a, b);
@@ -89,6 +106,7 @@ export function compare(
   left: unknown,
   right: unknown,
   regex: (pattern: string, input: string) => RegexOutcome,
+  numbersFirst = false,
 ): Tri | "invalid" {
   switch (op) {
     case "eq":
@@ -110,13 +128,13 @@ export function compare(
         left.endsWith(typeof right === "string" ? right : String(right))
       );
     case "gt":
-      return numbers(left, right, (a, b) => a > b);
+      return numbers(left, right, (a, b) => a > b, numbersFirst);
     case "gte":
-      return numbers(left, right, (a, b) => a >= b);
+      return numbers(left, right, (a, b) => a >= b, numbersFirst);
     case "lt":
-      return numbers(left, right, (a, b) => a < b);
+      return numbers(left, right, (a, b) => a < b, numbersFirst);
     case "lte":
-      return numbers(left, right, (a, b) => a <= b);
+      return numbers(left, right, (a, b) => a <= b, numbersFirst);
     case "in":
       return isIn(left, right);
     case "notIn":

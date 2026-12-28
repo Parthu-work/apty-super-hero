@@ -1115,8 +1115,24 @@ const COMES_BACK =
   /\bcom(?:es|ing) back\b|\breappears?\b|\b(?:on|at|with|after) (?:every|each)\b|\bagain (?:on|at|with|after|every|each)\b/;
 const IN_THE_MIDDLE =
   /\bcent(?:red|ered|re|er)\b|\bmiddle\b|\bmisplaced\b|\bwrong (?:place|position|spot)\b|\bwrongly (?:placed|positioned)\b/;
+const AWAY =
+  /\b(?:far(?: away)? from|away from|off to the (?:side|left|right)|not (?:next to|near|beside|at|on) (?:the|its|our)|nowhere near|offset|shifted|detached|off by|jumps?|arrow|misplaced|wrong (?:place|position|spot)|wrongly (?:placed|positioned))\b/;
+const HIGHLIGHT_STAYS =
+  /\b(?:highlight\w*|spotlight|outline|(?:red|blue|orange|yellow|coloured|colored) (?:box|frame|border)|focus overlay)\b[^.?!]{0,60}\b(?:over|on top|above|stays?|remains?|still|covers?|through)\b/;
 const NOT_OPENING =
   /(?:\bnot|n't|\bnever)\s+(?:\w+\s+)?open(?:s|ing)?\b|\bclick(?:ing|ed|s)?\b[^.?!]{0,40}\bnothing\b|\bnothing happens\b/;
+
+const RELAUNCHED =
+  /\b(?:click|press|start|launch|open)\w*\b[^.?!]{0,40}\b(?:again|twice|(?:a |the )?second time)\b/;
+const PASSED_OVER =
+  /\b(?:skips?|skipped|skipping|passes over|jumps? over|jumped over|two steps)\b/;
+
+const drawnWrong = (lower: string): Reported | undefined =>
+  HIGHLIGHT_STAYS.test(lower)
+    ? "highlight-stays"
+    : AWAY.test(lower)
+      ? "away"
+      : undefined;
 
 /** Which of a symptom's opposite complaints the message makes. */
 export function reportedOf(
@@ -1127,7 +1143,7 @@ export function reportedOf(
   if (symptoms.includes("S-VALIDATION")) {
     return LETS_THROUGH.test(lower) && !CANNOT.test(lower)
       ? "not-blocking"
-      : undefined;
+      : drawnWrong(lower);
   }
   if (symptoms.includes("S-ANNOUNCE")) {
     const failing = NOT_HAPPENING.test(
@@ -1137,8 +1153,22 @@ export function reportedOf(
       ? "comes-back"
       : undefined;
   }
+  if (
+    RELAUNCHED.test(lower) &&
+    symptoms.some(
+      (s) => s === "S-LAUNCHER" || s === "S-LAUNCH" || s === "S-STEP",
+    )
+  ) {
+    return "relaunched";
+  }
   if (symptoms.includes("S-STEP")) {
-    return IN_THE_MIDDLE.test(lower) ? "misplaced" : undefined;
+    if (PASSED_OVER.test(lower)) return "skips";
+    return IN_THE_MIDDLE.test(lower) && !HIGHLIGHT_STAYS.test(lower)
+      ? "misplaced"
+      : drawnWrong(lower);
+  }
+  if (symptoms.includes("S-TOOLTIP") || symptoms.includes("S-LAUNCHER")) {
+    return drawnWrong(lower);
   }
   return symptoms.includes("S-KC") && NOT_OPENING.test(lower)
     ? "not-opening"
@@ -1171,6 +1201,7 @@ const STEP_PROBLEM = new RegExp(
     "\\b(?:stuck|hangs?|ends? early|wrong branch|broken|breaking|failing|failed)\\b[^.?!]{0,30}\\bstep\\b",
     STEP_NOT_SHOWN,
     WORKFLOW_ERROR,
+    HIGHLIGHT_STAYS.source,
   ].join("|"),
 );
 
@@ -1257,6 +1288,7 @@ const LOCALE_PROBLEM = new RegExp(
     `\\binstead of (?:the )?(?:${LANGUAGE_NAMES})\\b`,
     "\\blanguage (?:picker|selector|switcher|menu|list)\\b",
     "\\b(?:not|n't) (?:being )?translated\\b",
+    `\\bin (?:${LANGUAGE_NAMES})\\b[^.?!]{0,20}\\bnot\\b`,
     "\\btranslations?\\b[^.?!]{0,30}\\b(?:missing|wrong|not)\\b",
   ].join("|"),
 );

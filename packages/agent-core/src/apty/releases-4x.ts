@@ -130,6 +130,52 @@ export const NEW_TAB_FIX_FROM = "4.29.17";
 export const DISABLE_SETS_OFFSCREEN_FROM = "4.29.17";
 
 /**
+ * A launcher clicked while the step it starts is on screen does nothing
+ * (rc-4.29.19:player3.0/src/components/player-ui/body/content/tool-list/flows/flows.effects.ts:583-590).
+ * Before, the run starts over and a floating step is not drawn again
+ * (rc-4.29.18:player3.0/src/services/play-flow.service.ts:195-204).
+ */
+export const RELAUNCH_KEEPS_STEP_FROM = "4.29.19";
+
+/**
+ * A storage value on the way to a segment's key that is not JSON makes only
+ * that key miss (rc-4.29.11:player3.0/src/shared/helpers/localstorage.helper.ts:35-57).
+ * Before, it stops the detection of every segment
+ * (rc-4.29.10:player3.0/src/shared/helpers/localstorage.helper.ts:33-57,
+ * player3.0/src/components/tools-ui/segments/segments.effects.ts:56-73).
+ */
+export const BAD_STORAGE_VALUE_SKIPPED_FROM = "4.29.11";
+
+/**
+ * A change inside a shadow root starts a new look for the elements
+ * (rc-4.29.14:player3.0/src/services/dom-tracking.service.ts:487-493;
+ * rc-4.29.13:467-486 only watches the hosts it adds).
+ */
+export const SHADOW_CHANGES_READ_FROM = "4.29.14";
+
+/**
+ * A step's page event moves on from the step it was attached to
+ * (rc-4.29.9:player3.0/src/services/play-flow.service.ts:133-142). Before,
+ * a second event of the old element moves on from the step now on screen
+ * (rc-4.29.8:player3.0/src/services/play-flow.service.ts:133-139).
+ */
+export const STEP_EVENTS_KEEP_STEP_FROM = "4.29.9";
+
+/**
+ * The injected player puts itself in the frames when it starts and when one
+ * loads (rc-4.29.19:player3.0/src/services/common-services.ts:47-58;
+ * rc-4.29.18:23-31 only after the page changes).
+ */
+export const FRAMES_FILLED_AT_START_FROM = "4.29.19";
+
+/**
+ * The sideways scroll of a cross-origin frame is not added to an item's
+ * position (rc-4.29.20:player3.0/src/shared/helpers/element-identification.helpers.ts:307-311;
+ * rc-4.29.19:307-310 adds it).
+ */
+export const FRAME_SCROLL_NOT_ADDED_FROM = "4.29.20";
+
+/**
  * Widget SSO: only `development` has it
  * (bbb4cbc:player3.0/src/main.bootstrap.ts:186-197,
  * player3.0/src/background-scripts/send-request.ts:92-100); no

@@ -63,13 +63,19 @@ export type Excess = "people" | "pages" | "ended" | "often" | "script";
 /**
  * Which way the item goes wrong, where one symptom covers opposite
  * complaints: a validation that lets a wrong value through, an announcement
- * that comes back, knowledge content that does not open.
+ * that comes back, knowledge content that does not open, a balloon away from
+ * its element, a highlight that stays over the page, a step that goes when
+ * it is started again or one that is passed over.
  */
 export type Reported =
   | "not-blocking"
   | "comes-back"
   | "not-opening"
-  | "misplaced";
+  | "misplaced"
+  | "away"
+  | "highlight-stays"
+  | "relaunched"
+  | "skips";
 
 export interface GroupInputBase {
   evidence: ClientEvidence;

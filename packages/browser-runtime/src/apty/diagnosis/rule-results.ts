@@ -6,10 +6,13 @@
  * call.
  */
 import {
+  changedIn5x,
   rules as engine,
+  NUMBERS_COMPARED_FROM,
   type RegexOutcome,
   RULES_ISOLATED_FROM,
   releaseAtLeast,
+  UNSET_WINDOW_FROM,
 } from "@apty/agent-core";
 import { tabElementProbeOf } from "../element-probe.js";
 import {
@@ -108,6 +111,29 @@ function withPlayerResults(
   return { ...evaluation, results, player, connected };
 }
 
+function hasDefect(release: string | undefined, fixedIn: string): engine.Tri {
+  const change = changedIn5x(release, fixedIn);
+  return change === "unknown" ? "unknown" : change === "before";
+}
+
+function decidedByDefect(
+  pass: engine.PassResult,
+  fixed: engine.PassResult,
+): NonNullable<RuleEvaluation["defects"]> {
+  return Object.fromEntries(
+    Object.entries(pass.results).flatMap(([id, result]) => {
+      const other = fixed.results[id];
+      const by = (pass.traces[id] ?? []).flatMap((t) => t.defect ?? []);
+      return by.length > 0 &&
+        result !== other &&
+        result !== "unknown" &&
+        other !== "unknown"
+        ? [[id, [...new Set(by)]]]
+        : [];
+    }),
+  );
+}
+
 export async function withRuleResults(
   evidence: ClientEvidence,
   tabId: number | undefined,
@@ -163,12 +189,21 @@ export async function withRuleResults(
   const isolateInvalid = evidence.playerRelease
     ? releaseAtLeast(evidence.playerRelease, RULES_ISOLATED_FROM)
     : undefined;
-  const pass = engine.evaluatePass(
-    toEvaluate,
-    inputs,
-    (pattern, input) =>
-      outcomes.get(`${pattern}\u0000${input}`) ?? "unavailable",
-    { isolateInvalid: isolateInvalid === true },
+  const passWith = (defects: engine.PlayerDefects) =>
+    engine.evaluatePass(
+      toEvaluate,
+      inputs,
+      (pattern, input) =>
+        outcomes.get(`${pattern}\u0000${input}`) ?? "unavailable",
+      { isolateInvalid: isolateInvalid === true, defects },
+    );
+  const pass = passWith({
+    numbers: hasDefect(evidence.playerRelease, NUMBERS_COMPARED_FROM),
+    unset: hasDefect(evidence.playerRelease, UNSET_WINDOW_FROM),
+  });
+  const defects = decidedByDefect(
+    pass,
+    passWith({ numbers: false, unset: false }),
   );
   return {
     ...evidence,
@@ -191,6 +226,7 @@ export async function withRuleResults(
             }
           : {}),
         ...(pass.invalidRules ? { invalidRules: pass.invalidRules } : {}),
+        ...(Object.keys(defects).length > 0 ? { defects } : {}),
       },
       tabId === undefined ? undefined : await readPanel(tabId),
     ),

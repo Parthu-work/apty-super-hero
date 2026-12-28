@@ -21,6 +21,7 @@
 import { card5x } from "./cards-5x.js";
 import { jsonOf, makeGate, type Rec, records, text } from "./pack-kit.js";
 import { RESTRICTION_FIX, restriction5x } from "./restriction-5x.js";
+import { fixedInRelease } from "./rule-rows.js";
 import type { Group5x } from "./steps-5x.js";
 import type { Cause, ClientEvidence, GateResult, LoadedFile } from "./types.js";
 
@@ -187,6 +188,7 @@ export function autoTriggerGroup5x(
     const ruleName = ruleEval?.names[trigger.ruleId] ?? trigger.ruleId;
     const result = ruleEval?.results[trigger.ruleId];
     if (result === false) {
+      const fixedIn = fixedInRelease(ruleEval, trigger.ruleId);
       const summary = `The auto-trigger rule "${ruleName}" of "${name}" is false on this page, so it does not start.`;
       gates.push(
         gate(
@@ -203,7 +205,9 @@ export function autoTriggerGroup5x(
           "AT5-02",
           { rule: ruleName, name },
           summary,
-          "Check the rule's conditions against this page and user, and publish.",
+          fixedIn
+            ? `Update the Apty Client to ${fixedIn} or newer: it decides this rule the right way.`
+            : "Check the rule's conditions against this page and user, and publish.",
         ),
       );
     } else if (result === true) {
