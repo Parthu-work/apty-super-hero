@@ -66,6 +66,22 @@ describe("topicHintedIn", () => {
   });
 });
 
+describe("a request to read Studio's logs", () => {
+  it.each([
+    "show apty studio's service worker logs",
+    "Can you get the Studio console errors?",
+  ])("is left to the tools that read them: %s", (message) => {
+    expect(handoffIn(message)).toBeUndefined();
+  });
+
+  it.each([
+    "studio logs me out every ten minutes",
+    "Studio shows an error when I check the logs and then save",
+  ])("is not what a failure there is: %s", (message) => {
+    expect(handoffIn(message)?.id).toBe("STUDIO_SESSION");
+  });
+});
+
 describe("topicsBeside", () => {
   it.each([
     [
