@@ -472,19 +472,31 @@ describe("size limits (D10)", () => {
   const huge: Values = {};
   for (let i = 0; i < 100_000; i++) huge[`row-key-${i}-${i % 7}`] = 1;
 
-  it("classifies an attribute with 100,000 values quickly", () => {
+  /** The best of several runs, so a pause or a cold start is not counted. */
+  const bestTimeToClassify = (count: number, runs: number) => {
     const policy = noisePolicy();
+    const values = Object.entries(huge).slice(0, count);
     const flats = [
       run("initial", profile({})),
       run("after-reload", profile({})),
     ].map((r) => flattenRun(r, policy));
-    for (const flat of flats)
-      flat.attributes.set("data-key", new Map(Object.entries(huge)));
-    const started = performance.now();
-    const diff = diffPageRuns(flats, policy);
-    const classified = classifyPage("p", "p", flats, diff, policy);
-    expect(classified.items).toHaveLength(100_000);
-    expect(performance.now() - started).toBeLessThan(5_000);
+    for (const flat of flats) flat.attributes.set("data-key", new Map(values));
+    let best = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < runs; i++) {
+      const started = performance.now();
+      const diff = diffPageRuns(flats, policy);
+      const classified = classifyPage("p", "p", flats, diff, policy);
+      best = Math.min(best, performance.now() - started);
+      expect(classified.items).toHaveLength(count);
+    }
+    return best;
+  };
+
+  it("classifies 100,000 values of an attribute in time that grows with their number, not its square", () => {
+    const small = bestTimeToClassify(10_000, 5);
+    const large = bestTimeToClassify(100_000, 2);
+    // Ten times the values: about 11 times the work, and 100 if it were quadratic.
+    expect(large / small).toBeLessThan(30);
   });
 
   it("keeps the most frequent values within the cap and reports what it cut", () => {
