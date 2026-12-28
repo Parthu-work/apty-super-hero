@@ -98,7 +98,7 @@ const KIND_WORDS: Array<[ContentKind, RegExp]> = [
   ],
 ];
 
-const KIND_NOUN =
+export const KIND_NOUN =
   "(?:work)?flows?|tool-?tips?|launchers?|announcements?|validations?|checklists?";
 
 const NOT_VISIBLE = new RegExp(
@@ -1678,6 +1678,10 @@ export function lookOf(message: string): Look {
     ...(THEME_CHANGED.test(lower) ? { changed: true as const } : {}),
   };
 }
+
+/** The kind of item a message names, if any. */
+export const itemKindIn = (message: string): ContentKind | undefined =>
+  kindIn(message.toLowerCase());
 
 /** Whether the message names a kind of item. */
 export const hasKindWord = (message: string): boolean =>

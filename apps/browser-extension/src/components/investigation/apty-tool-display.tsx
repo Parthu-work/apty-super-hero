@@ -37,6 +37,7 @@ import { isLookupResult, LookupCard } from "./lookup-card";
 import { isNoAiKeyOutput, NoAiKeyCard } from "./no-ai-key-card";
 import { evidenceIdOf, ResponseBodyViewer } from "./response-body-viewer";
 import { SelectorAnalysisDisplay } from "./selector-analysis-display";
+import { AlsoAsked, TakenAsNote } from "./turn-notes";
 import { isWhichItemOutput, WhichItemDisplay } from "./which-item-display";
 
 export function AptyToolDisplay(props: ToolDisplaySlotProps) {
@@ -44,11 +45,21 @@ export function AptyToolDisplay(props: ToolDisplaySlotProps) {
   if (typeof siteKey === "string") {
     return (
       <OtherSiteFold siteKey={siteKey}>
-        <ToolDisplay {...props} />
+        <Turn {...props} />
       </OtherSiteFold>
     );
   }
-  return <ToolDisplay {...props} />;
+  return <Turn {...props} />;
+}
+
+function Turn(props: ToolDisplaySlotProps) {
+  return (
+    <>
+      <TakenAsNote {...props} />
+      <ToolDisplay {...props} />
+      <AlsoAsked {...props} />
+    </>
+  );
 }
 
 function isAskDaptyRetryOutput(

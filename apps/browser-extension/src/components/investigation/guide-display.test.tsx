@@ -147,3 +147,19 @@ describe("what is not checked here", () => {
     expect(screen.queryByTestId("handoff-card")).toBeNull();
   });
 });
+
+describe("a message in its conversation", () => {
+  it("shows the full question of a follow-up, and asks the other problem as a question of its own", () => {
+    const other = "the Owner help tooltip shows twice";
+    const sendMessage = show(
+      "guided_picker",
+      { query: QUESTION, takenAs: "the widget is missing", alsoAsked: [other] },
+      guideOutput([]),
+    );
+    expect(screen.getByTestId("taken-as")).toHaveTextContent(
+      "the widget is missing",
+    );
+    press(other);
+    expect(sendMessage).toHaveBeenCalledWith(other);
+  });
+});
