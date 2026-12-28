@@ -354,6 +354,10 @@ export interface OutOfReach {
   hint?: true;
 }
 
+/** "Show Apty Studio's service worker logs": the Agent has tools for that. */
+const ASKS_TO_READ_LOGS =
+  /^\s*(?:please |can you |could you |i (?:want|need) to )*(?:show|get|read|check|list|fetch|pull|see|look (?:at|in|into|through)|open|display)\b[^.?!]{0,60}\b(?:logs?|console(?: \w+)?|service[- ]worker(?: \w+)?|diagnostics?)\s*[.?!]*$/;
+
 /** The topic of a message in lower case with its item names left out, or undefined when a page can be checked. */
 export function outOfReach(lower: string): OutOfReach | undefined {
   const wording = withoutProvenance(lower);
@@ -369,6 +373,9 @@ export function outOfReach(lower: string): OutOfReach | undefined {
     if (!said || (onPage && !saysItself(id))) continue;
     if (id === "ADMIN_ACCESS" && isAboutOwnScript(wording)) continue;
     const rest = `${wording.slice(0, said.index)} ${wording.slice(said.index + said[0].length)}`;
+    if (id === "STUDIO_SESSION" && ASKS_TO_READ_LOGS.test(wording)) {
+      return { id, hint: true };
+    }
     if (fails.test(rest) || fails.test(said[0])) return { id };
     hint ??= id;
   }
