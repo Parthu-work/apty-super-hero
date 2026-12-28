@@ -172,4 +172,12 @@ describe("videos", () => {
       opened("https://www.youtube.com/watch?v=abcdefgh", "not-opening"),
     ).toEqual([]);
   });
+
+  it.each([
+    "https://intranet.example/play?from=youtube.com/shorts/abcdefgh",
+    "https://notyoutube.com/shorts/abcdefgh",
+    "https://youtube.com.example/embed/abcdefgh",
+  ])("does not take a link of another site for YouTube's: %s", (url) => {
+    expect(opened(url, "not-opening")).toEqual([]);
+  });
 });
