@@ -162,6 +162,8 @@ describe("by keyboard alone", () => {
     const { app, panel } = await openPanel("/form.html");
     model.script(() => ({ text: "RESULT: the form has one field" }));
     await chatAndWait(panel, "count the form fields");
+    // While the reply still ends, New chat asks first whether to stop it.
+    await panel.getByRole("button", { name: "Send", exact: true }).waitFor();
     await panel.evaluate(() => document.activeElement?.blur());
     await tabTo(panel, "New chat");
     await panel.keyboard.press("Enter");
