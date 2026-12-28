@@ -51,6 +51,46 @@ describe("CaseResult (WP10)", () => {
     expect((await axe.run(container)).violations).toEqual([]);
   });
 
+  it("ends a case with no cause in what is fine, why a row is open, and the next step", () => {
+    const row = {
+      id: "a",
+      group: "Load" as const,
+      label: "loaded",
+      status: "pass" as const,
+      source: "agent" as const,
+      version: "4.x" as const,
+    };
+    render(
+      <CaseResult
+        result={{
+          ...base,
+          status: "clear",
+          issues: [],
+          notChecked: ["Its rule"],
+          leftToDo: "Reload the page.",
+          rows: [
+            row,
+            { ...row, id: "b", group: "Rules", label: "one rule" },
+            { ...row, id: "c", group: "Rules", label: "other", status: "fail" },
+            {
+              ...row,
+              id: "d",
+              group: "Audience",
+              label: "Its rule",
+              status: "unknown",
+              reason: "It reads the cookie.",
+            },
+          ],
+        }}
+      />,
+    );
+    expect(screen.getByText("Checked and fine: Load.")).toBeTruthy();
+    expect(screen.getByText("Reload the page.")).toBeTruthy();
+    expect(screen.getByText("Its rule").closest("li")?.textContent).toBe(
+      "Its rule: It reads the cookie.",
+    );
+  });
+
   it("names each of the other outcomes and the no-data reason", () => {
     const { rerender } = render(
       <CaseResult

@@ -136,6 +136,9 @@ export interface IntakeInput {
 const PAGE_REASONS: ReadonlySet<string> = new Set<IntakePageReason>([
   "no-tab",
   "not-readable",
+  "restricted-page",
+  "page-blocked",
+  "page-error",
   "no-apty",
   "no-config",
   "client-config-unreadable",

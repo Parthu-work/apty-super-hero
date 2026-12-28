@@ -281,6 +281,7 @@ export {
   type CaseStatus,
   changedRows,
 } from "./case-run/aggregate.js";
+export { groupsFine, hidesTheRest, leftToDo } from "./case-run/left-to-do.js";
 export {
   type AreaStatus,
   type ChecklistRow,
@@ -291,6 +292,7 @@ export {
   rowSummary,
   withRow,
 } from "./case-run/rows.js";
+export { type Fixer, whoFixes } from "./case-run/who-fixes.js";
 export { STORE_BUILD } from "./config/build-flags.js";
 export {
   type AiDestination,

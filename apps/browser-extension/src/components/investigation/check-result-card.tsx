@@ -11,6 +11,7 @@ import {
   type KbAptyVersion,
   kbCardUrl,
   type VersionNote,
+  whoFixes,
 } from "@apty/agent-core";
 import type {
   Cause,
@@ -728,7 +729,12 @@ const FAILURE_KEY: Record<string, TranslationKey> = {
   no_page: "checkPack.failure.no_page",
   audit_error: "checkPack.failure.audit_error",
   no_frame_answered: "checkPack.failure.no_frame_answered",
+  no_tab: "checkPack.failure.no_tab",
   no_apty_on_page: "checkPack.failure.no_apty_on_page",
+  page_restricted: "checkPack.failure.page_restricted",
+  page_blocked: "checkPack.failure.page_blocked",
+  page_error: "checkPack.failure.page_error",
+  page_unreadable: "checkPack.failure.page_unreadable",
   content_host_not_allowed: "checkPack.failure.content_host_not_allowed",
   apty_files_unread: "checkPack.failure.apty_files_unread",
 };
@@ -809,7 +815,7 @@ function headline(t: Translate, result: DiagnosisResult, kind: string) {
 }
 
 function causeText(t: Translate, cause: Cause, kind: string) {
-  const ruleKeys = CAUSE_TEXT[cause.ruleId];
+  const ruleKeys = cause.asWritten ? undefined : CAUSE_TEXT[cause.ruleId];
   const variant = cause.params.variant;
   const keys =
     (typeof variant === "string" ? ruleKeys?.variants?.[variant] : undefined) ??
@@ -926,6 +932,7 @@ function CauseItem({
 }) {
   const t = useCheckText();
   const text = causeText(t, cause, kind);
+  const who = whoFixes(cause.fix);
   return (
     <li className="space-y-1.5 rounded-md border border-border bg-card p-2.5">
       <p className="text-sm font-medium text-foreground">{text.summary}</p>
@@ -933,6 +940,11 @@ function CauseItem({
         <span className="font-medium">{t("checkPack.fix")}: </span>
         {text.fix}
       </p>
+      {who && (
+        <p className="text-xs text-muted-foreground">
+          {t("caseResult.who", { who: t(`caseResult.fixer.${who}`) })}
+        </p>
+      )}
       {cause.evidence.length > 0 && (
         <div>
           <p className="text-xs text-muted-foreground">
@@ -1476,7 +1488,14 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
                           })
                         : t("checkPack.titleGeneric");
   const blockedRows = scan?.rows.filter((r) => r.blockers.length > 0) ?? [];
-  const summary = headline(t, result, kind);
+  // Where the case above names the causes, the item's own check adds nothing.
+  const ledByCase =
+    verdict.causes.length === 0 &&
+    result.caseRun !== undefined &&
+    ((verdict.status === "cause_found" && result.caseRun.issues.length > 0) ||
+      (verdict.status === "candidates" &&
+        result.caseRun.status === "candidates"));
+  const summary = ledByCase ? undefined : headline(t, result, kind);
   // Recording the chat is what to do when it was not observed or not answered.
   const canRecord =
     result.dapty !== undefined &&
@@ -1530,15 +1549,19 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
       {/* The item's own cause leads; the case's other findings follow it. */}
       {!leadsWithCause && caseSection}
 
-      <p className="text-sm text-foreground" data-testid="verdict-result">
-        {summary}
-      </p>
+      {summary && (
+        <p className="text-sm text-foreground" data-testid="verdict-result">
+          {summary}
+        </p>
+      )}
       {result.itemRules && <ItemRulesSection itemRules={result.itemRules} />}
 
       <div className="space-y-2" data-testid="verdict-what-to-do">
-        <h4 className="text-xs font-medium text-muted-foreground">
-          {t("checkPack.whatToDo")}
-        </h4>
+        {!ledByCase && (
+          <h4 className="text-xs font-medium text-muted-foreground">
+            {t("checkPack.whatToDo")}
+          </h4>
+        )}
         {verdict.causes.length > 0 && (
           <ul className="space-y-1">
             {verdict.causes.map((cause, index) => (
@@ -1572,7 +1595,13 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
         {verdict.nextCheck && (
           <p className="text-sm text-foreground">
             <span className="font-medium">{t("checkPack.nextCheck")}: </span>
-            {t(`checkPack.next.${verdict.nextCheck}`)}
+            {t(
+              `checkPack.next.${
+                verdict.nextCheck === "sendSupport" && result.caseRun?.leftToDo
+                  ? "sendSupportAfter"
+                  : verdict.nextCheck
+              }`,
+            )}
             {verdict.stepWait &&
               ` ${t("checkPack.stepWait", { wait: verdict.stepWait })}`}
           </p>
@@ -1721,7 +1750,7 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
         sessionId={sessionId}
         copyBody={[
           supportClean(title),
-          supportClean(summary),
+          supportClean(summary ?? verdict.headline),
           ...verdict.causes.map(
             (cause) =>
               `${t("checkPack.fix")}: ${supportClean(causeText(t, cause, kind).fix)}`,

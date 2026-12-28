@@ -23,6 +23,7 @@ import { CASES_LAYERS } from "./cases-layers.mjs";
 import { CASES_LOOK } from "./cases-look.mjs";
 import { CASES_MIGRATION } from "./cases-migration.mjs";
 import { CASES_RELEASES } from "./cases-releases.mjs";
+import { CASES_STEP_BUTTONS } from "./cases-step-buttons.mjs";
 
 export const CASES = [
   ...CASES_4X,
@@ -30,6 +31,7 @@ export const CASES = [
   ...CASES_MIGRATION,
   ...CASES_RELEASES,
   ...CASES_LAYERS,
+  ...CASES_STEP_BUTTONS,
   ...CASES_LOOK,
   ...CASES_HANDOFFS,
   ...CASES_HOW_TO,

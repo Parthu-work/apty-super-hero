@@ -274,7 +274,9 @@ export async function runCase(
     // The not-checked rows sit in a closed <details>, which innerText skips.
     notChecked: await card
       .locator('[data-testid="case-result"] details li')
-      .evaluateAll((items) => items.map((li) => li.textContent ?? "")),
+      .evaluateAll((items) =>
+        items.map((li) => (li.querySelector("span") ?? li).textContent ?? ""),
+      ),
     ran: await page.evaluate(() => window.__ran),
   };
   recordBudget(message, title, out);

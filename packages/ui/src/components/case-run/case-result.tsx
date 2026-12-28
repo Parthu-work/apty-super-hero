@@ -1,8 +1,14 @@
-import type { CaseCause, CaseRunResult } from "@apty/agent-core";
+import {
+  type CaseCause,
+  type CaseRunResult,
+  groupsFine,
+  whoFixes,
+} from "@apty/agent-core";
 import { CircleCheck, CircleHelp, CircleX, RefreshCw } from "lucide-react";
 import { useTranslation } from "../../i18n/context";
 import { Button } from "../ui/button";
 import { Card, CardContent } from "../ui/card";
+import { GROUP_KEY } from "./checklist-row";
 import { IssueMark, type MarkIssue } from "./issue-mark";
 
 export interface CaseResultProps {
@@ -32,6 +38,13 @@ function headerKey(result: CaseRunResult, besides: boolean | undefined) {
   return HEADER_KEY[result.status];
 }
 
+const reasonOf = (result: CaseRunResult, label: string) => {
+  const reason = result.rows.find(
+    (row) => row.status === "unknown" && row.label === label,
+  )?.reason;
+  return reason ? `: ${reason}` : "";
+};
+
 function CauseList({
   causes,
   changed,
@@ -44,39 +57,47 @@ function CauseList({
   const { t } = useTranslation();
   return (
     <ol className="space-y-2">
-      {causes.map((cause) => (
-        <li
-          key={`${cause.ruleId}:${cause.subject}`}
-          data-rule-id={cause.ruleId}
-          className="rounded-md border border-border p-2 text-sm"
-        >
-          <p className="break-words">{cause.summary}</p>
-          {cause.evidence.length > 0 && (
-            <ul className="mt-1 text-xs text-muted-foreground">
-              {cause.evidence.map((line) => (
-                <li key={line} className="break-words">
-                  {line}
-                </li>
-              ))}
-            </ul>
-          )}
-          {cause.fix && (
-            <p className="mt-1">
-              <span className="font-medium">{t("caseResult.fix")}: </span>
-              {cause.fix}
-            </p>
-          )}
-          <p className="mt-1 text-xs text-muted-foreground">
-            {cause.ruleId}
-            {changed.has(cause.ruleId) && (
-              <span className="ml-2 font-medium">
-                {t("caseResult.changed")}
-              </span>
+      {causes.map((cause) => {
+        const who = whoFixes(cause.fix);
+        return (
+          <li
+            key={`${cause.ruleId}:${cause.subject}`}
+            data-rule-id={cause.ruleId}
+            className="rounded-md border border-border p-2 text-sm"
+          >
+            <p className="break-words">{cause.summary}</p>
+            {cause.fix && (
+              <p className="mt-1">
+                <span className="font-medium">{t("caseResult.fix")}: </span>
+                {cause.fix}
+              </p>
             )}
-          </p>
-          {onMark && <IssueMark ruleId={cause.ruleId} onMark={onMark} />}
-        </li>
-      ))}
+            {who && (
+              <p className="text-xs text-muted-foreground">
+                {t("caseResult.who", { who: t(`caseResult.fixer.${who}`) })}
+              </p>
+            )}
+            {cause.evidence.length > 0 && (
+              <ul className="mt-1 text-xs text-muted-foreground">
+                {cause.evidence.map((line) => (
+                  <li key={line} className="break-words">
+                    {line}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="mt-1 text-xs text-muted-foreground">
+              {cause.ruleId}
+              {changed.has(cause.ruleId) && (
+                <span className="ml-2 font-medium">
+                  {t("caseResult.changed")}
+                </span>
+              )}
+            </p>
+            {onMark && <IssueMark ruleId={cause.ruleId} onMark={onMark} />}
+          </li>
+        );
+      })}
     </ol>
   );
 }
@@ -100,6 +121,7 @@ export function CaseResult({
       : result.status === "clear"
         ? CircleCheck
         : CircleHelp;
+  const fine = groupsFine(result.rows);
   const changedRules = new Set(
     (result.changed ?? []).flatMap((id) => {
       const row = result.rows.find((r) => r.id === id);
@@ -125,6 +147,26 @@ export function CaseResult({
         )}
         {result.status === "no_data" && result.noDataReason && (
           <p className="text-sm text-muted-foreground">{result.noDataReason}</p>
+        )}
+        {result.hidesTheRest && (
+          <p className="text-sm">
+            {t("caseResult.hidesTheRest", { cause: result.hidesTheRest })}
+          </p>
+        )}
+        {result.leftToDo && fine.length > 0 && (
+          <p className="text-sm text-muted-foreground">
+            {t("caseResult.fine", {
+              groups: fine
+                .map((group) => t(`checklist.group.${GROUP_KEY[group]}`))
+                .join(", "),
+            })}
+          </p>
+        )}
+        {result.leftToDo && (
+          <p className="text-sm">
+            <span className="font-medium">{t("caseResult.leftToDo")}: </span>
+            {result.leftToDo}
+          </p>
         )}
         {result.issues.length > 0 && (
           <CauseList
@@ -153,7 +195,10 @@ export function CaseResult({
             </summary>
             <ul className="mt-1 list-disc pl-5 text-xs text-muted-foreground">
               {result.notChecked.map((label) => (
-                <li key={label}>{label}</li>
+                <li key={label}>
+                  <span>{label}</span>
+                  {reasonOf(result, label)}
+                </li>
               ))}
             </ul>
           </details>

@@ -297,6 +297,10 @@ export type RuleId =
   | "SEL-17"
   | "SEL-18"
   | "SEL-19"
+  | "SB4-02"
+  | "SB4-01"
+  | "SB5-02"
+  | "SB5-01"
   | "LAY4-04"
   | "LAY4-03"
   | "LAY4-02"
@@ -944,6 +948,8 @@ export interface Cause {
   summary: string;
   fix: string;
   evidence: string[];
+  /** The summary and fix are shown as they are: a case's cause carries no values for the card's own text. */
+  asWritten?: true;
 }
 
 export type VerdictStatus =

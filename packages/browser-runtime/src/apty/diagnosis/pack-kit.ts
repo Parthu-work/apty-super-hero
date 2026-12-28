@@ -284,7 +284,12 @@ export function looks4x(evidence: ClientEvidence): boolean {
  * Agent never contacts the Client, so a failure names the page or the host.
  */
 export const OWN_READ_FAILURES: ReadonlySet<string> = new Set([
+  "no_tab",
   "no_apty_on_page",
+  "page_restricted",
+  "page_blocked",
+  "page_error",
+  "page_unreadable",
   "content_host_not_allowed",
   "apty_files_unread",
 ]);

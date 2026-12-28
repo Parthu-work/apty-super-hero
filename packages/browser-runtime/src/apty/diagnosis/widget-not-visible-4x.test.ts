@@ -93,6 +93,21 @@ describe("widget-not-visible for a 4.x tenant (K14, checked against apty-assist 
     });
   });
 
+  it("W4X-01 needs the player's own request to have failed: the Agent's says nothing of it", () => {
+    const failed = withFile(files4x(), {
+      name: "app-urls.json",
+      status: "failed",
+    });
+    expect(causes(diagnoseWidgetNotVisible4x(failed, UAT_PAGE))).toEqual([
+      "W4X-01",
+    ]);
+    const own = diagnoseWidgetNotVisible4x(
+      { ...failed, fromCdn: true },
+      UAT_PAGE,
+    );
+    expect(own.verdict).toMatchObject({ status: "no_data", causes: [] });
+  });
+
   it("W4X-01: app-urls.json is an empty list: no application is published", () => {
     const result = diagnoseWidgetNotVisible4x(
       files4x((f) => {

@@ -45,6 +45,10 @@ export interface CaseRunResult {
   rows: ChecklistRow[];
   /** Why Apty's data could not be read, for `no_data`. */
   noDataReason?: string;
+  /** The cause that hides the others: with it, nothing of Apty shows here. */
+  hidesTheRest?: string;
+  /** With no cause found: the step most likely to show it. */
+  leftToDo?: string;
   /** Row ids whose status differs from the previous run of the case (Re-check). */
   changed?: string[];
   /** The SE's question as the chat shows it (masked), so Re-check can ask it again. */

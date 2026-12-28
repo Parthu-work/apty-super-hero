@@ -9,13 +9,16 @@ import {
   clientRelease4x,
   disabledRules,
   ENABLED_SYMPTOMS,
+  groupsFine,
   groupsForVersion,
+  hidesTheRest,
   type Intake,
   type IntakeIds,
   isLocalAnswer,
   KB_NO_CARD_INSTRUCTION,
   type LocalAnswer,
   type LocalResponder,
+  leftToDo,
   namedFileVersion,
   pausedCaseRun,
   pausedRow,
@@ -207,6 +210,7 @@ import {
   resolveItems,
   withNamedAs,
 } from "./pack-kit.js";
+import { NO_PLAYER_HERE } from "./page-match-5x.js";
 import { diagnosePageReadiness } from "./page-readiness.js";
 import { withPolicyPauses } from "./paused-rules.js";
 import { withRegexOutcomes } from "./regex-outcomes.js";
@@ -307,7 +311,8 @@ export const NEXT_CHECK_TEXT: Record<NextCheck, string> = {
   reload: "Reload the problem page, then check again.",
   readStatus:
     "An empty list has several causes (nothing published here, a failed load, a failed schema check): read its status code and the Console next.",
-  fixRequest: "Fix the failing request first.",
+  fixRequest:
+    "Open the file's address on this computer (DevTools → Network, filter tenant-). If it doesn't open, the content host is blocked or down here: IT can allow it. If it opens, reload the page and check again.",
   waitForLoad: "Wait for the page to finish loading, then check again.",
   denyList:
     "Remove the entry from Settings > Data handling > body deny list to let this file be checked.",
@@ -3686,14 +3691,6 @@ async function runCaseRoute(
   );
 }
 
-/** The widget check's causes that no player can start on this address. */
-const NO_PLAYER_HERE: ReadonlySet<RuleId> = new Set([
-  "WNV-00",
-  "WNV-01",
-  "WNV-02",
-  "WNV-03",
-]);
-
 /**
  * The widget check read the files and found nothing, and the page shows the
  * cause: the answer leads with that cause, never with "no issue".
@@ -3741,9 +3738,145 @@ function withFoundBeside(
   };
 }
 
+/** What a case that found nothing says: what is fine, what was not decided and why, and what to do. */
+function endingText(caseRun: CaseRunResult): string[] {
+  const fine = groupsFine(caseRun.rows);
+  const open = caseRun.rows.filter(
+    (row) => row.status === "unknown" && caseRun.notChecked.includes(row.label),
+  );
+  return [
+    ...(fine.length > 0 ? [`Checked and fine: ${fine.join(", ")}.`] : []),
+    ...open.map(
+      (row) =>
+        `Not decided: ${row.label}${row.reason ? `. ${row.reason}` : ""}`,
+    ),
+    `Do this next: ${caseRun.leftToDo ?? ""}`,
+  ];
+}
+
+/** What the item's own check could not read: still open whatever cause the case names. */
+const READS_OPEN: ReadonlySet<NextCheck> = new Set([
+  "flagsUnread4x",
+  "evidence4x",
+  "fileNotRead",
+]);
+
+/**
+ * The item's own check found no cause and the case did, or the case is what
+ * checks the item in this version: the verdict follows the case, so the
+ * answer never says both "cause found" and "no cause". The case given is the
+ * one shown, with its texts already masked.
+ */
+function ledByCase(
+  settled: { result: DiagnosisResult; transcript: string },
+  { status, issues, candidates, noDataReason }: CaseRunResult,
+  policy: ReturnType<typeof currentValuePolicy>,
+): { result: DiagnosisResult; transcript: string } {
+  const { verdict } = settled.result;
+  if (status === "no_data" && verdict.nextCheck === "caseOnPage4x") {
+    const result = {
+      ...settled.result,
+      gates: settled.result.gates.filter((g) => g.reason !== "version4x"),
+      verdict: {
+        ...verdict,
+        status: "no_data" as const,
+        headline: noDataReason ?? "Apty's files could not be read.",
+        nextCheck: "fixRequest" as const,
+      },
+    };
+    return {
+      result,
+      transcript: applyResultPrivacy(transcriptOf(result), policy) as string,
+    };
+  }
+  const blocker = hidesTheRest(issues);
+  if (
+    blocker &&
+    verdict.causes.length > 0 &&
+    !verdict.causes.some((c) => c.ruleId === blocker.ruleId)
+  ) {
+    const lead: Cause = {
+      ruleId: blocker.ruleId as RuleId,
+      cardPageId: blocker.cardPageId ?? "",
+      params: {},
+      summary: blocker.summary,
+      fix: blocker.fix,
+      evidence: blocker.evidence,
+      asWritten: true,
+    };
+    const result = {
+      ...settled.result,
+      verdict: {
+        ...verdict,
+        headline: lead.summary,
+        causes: [lead, ...verdict.causes],
+      },
+    };
+    return {
+      result,
+      transcript: applyResultPrivacy(transcriptOf(result), policy) as string,
+    };
+  }
+  const byCase = verdict.nextCheck === "caseOnPage4x";
+  if (
+    verdict.causes.length > 0 ||
+    status === "no_data" ||
+    !(byCase || verdict.status === "no_cause_in_data" || status === "issues") ||
+    verdict.status === "no_data" ||
+    settled.result.scan ||
+    settled.result.rulesAsked ||
+    (verdict.status === "out_of_scope" && !byCase)
+  ) {
+    return settled;
+  }
+  const { nextCheck, ...rest } = verdict;
+  const kept = (keeps: boolean) =>
+    nextCheck && !byCase && keeps ? { nextCheck } : {};
+  const lead = {
+    issues: {
+      ...rest,
+      ...kept(
+        READS_OPEN.has(nextCheck as NextCheck) ||
+          (candidates.length > 0 && nextCheck !== "sendSupport"),
+      ),
+      status: "cause_found" as const,
+      headline: issues[0]?.summary ?? verdict.headline,
+    },
+    candidates: {
+      ...rest,
+      ...kept(nextCheck !== "sendSupport"),
+      status: "candidates" as const,
+      headline: "Nothing certain in the files. These causes are possible:",
+    },
+    clear: {
+      ...(byCase ? rest : verdict),
+      status: "no_cause_in_data" as const,
+      headline: byCase ? "No cause in the files." : verdict.headline,
+    },
+  }[status];
+  const result = {
+    ...settled.result,
+    verdict: lead,
+    gates: byCase
+      ? settled.result.gates.filter((g) => g.reason !== "version4x")
+      : settled.result.gates,
+  };
+  const listed = [...issues, ...candidates].map(
+    (c) =>
+      `- ${c.kind === "issue" ? "Cause" : "Possible cause"} [${c.ruleId}] ${c.summary}${c.fix ? ` Fix: ${c.fix}` : ""}`,
+  );
+  return {
+    result,
+    transcript: [
+      applyResultPrivacy(transcriptOf(result), policy) as string,
+      ...listed,
+    ].join("\n"),
+  };
+}
+
 /** The check's own answer with the case beside it, kept as the conversation's last case. */
 function withCaseRun(
-  settled: { result: DiagnosisResult; transcript: string },
+  checked: { result: DiagnosisResult; transcript: string },
   caseRun: CaseRunResult,
   input: string,
   versionNotes: readonly VersionNote[],
@@ -3751,23 +3884,35 @@ function withCaseRun(
   policy: ReturnType<typeof currentValuePolicy>,
 ): { result: DiagnosisResult; transcript: string } {
   const conversation = conversationOf(runContext) ?? "";
+  const shown =
+    checked.result.rulesAsked && !checked.result.excess
+      ? withoutLeads(caseRun)
+      : caseRun;
+  const ended =
+    shown.status === "clear" && checked.result.verdict.causes.length === 0;
+  const blocker = hidesTheRest(shown.issues);
   const shownCase = applyResultPrivacy(
     {
-      ...(settled.result.rulesAsked && !settled.result.excess
-        ? withoutLeads(caseRun)
-        : caseRun),
+      ...shown,
+      ...(ended ? { leftToDo: leftToDo(shown.symptoms) } : {}),
+      ...(blocker ? { hidesTheRest: blocker.summary } : {}),
       question: input.slice(0, 300),
       ...(versionNotes.length > 0 ? { versionNotes: [...versionNotes] } : {}),
     },
     policy,
   ) as CaseRunResult;
+  const settled = ledByCase(checked, shownCase, policy);
   rememberCase(conversation, {
     question: shownCase.question ?? "",
     caseRun: shownCase,
   });
-  const added = shownCase.issues.filter(
-    (c) => !settled.result.verdict.causes.some((k) => k.ruleId === c.ruleId),
-  );
+  const added =
+    settled === checked
+      ? shownCase.issues.filter(
+          (c) =>
+            !settled.result.verdict.causes.some((k) => k.ruleId === c.ruleId),
+        )
+      : [];
   const notes = versionNotes.map(versionNoteText);
   return {
     result: {
@@ -3779,6 +3924,12 @@ function withCaseRun(
       added.length > 0
         ? `${settled.transcript}\nAlso found: ${added.map((c) => `[${c.ruleId}] ${c.summary}`).join(" ")}`
         : settled.transcript,
+      ...(ended ? endingText(shownCase) : []),
+      ...(shownCase.hidesTheRest
+        ? [
+            `Fix this first: ${shownCase.hidesTheRest} Until then nothing of Apty shows on this page, so the other causes cannot be seen.`,
+          ]
+        : []),
     ].join("\n"),
   };
 }

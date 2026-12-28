@@ -324,8 +324,22 @@ describe("the Client record setting (SE flow WP3)", () => {
 
     expect(await failureOf({}, { cdn: () => cdnWith([]) })).toMatchObject({
       ok: false,
-      failure: "no_apty_on_page",
+      failure: "no_tab",
     });
+    for (const [reason, failure, says] of [
+      ["restricted-page", "page_restricted", "Open the application's page"],
+      ["page-blocked", "page_blocked", "policy keeps extensions off"],
+      ["page-error", "page_error", "the site itself did not load"],
+      ["not-readable", "page_unreadable", "site access"],
+    ] as const) {
+      expect(
+        await failureOf({ tabId: 1 }, { cdn: () => listFails(reason) }),
+      ).toMatchObject({
+        ok: false,
+        failure,
+        message: expect.stringContaining(says),
+      });
+    }
     expect(
       await failureOf({ tabId: 1 }, { cdn: () => listFails("no-apty") }),
     ).toMatchObject({ ok: false, failure: "no_apty_on_page" });

@@ -143,8 +143,13 @@ describe("intakeFor", () => {
   });
 
   it("asks for the tenant and environment, and the version, when the page cannot be read", () => {
-    for (const page of [UNREADABLE, undefined]) {
+    for (const page of [
+      UNREADABLE,
+      { ok: false, reason: "restricted-page" } as const,
+      undefined,
+    ]) {
       const intake = intakeFor(input({ page }));
+      expect(intake.pageReason).toBe(page?.reason ?? "no-tab");
       expect(intake.ready).toBe(false);
       expect(intake.openPage).toBe(true);
       expect(intake.missing).toEqual([

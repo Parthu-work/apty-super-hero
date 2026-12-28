@@ -39,6 +39,7 @@ import {
 } from "../diagnosis/other-applications.js";
 import { jsonOf, records, resolveItems, text } from "../diagnosis/pack-kit.js";
 import type { PageFacts4x } from "../diagnosis/page-facts-4x.js";
+import { pageMatch5x } from "../diagnosis/page-match-5x.js";
 import {
   pagePlayers5x,
   type WidgetQuestion,
@@ -53,6 +54,7 @@ import {
   withValidatorRegex,
 } from "../diagnosis/regex-outcomes.js";
 import { routeChange5x } from "../diagnosis/route-change.js";
+import { stepButtons5x } from "../diagnosis/step-buttons.js";
 import type { WatchClock } from "../diagnosis/step-watch.js";
 import { withStepWatch4x } from "../diagnosis/step-watch-4x.js";
 import { theme4x, theme5x } from "../diagnosis/theme-rows.js";
@@ -504,7 +506,9 @@ export async function runCase5x(
       routeChange5x as CaseGroup<unknown>,
       userHistory5x as CaseGroup<unknown>,
       theme5x as CaseGroup<unknown>,
+      pageMatch5x as CaseGroup<unknown>,
       layering5x as CaseGroup<unknown>,
+      stepButtons5x as CaseGroup<unknown>,
       logs5x as CaseGroup<unknown>,
       otherApplications5x as CaseGroup<unknown>,
       environmentDiff5x as CaseGroup<unknown>,
