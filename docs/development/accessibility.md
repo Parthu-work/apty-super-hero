@@ -19,6 +19,9 @@ under the 180 s limit of `npm run test:e2e`. They cover, among others:
 `tooling/e2e/keyboard.e2e.test.mjs` runs every flow by keyboard alone and
 checks the names of the main controls. Both are part of `npm run test:e2e`,
 so CI runs them. No axe rule is disabled.
+`se-flow-a11y-5x.e2e` and `se-flow-guide-5x.e2e` do both for the answers of a
+check: the case cards, the guided picker, **Which item?**, **Not checked here**
+and a second problem offered as a button.
 `runAxe(page)` in `tooling/e2e/harness.mjs` waits for CSS transitions to
 finish first, so contrast is measured on the final colours, and the
 failure message lists each node's markup and axe's reason.

@@ -17,11 +17,14 @@ has a button to the Options page that fixes it.
 - The symptom in one sentence, in the user's words: "the tooltip balloon
   flickers", "workflow X is not showing in the widget".
 - The name of the item (workflow, tooltip, launcher, segment) when there is
-  one, in quotes: `workflow "Take a tour"`.
+  one, in quotes: `workflow "Take a tour"`. Quotes tell the Agent that the
+  name is exact. Without them it looks for the published name nearest to your
+  words, and asks when it is not sure.
 - Open the customer's tab first. The Agent reads the Apty version from the
   Client's files ("4.x, from the Client's files" in the context bar); if it
   asks "Which version does this tenant run?", answer once for that site.
-- One problem per message; one site per case.
+- One site per case. Two problems in one message are both answered: the
+  Agent checks one and offers the other as a button.
 
 ## Checks: what to type for each symptom
 
@@ -43,6 +46,11 @@ no cookies, and runs no model until you ask.
 | An Apty link does nothing | `the Apty link to the announcement 'Quarter close reminder' doesn't open` |
 | Saved workflows or reminders | `the workflow 'Create a lead' doesn't stay in saved workflows`, `the reminder for 'Create a lead' never showed` |
 | Onboarding tasks (4.x) | `the onboarding task 'New starter' doesn't show` |
+| Shown to too many people, or too often | `everyone can see the 'Lead source help' tooltip`, `the 'Quarter close reminder' announcement comes back every time` |
+| The wrong place, or covered by the page | `the 'Lead source help' tooltip is in the wrong place`, `the widget is hidden behind our header` |
+| Colours, fonts, logo, theme | `the 'Lead source help' tooltip has the wrong colour`, `our custom CSS is not applied` |
+| Everything twice, or an old and a new widget | `there are two Apty widgets on the page` |
+| Something broke in the move from 4.x to 5.x | `since we moved to 5.x the 'Create a lead' workflow doesn't show` |
 | A custom script | `our custom script is not running on the page` |
 | Dapty (Ask Dapty) | `Dapty is not answering my user` |
 | Console errors | `any errors in the console?` |
@@ -60,8 +68,14 @@ Without it, the user-history rows say "not read".
 
 **What it can and cannot check** is listed in Options → General → **What I can
 and cannot check**. Signing in, single sign-on, mobile, desktop apps,
-analytics numbers and publishing errors are not there to be checked from a
-page: go to the owner of that area.
+analytics numbers, exports, change history and publishing errors cannot be
+seen from a page. For those the Agent shows a **Not checked here** card: why,
+what to collect, and who can fix it. **Check it anyway** runs the page check
+when the Agent took your words for the wrong topic.
+
+**Follow-ups.** "What about the other tooltip?", "same for the launcher",
+"and on this page?" and "I published it, check again" keep the item and the
+problem of your last question. The answer shows the question it took them for.
 
 **Without an AI key** the checks and Ask Dapty work the same. Where your
 organization provides the key, Settings → AI says so and you cannot add your
@@ -71,6 +85,8 @@ own.
 
 | You see | It means |
 | --- | --- |
+| **Which item?** | Your words fit no published name, or several. Pick one, search the list, or choose "It's not in this list" |
+| A list of problems to pick from | Your words did not say what goes wrong. One click starts the check |
 | ✓ | The player's own rule passes for this item on this page |
 | ✗ | The player's rule fails: this is a cause, with the fix under it |
 | ? | The Agent cannot tell from what it may read (for example a value only the user's browser holds); the row says why |

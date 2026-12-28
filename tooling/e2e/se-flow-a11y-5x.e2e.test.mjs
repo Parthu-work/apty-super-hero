@@ -274,6 +274,96 @@ describe("Phase 4 step 4, 5.x: the case cards by keyboard and screen reader", ()
     }
   });
 
+  it("the questions and cards that end a message with no result: by keyboard, named, axe clean", async () => {
+    await setTestPolicy(browser, { aptyContentOrigins: [content.host.origin] });
+    const { page, panel } = await panelOnApp();
+    const clean = async (card) => {
+      assert.deepEqual(await unnamedControls(card), []);
+      const violations = await axeInBothThemes(panel);
+      assert.deepEqual(violations, [], describeViolations(violations));
+    };
+    try {
+      await sendChat(panel, "a workflow does not start");
+      const which = panel.getByTestId("which-item");
+      const run = panel.getByRole("button", { name: "Run checks" });
+      await run.waitFor({ timeout: 30_000 });
+      const user = panel.getByLabel(/User ID/);
+      await shiftTabTo(panel, user, "the user ID");
+      await panel.keyboard.type("u-1");
+      await tabTo(panel, run, "Run checks");
+      await panel.keyboard.press("Enter");
+      await which.waitFor({ timeout: 30_000 });
+      await clean(which);
+      const search = which.getByRole("searchbox");
+      await shiftTabTo(panel, search, "the search");
+      await panel.keyboard.type("create a lead");
+      const pick = which.getByRole("group").getByRole("button").first();
+      await tabTo(panel, pick, "the item");
+      const name = await pick.textContent();
+      assert.match(name, /create a lead/i);
+      await panel.keyboard.press("Enter");
+      await panel
+        .getByRole("region", { name: new RegExp(`“${name}”`) })
+        .getByTestId("case-result")
+        .waitFor({ timeout: 45_000 });
+
+      await sendChat(
+        panel,
+        "the usage numbers do not match our own count, and the widget is not showing",
+      );
+      const beside = panel.getByTestId("also-handoff").last();
+      await beside.waitFor({ timeout: 45_000 });
+      const topic = beside.locator("summary");
+      await shiftTabTo(panel, topic, "the topic not checked here");
+      await panel.keyboard.press("Enter");
+      assert.equal(await beside.evaluate((d) => d.open), true);
+      await clean(beside);
+
+      await sendChat(panel, "who deleted our launcher last week");
+      const handoff = panel.getByTestId("handoff-card").last();
+      await handoff.waitFor({ timeout: 30_000 });
+      await clean(handoff);
+      const anyway = handoff.getByRole("button", { name: "Check it anyway" });
+      await shiftTabTo(panel, anyway, "Check it anyway");
+      assert.equal(model.requests.length, 0, "no model request");
+    } finally {
+      await panel.close();
+      await page.close();
+    }
+  });
+
+  it("a second problem in the message is asked with a key press", async () => {
+    await setTestPolicy(browser, { aptyContentOrigins: [content.host.origin] });
+    const { page, panel } = await panelOnApp();
+    try {
+      await sendChat(
+        panel,
+        "the 'Lead source help' tooltip isn't showing. Also the 'Start: Create a lead' launcher does nothing.",
+      );
+      const other = panel.getByRole("region", {
+        name: /also reports this/,
+      });
+      await other.waitFor({ timeout: 45_000 });
+      const violations = await axeInBothThemes(panel);
+      assert.deepEqual(violations, [], describeViolations(violations));
+      const ask = other.getByRole("button");
+      // Off while the first answer runs.
+      await until(() => ask.isEnabled(), 45_000, "the first answer");
+      await shiftTabTo(panel, ask, "the other problem");
+      await panel.keyboard.press("Enter");
+      await panel
+        .getByRole("region", {
+          name: /“(?:Start: Create a lead|Lead source help)”/,
+        })
+        .nth(1)
+        .waitFor({ timeout: 45_000 });
+      assert.equal(model.requests.length, 0, "no model request");
+    } finally {
+      await panel.close();
+      await page.close();
+    }
+  });
+
   it("an 80-character unbroken item name wraps inside the card: the panel never scrolls sideways", async () => {
     await setTestPolicy(browser, { aptyContentOrigins: [content.host.origin] });
     const tooltips = JSON.parse(files["tooltip.json"]);
