@@ -64,6 +64,7 @@ import { CaseRunSection } from "./case-run-section";
 import { ClientVersionAccess } from "./client-version-access";
 import { DaptyEvidenceExport } from "./dapty-evidence-export";
 import { GetEvidence } from "./get-evidence";
+import { AlsoHandoff } from "./guide-display";
 import { useActiveSiteHost, useKbVersionsTick } from "./kb-version-control";
 import { useMarkIssue } from "./use-mark-issue";
 import { VerdictFeedback, verdictKeysOf } from "./verdict-feedback";
@@ -1662,6 +1663,10 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
           )}
         </div>
       </details>
+
+      {result.alsoHandoffs?.map((id) => (
+        <AlsoHandoff key={id} id={id} />
+      ))}
 
       <VerdictFooter
         result={result}

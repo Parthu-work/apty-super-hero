@@ -730,6 +730,18 @@ export const CASES_5X = [
     pageIds: ["1547206904"],
   },
   {
+    id: "5x-tooltip-not-published-after-migration",
+    family: "Migration",
+    trap: "the migration words hand the question off, though the page has the cause",
+    wordings: [
+      'after migrating to 5.x the tooltip "Tax code help" is not showing',
+      'since the 4.x to 5.x migration, tooltip "Tax code help" does not show up',
+      'tooltip "Tax code help" is not visible. It worked before we migrated.',
+    ],
+    world: () => {},
+    expect: issue("CNV-02"),
+  },
+  {
     id: "5x-generic-noun",
     family: "Names",
     trap: "a generic noun is not an item's name: with several published, it asks which one",

@@ -6,6 +6,8 @@ full commit-level history.
 
 ## Unreleased
 
+- **A problem said to have come with the migration gets its check.** "After migrating to 5.x the Owner help tooltip is not showing" used to end in "Not checked here". It now runs the same check as without the migration words, with the migration advice closed below the result. A question about what the migration itself left out is still handed off.
+- Every "Not checked here" card has **Check it anyway**: the question gets its check, or the two-click picker, and never the same card again.
 - **A published item is never called unpublished because of how the question was typed.**
   - "The Owner help tooltip does not show up" now finds "Owner help". Before, words of the sentence could end up in the name, and the check reported a tooltip nobody has as not published.
   - "Not published" is said only of a name you gave as one: in quotes, after "called", or by its id. Anything else that is not found is asked for: **Which item?**, with the nearest published names to click, a search box for a long list, and "It's not in this list".

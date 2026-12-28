@@ -1594,7 +1594,9 @@
     "title": "Not checked here: {{topic}}",
     "collect": "Collect this before you hand it over",
     "pages": "Apty KB pages: {{ids}}",
-    "nothingRun": "No check ran and nothing was requested."
+    "nothingRun": "No check ran and nothing was requested.",
+    "checkAnyway": "Check it anyway",
+    "also": "Also, not checked here: {{topic}}"
   },
   "noAiKey": {
     "title": "No AI key is set",

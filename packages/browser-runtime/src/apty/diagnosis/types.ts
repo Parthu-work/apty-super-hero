@@ -7,6 +7,7 @@
 import type {
   CaseRunResult,
   ChecklistRow,
+  HandoffId,
   ItemDrop,
   ItemKind,
   LocalOnlyValue,
@@ -1037,6 +1038,8 @@ export interface DiagnosisResult {
   rulesAsked?: true;
   /** No item has the name as typed: the item checked is the only one whose name contains it. */
   namedAs?: { typed: string; name: string; nearest?: true };
+  /** Hand-off topics the message also mentions: shown below the result, which stays the answer. */
+  alsoHandoffs?: HandoffId[];
   /** The item checked, taken because no other of its kind is published; the message does not name it. */
   onlyOne?: string;
 }
