@@ -288,8 +288,17 @@ function languages(input: Input): Finding[] {
   return out;
 }
 
-const YOUTUBE_NOT_READ = /youtube(?:-nocookie)?\.com\/(?:shorts|embed)\//i;
-const VIDEO_SITE = /(?:youtube(?:-nocookie)?\.com|youtu\.be|vimeo\.com)\//i;
+const YOUTUBE_HOSTS = ["youtube.com", "youtube-nocookie.com"];
+const VIDEO_HOSTS = [...YOUTUBE_HOSTS, "youtu.be", "vimeo.com"];
+
+const isOn = (url: string, hosts: readonly string[]) => {
+  const host = URL.canParse(url) ? new URL(url).hostname : "";
+  return hosts.some((h) => host === h || host.endsWith(`.${h}`));
+};
+const onVideoSite = (url: string) => isOn(url, VIDEO_HOSTS);
+const isYoutubeNotRead = (url: string) =>
+  isOn(url, YOUTUBE_HOSTS) &&
+  /^\/(?:shorts|embed)\//i.test(new URL(url).pathname);
 
 const nested = (rows: readonly Rec[], field: string): Rec[] =>
   rows.flatMap((r) => records(r[field]));
@@ -323,7 +332,7 @@ function videos(input: Input): Finding[] {
   if (!release) return [];
   const out: Finding[] = [];
   const unread = layoutVideos(input).filter(
-    (url) => VIDEO_SITE.test(url) || !/^https?:/i.test(url),
+    (url) => onVideoSite(url) || !/^https?:/i.test(url),
   );
   if (unread.length > 0) {
     out.push({
@@ -333,7 +342,7 @@ function videos(input: Input): Finding[] {
       subject: "layout-video",
       label: "A video in the layout does not play",
       ...POSSIBLE,
-      reason: `The layout has ${unread.some((u) => VIDEO_SITE.test(u)) ? "a YouTube or Vimeo video" : "an uploaded video"}. Client ${release} gives the link to the browser's own video player, which cannot play it.`,
+      reason: `The layout has ${unread.some(onVideoSite) ? "a YouTube or Vimeo video" : "an uploaded video"}. Client ${release} gives the link to the browser's own video player, which cannot play it.`,
       fix: `${update(VIDEO_LINKS_READ_FROM)} Until then, use a direct https link to an .mp4 file, and publish.`,
       evidence: [`Client release ${release}`, "popup.json: a VIDEO block"],
     });
@@ -341,7 +350,7 @@ function videos(input: Input): Finding[] {
   const content = input.symptoms.includes("S-KC")
     ? itemAsked(input, "knowledgeContent")
     : undefined;
-  if (content && YOUTUBE_NOT_READ.test(text(content.contentURL) ?? "")) {
+  if (content && isYoutubeNotRead(text(content.contentURL) ?? "")) {
     out.push({
       ruleId: "REL5-08",
       condition: "REL5-08/5x",
