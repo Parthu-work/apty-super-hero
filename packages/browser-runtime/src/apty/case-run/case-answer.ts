@@ -16,7 +16,7 @@ import {
   type SymptomId,
 } from "@apty/agent-core";
 import { announcement5x } from "../diagnosis/announcement-5x.js";
-import type { Excess, Reported } from "../diagnosis/check-group.js";
+import type { Excess, Look, Reported } from "../diagnosis/check-group.js";
 import { checklist5x } from "../diagnosis/checklist-5x.js";
 import {
   environmentDiff4x,
@@ -109,6 +109,7 @@ export interface CaseRun4xSources {
   autoStart?: "maybe" | "no";
   excess?: Excess;
   reported?: Reported;
+  look?: Look;
   readPage(request: Page4xRequest): Promise<Page4xRead | undefined>;
   pageUrl?: string;
   mode?: "extension" | "injected";
@@ -150,6 +151,7 @@ export async function runCase4x(
     ...(sources.autoStart ? { autoStart: sources.autoStart } : {}),
     ...(sources.excess ? { excess: sources.excess } : {}),
     ...(sources.reported ? { reported: sources.reported } : {}),
+    ...(sources.look ? { look: sources.look } : {}),
     groups: [
       ...GROUPS_4X,
       tooMuch4x as CaseGroup<PageFacts4x>,
@@ -407,6 +409,7 @@ export function packAsGroup(result: DiagnosisResult): CaseGroup<unknown> {
 export interface CaseRun5xSources {
   excess?: Excess;
   reported?: Reported;
+  look?: Look;
   migrated?: boolean;
   load(names: readonly string[]): Promise<ClientEvidence>;
   readOtherList?: ReadOtherList;
@@ -477,6 +480,7 @@ export async function runCase5x(
     ...(query ? { query } : {}),
     ...(sources.excess ? { excess: sources.excess } : {}),
     ...(sources.reported ? { reported: sources.reported } : {}),
+    ...(sources.look ? { look: sources.look } : {}),
     ...(sources.migrated ? { migrated: true } : {}),
     groups: [
       packAsGroup(checked),

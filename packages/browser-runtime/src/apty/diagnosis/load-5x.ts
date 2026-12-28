@@ -13,7 +13,7 @@
  * - the language's strings, the root file `locales/{code}.json`, fall back
  *   to `null` and the player throws "No locale resources found"
  *   (`cdn.service.ts:577-586`; `libs/shared/cdn-api/src/application-environment-files.ts:265-269`);
- * - `properties.defaultThemeId` must be a theme in `theme.json` or the root
+ * - `defaultThemeId` must be a theme in `theme.json` or the root
  *   `themes/default-themes.json`, else "No Default Theme available"
  *   (`themes/themes.service.ts:36`,
  *   `libs/client/tool-items-schema/src/mappers/theme.mapper.ts:27-31`).
@@ -35,6 +35,7 @@ import {
   text,
 } from "./pack-kit.js";
 import type { Group5x } from "./steps-5x.js";
+import { DEFAULT_THEMES, defaultThemeIdOf } from "./theme-5x.js";
 import type { Cause, ClientEvidence, GateResult, LoadedFile } from "./types.js";
 
 const notPublished = (file: LoadedFile) =>
@@ -65,7 +66,6 @@ const cause = (
 });
 
 const LOCALE_CODE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,2}$/;
-const DEFAULT_THEMES = "themes/default-themes.json";
 
 const localeFile = (evidence: ClientEvidence) => {
   const code = defaultLanguage(evidence);
@@ -74,12 +74,7 @@ const localeFile = (evidence: ClientEvidence) => {
 
 const defaultThemeId = (evidence: ClientEvidence) => {
   const appData = fileOf(evidence, "app-data.json");
-  return text(
-    (
-      (appData.status === "ok" ? (appData.json as Rec | undefined) : undefined)
-        ?.properties as Rec | undefined
-    )?.defaultThemeId,
-  );
+  return appData.status === "ok" ? defaultThemeIdOf(appData.json) : undefined;
 };
 
 const inThemes = (file: LoadedFile, themeId: string) =>

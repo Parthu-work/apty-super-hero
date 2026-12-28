@@ -477,7 +477,22 @@
       "REL5-05/5.x",
       "REL5-06/5.x",
       "REL5-07/5.x",
-      "REL5-08/5.x"
+      "REL5-08/5.x",
+      "TH5-01/5x",
+      "TH5-02/5x",
+      "TH5-03/5x",
+      "TH5-04/5x",
+      "TH5-05/5x",
+      "TH5-06/5x",
+      "TH5-07/5x",
+      "TH4-01/4x",
+      "TH4-02/4x",
+      "TH4-03/4x",
+      "TH4-04/4x",
+      "TH4-05/4x",
+      "TH4-06/4x",
+      "TH4-07/4x",
+      "TH4-08/4x"
     ]
   },
   "conditions": [
@@ -19563,6 +19578,440 @@
       ],
       "note": "",
       "symptoms": ["S-TOOLTIP", "S-LAUNCHER", "S-VALIDATION", "S-STEP"]
+    },
+    {
+      "id": "TH5-01/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "An item whose themeId is in neither default-themes.json nor theme.json is drawn in the application default theme, without a message.",
+      "decidedBy": "F",
+      "group": "Platform",
+      "status": "verified",
+      "ruleIds": ["TH5-01"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "7136bd445",
+          "path": "packages/apps/player/src/main-content-script/cdn/cdn.service.ts",
+          "from": 660,
+          "to": 674,
+          "what": "default-themes.json first, then theme.json",
+          "sha256": "1477b207f3ca414c4b8c75d046b3a83e6561079bc02f52cf14fab0d1ef754658"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "7136bd445",
+          "path": "packages/libs/client/tool-items-content-script/src/common/themes/use-theme.ts",
+          "from": 20,
+          "to": 45,
+          "what": "an id in neither file gives the default theme",
+          "sha256": "1c8c7f75435ce9b318fbe51d835a4edf30254f02f034aa73a3a8cb881fe9ef9f"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-LOOK"]
+    },
+    {
+      "id": "TH5-02/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "An item with no theme takes the application default; one with a theme does not follow a change of the default. Apty Light is where a migration puts tooltips, launchers, announcements, validations and workflows. Reported as possible.",
+      "decidedBy": "F",
+      "group": "Platform",
+      "status": "verified",
+      "ruleIds": ["TH5-02"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "7136bd445",
+          "path": "packages/libs/client/tool-items-content-script/src/common/themes/use-theme.ts",
+          "from": 20,
+          "to": 45,
+          "what": "an id in neither file gives the default theme",
+          "sha256": "1c8c7f75435ce9b318fbe51d835a4edf30254f02f034aa73a3a8cb881fe9ef9f"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "7136bd445",
+          "path": "packages/apps/queue-worker-service/src/tasks/migration/tooltip/tooltip.service.ts",
+          "from": 217,
+          "to": 217,
+          "what": "a migrated tooltip is put on Apty Light",
+          "sha256": "59483307eca2c57b399703050432f860df29218e4b3f1a28cd8385c9bc3b401c"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-LOOK"]
+    },
+    {
+      "id": "TH5-03/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "The colours and font of the theme in use, as published; not read, not checked.",
+      "decidedBy": "F",
+      "group": "Platform",
+      "status": "verified",
+      "ruleIds": ["TH5-03"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "7136bd445",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/theme.mapper.ts",
+          "from": 26,
+          "to": 55,
+          "what": "the theme as the player takes it",
+          "sha256": "b3a9e32d0e4ffe09a08865d7299723f0aa7b46b7d1a7a898d6571200598e68bb"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-LOOK"]
+    },
+    {
+      "id": "TH5-04/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A font name outside the seven the player maps is drawn in sans-serif.",
+      "decidedBy": "F",
+      "group": "Platform",
+      "status": "verified",
+      "ruleIds": ["TH5-04"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "7136bd445",
+          "path": "packages/libs/client/tool-items-theme/src/font-family.mapper.ts",
+          "from": 3,
+          "to": 15,
+          "what": "seven fonts, else sans-serif",
+          "sha256": "1cbefa5b9e7ffd9fdf1fd966154b343fe58a75a407f3a363401cefb5e543dc69"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-LOOK"]
+    },
+    {
+      "id": "TH5-05/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Custom CSS is a field of the theme, added inside the shadow root of what is drawn in that theme.",
+      "decidedBy": "F",
+      "group": "Platform",
+      "status": "verified",
+      "ruleIds": ["TH5-05"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "7136bd445",
+          "path": "packages/libs/client/tool-items-theme/src/WithTheme.tsx",
+          "from": 65,
+          "to": 76,
+          "what": "the theme styles go in the container",
+          "sha256": "81d2783edf8cb0ba36cc0a3216d24040e0b535d5f937b513a4b0eca4003b2419"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-LOOK"]
+    },
+    {
+      "id": "TH5-06/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A background that does not fit the mode moves 90% to the other end; text under a contrast of 4.5 is replaced. A theme with a dark look is not judged.",
+      "decidedBy": "F",
+      "group": "Platform",
+      "status": "verified",
+      "ruleIds": ["TH5-06"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "7136bd445",
+          "path": "packages/libs/client/tool-items-theme/src/theme-with-overrides.ts",
+          "from": 221,
+          "to": 247,
+          "what": "surface and text colour",
+          "sha256": "fd469c2554a61fe8a75b4120b3a13590723901286f38a0441423a261e447a8d4"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "7136bd445",
+          "path": "packages/libs/client/tool-items-theme/src/theme.palette.ts",
+          "from": 74,
+          "to": 98,
+          "what": "the shift and the replacement",
+          "sha256": "8b6eeb44439421896e5bf4ed877a0430edbf00acb79f4999a66857a609c28899"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-LOOK"]
+    },
+    {
+      "id": "TH5-07/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Buttons of content take the secondary colour before 5.2.5 and the primary from it. Reported as possible.",
+      "decidedBy": "F",
+      "group": "Platform",
+      "status": "verified",
+      "ruleIds": ["TH5-07"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "7136bd445",
+          "path": "packages/libs/client/tool-items-theme/src/theme-with-overrides.ts",
+          "from": 324,
+          "to": 326,
+          "what": "primary",
+          "sha256": "7ba4cc4ca0ff120612a3d05ceeb89daf409a5a1a79c1e288d94d32f0aba3e01e"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "797f2594",
+          "path": "packages/libs/client/tool-items-theme/src/theme-with-overrides.ts",
+          "from": 255,
+          "to": 257,
+          "what": "secondary",
+          "sha256": "acf3e072790b7b7d9f6b0be970c20445dc8f39038d76fc5817b9727f31bd4943",
+          "release": {
+            "from": 324,
+            "to": 326,
+            "sha256": "7ba4cc4ca0ff120612a3d05ceeb89daf409a5a1a79c1e288d94d32f0aba3e01e",
+            "gate": "BUTTONS_PRIMARY_FROM",
+            "note": "From 5.2.5 the primary colour."
+          }
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-LOOK"]
+    },
+    {
+      "id": "TH4-01/4x",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "An item whose themeId is not in themes.json gets the class of that theme and no style, and its icon is empty: there is no fallback.",
+      "decidedBy": "F",
+      "group": "Platform",
+      "status": "verified",
+      "ruleIds": ["TH4-01"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/css.helpers.ts",
+          "from": 3,
+          "to": 9,
+          "what": "the class of the id",
+          "sha256": "556449505c23ef821b54bbe7705a1104d47572c8c29c002d02e02ccdaa8ffd96"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/common/tip-indicator/tip-indicator.component.tsx",
+          "from": 82,
+          "to": 103,
+          "what": "no theme, no icon",
+          "sha256": "0d1783f9f612513cef1e33b88a762bf9c723bd6102512d9842b2791ad6741280"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-LOOK"]
+    },
+    {
+      "id": "TH4-02/4x",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "An item with a theme does not follow a change of the default theme; one with none or -1 takes the default. Reported as possible.",
+      "decidedBy": "F",
+      "group": "Platform",
+      "status": "verified",
+      "ruleIds": ["TH4-02"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/common/tip-indicator/tip-indicator.component.tsx",
+          "from": 82,
+          "to": 91,
+          "what": "none or -1 is the default",
+          "sha256": "a4e3203ea46d4e07782def537065fb63ebb315f694d0fa41da398583ee745410"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-LOOK"]
+    },
+    {
+      "id": "TH4-03/4x",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "The colours and font of the theme in use, as published; not read, or publishing off, not checked.",
+      "decidedBy": "F",
+      "group": "Platform",
+      "status": "verified",
+      "ruleIds": ["TH4-03"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/Technical/themesV2/themes-v2.effects.ts",
+          "from": 94,
+          "to": 100,
+          "what": "CDN or API",
+          "sha256": "cfaaf3773cb7eab2106c5e4172e3bbafddf045df03ba80288306381d330939b0"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-LOOK"]
+    },
+    {
+      "id": "TH4-04/4x",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "Custom CSS is custom-css.css for the environment, or the customCSS of the theme in use.",
+      "decidedBy": "F",
+      "group": "Platform",
+      "status": "verified",
+      "ruleIds": ["TH4-04"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/services/custom-theme.service.ts",
+          "from": 25,
+          "to": 37,
+          "what": "the shared style sheet",
+          "sha256": "184ae06306f56d7a8fb988da7b36939ad37267e3f31750d4be7641dedc5e5f7f",
+          "release": {
+            "from": 20,
+            "to": 37,
+            "sha256": "1e128da3a1ce0bd6874adfa5321670472edbf514dd7c9c7f6247d5829f520a19",
+            "note": "Same for the row: the style gets a nonce and the listener ends with the player; it still goes into the head as written, once."
+          }
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/custom-css/custom-css.component.tsx",
+          "from": 9,
+          "to": 18,
+          "what": "the CSS of a theme",
+          "sha256": "f12de79e9763837840a3cf6222bbd4a687d0b754e6ef2ec5244ca7dd485de7bd"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-LOOK"]
+    },
+    {
+      "id": "TH4-05/4x",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "Before 4.29.11 the validation icon is not wrapped in the CSS of its theme.",
+      "decidedBy": "F",
+      "group": "Platform",
+      "status": "verified",
+      "ruleIds": ["TH4-05"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "5c95d55a",
+          "path": "player3.0/src/components/tools-ui/common/validation-indicator/validation-indicator.tsx",
+          "from": 135,
+          "to": 141,
+          "what": "not wrapped",
+          "sha256": "0f2dc7a685cd4baa8a5d049329bc613a3f8d3ec47aafb3d5ba501e64f13e3722",
+          "release": {
+            "from": 136,
+            "to": 142,
+            "sha256": "ec9c7618814612b3b4b0bc383205eca6bf65027d2ec5eb2afa4330995c6ae0cd",
+            "gate": "THEME_CSS_ON_VALIDATION_ICON_FROM",
+            "note": "From 4.29.11 the icon is wrapped in the CSS of its theme."
+          }
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "909a42e1",
+          "path": "player3.0/src/components/tools-ui/common/validation-indicator/validation-indicator.tsx",
+          "from": 136,
+          "to": 143,
+          "what": "wrapped",
+          "sha256": "159b9d6272d601b8538091bb690cfeb4bbba0b5eca000724f70492e7f2ebe884"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-LOOK"]
+    },
+    {
+      "id": "TH4-06/4x",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "custom-css.css goes into the head of the page as written, so a rule for an element of the page applies to it. Reported as possible.",
+      "decidedBy": "F",
+      "group": "Platform",
+      "status": "verified",
+      "ruleIds": ["TH4-06"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/services/custom-theme.service.ts",
+          "from": 27,
+          "to": 37,
+          "what": "a style in the head of the page",
+          "sha256": "eedc38ba58ddddca134dba4faa9294b887538e2e22c9f022b440b8983dfc8a83",
+          "release": {
+            "from": 25,
+            "to": 37,
+            "sha256": "1b0e44e799f8ce777af44f3967b8e081b19a342f621735ebce36c0427815d685",
+            "note": "Same for the row: the style gets a nonce and the listener ends with the player; it still goes into the head as written, once."
+          }
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-LOOK"]
+    },
+    {
+      "id": "TH4-07/4x",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "With no themes.json, or none marked as default, the player has no theme for the widget and for content without its own. Not run in the player.",
+      "decidedBy": "F",
+      "group": "Platform",
+      "status": "inferred",
+      "ruleIds": ["TH4-07"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/Technical/themesV2/themes-v2.effects.ts",
+          "from": 69,
+          "to": 92,
+          "what": "the default is the entry with isDefault",
+          "sha256": "ffd1193643dccabb812d6380acba832516e2416c8238aa18a81584a5903b2013"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-LOOK"]
+    },
+    {
+      "id": "TH4-08/4x",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "The player draws in the document of the page with no shadow root, so the style sheets of the page apply to it. Reported as possible.",
+      "decidedBy": "P",
+      "group": "Platform",
+      "status": "verified",
+      "ruleIds": ["TH4-08"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/index.tsx",
+          "from": 167,
+          "to": 206,
+          "what": "its root is a child of the body of the page, with no shadow root",
+          "sha256": "5b4ed6c807fceae14085c9cb9e5a2014634fe4e553d6b7288c21627031293fe7"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-LOOK"]
     }
   ],
   "examined": [

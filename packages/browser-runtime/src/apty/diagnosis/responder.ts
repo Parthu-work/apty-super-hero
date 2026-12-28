@@ -233,6 +233,7 @@ import {
   isAboutMigration,
   isBesideKind,
   kindChoicesIn,
+  lookOf,
   mayHoldName,
   namesAptySubject,
   namesGivenIn,
@@ -3366,6 +3367,7 @@ async function runCaseRoute(
     symptoms,
   );
   const reported = reportedOf(said, symptoms);
+  const look = symptoms.includes("S-LOOK") ? lookOf(input) : undefined;
   const readOtherList = sources.otherListOf
     ? (applicationId: string, environmentId: string, file: string) =>
         sources.otherListOf?.(runContext, applicationId, environmentId, file) ??
@@ -3406,6 +3408,7 @@ async function runCaseRoute(
           ...(autoStart ? { autoStart } : {}),
           ...(excess ? { excess } : {}),
           ...(reported ? { reported } : {}),
+          ...(look ? { look } : {}),
           readPage: async (request) => {
             const page = await sources.page4xOf?.(runContext, request);
             snippetRelease ??= clientRelease4x(page?.snippet?.clientVersion);
@@ -3424,6 +3427,7 @@ async function runCaseRoute(
       : await runCase5x(symptoms, query, settled.result, {
           ...(excess ? { excess } : {}),
           ...(reported ? { reported } : {}),
+          ...(look ? { look } : {}),
           ...(isAboutMigration(said) ? { migrated: true } : {}),
           load: loadCase,
           ...(readOtherList ? { readOtherList } : {}),

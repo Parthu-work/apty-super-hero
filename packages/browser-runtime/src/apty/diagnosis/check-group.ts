@@ -15,7 +15,7 @@ import {
   type SymptomId,
 } from "@apty/agent-core";
 import { ownCard } from "./cards.js";
-import type { ClientEvidence, RuleId } from "./types.js";
+import type { ClientEvidence, ContentKind, RuleId } from "./types.js";
 
 /** A cause a group found: an issue the SE must fix, or a candidate to check (an inferred rule, or a value the page decides). */
 export interface GroupCause {
@@ -77,6 +77,24 @@ export type Reported =
   | "relaunched"
   | "skips";
 
+/** What a message about how Apty looks complains of (S-LOOK). */
+export interface Look {
+  message: string;
+  /** Whose look: a kind of item, or the widget. */
+  kind?: ContentKind | "widget";
+  about?:
+    | "page"
+    | "page-css"
+    | "css"
+    | "font"
+    | "icon"
+    | "button"
+    | "text"
+    | "colour";
+  /** The theme was edited or replaced, and the change does not show. */
+  changed?: true;
+}
+
 export interface GroupInputBase {
   evidence: ClientEvidence;
   symptoms: readonly SymptomId[];
@@ -89,6 +107,7 @@ export interface GroupInputBase {
   /** The message says the item shows, starts or runs more than it should. */
   excess?: Excess;
   reported?: Reported;
+  look?: Look;
   /** The message says it came with a move from 4.x to 5.x. */
   migrated?: boolean;
   now: number;

@@ -69,6 +69,10 @@ export function world4x() {
         publishingSystem: { key: "PublishingSystem", status: true },
         segmentOnTool: { key: "SegmentOnTool", status: true },
       },
+      "themes.json": {
+        themes: [theme4x(71, "Golden", { isDefault: true })],
+        defaultStyle: "",
+      },
       "form.json": [
         {
           id: 11,
@@ -489,25 +493,15 @@ export function world5x() {
         },
       ],
       "locales/en.json": { done: "Done" },
+      "themes/default-themes.json": [
+        theme5x(9, "Apty Light", { id: APTY_LIGHT, isSystem: true }),
+      ],
       "theme.json": [
         {
           ...stamp,
           id: id("7", 1),
           name: "Default",
-          ...Object.fromEntries(
-            [
-              "dialog",
-              "workflow",
-              "validation",
-              "tooltip",
-              "launcher",
-              "widget",
-              "palette",
-              "typography",
-              "button",
-            ].map((part) => [part, {}]),
-          ),
-          customCSS: null,
+          ...themeLook,
         },
       ],
       "application-locales.json": [
@@ -525,5 +519,49 @@ export function world5x() {
     },
   };
 }
+
+/** A theme's sections, as the ones the checks read are published. */
+export const themeLook = {
+  mode: "LIGHT",
+  isSystem: false,
+  ...Object.fromEntries(
+    ["workflow", "validation", "tooltip", "launcher", "widget", "button"].map(
+      (part) => [part, {}],
+    ),
+  ),
+  dialog: { backgroundColor: "#FFFFFF" },
+  palette: { primary: "#0B5FFF", secondary: "#0B5FFF" },
+  typography: {
+    fontFamily: "Inter",
+    textPrimaryColor: "#1A1A1A",
+    textSecondaryColor: "#555555",
+  },
+  customCSS: null,
+};
+/** The theme a migration, and a new application, start on; it is in default-themes.json. */
+export const APTY_LIGHT = "019c90db-c1e8-718d-b98c-7da5f77ac837";
+export const theme5x = (n, name, extra = {}) => ({
+  ...stamp,
+  ...themeLook,
+  id: id("7", n),
+  name,
+  ...extra,
+});
+export const theme4x = (n, name, extra = {}) => ({
+  id: n,
+  name,
+  isDefault: false,
+  isOTB: false,
+  style: "",
+  customCSS: "",
+  options: {
+    buttons: { primary: { fillColor: "#0B5FFF", fontColor: "#FFFFFF" } },
+    dialogs: { dialogShape: { fillColor: "#FFFFFF" } },
+    typography: { body: { fontColor: "#1A1A1A", fontFamily: "Inter" } },
+    tooltip: { icon: { iconType: "Help" } },
+    launcher: { icon: { iconType: "Help" } },
+  },
+  ...extra,
+});
 export const itemId = (n) => id("f", n);
 export const workflowId = (n) => id("c", n);

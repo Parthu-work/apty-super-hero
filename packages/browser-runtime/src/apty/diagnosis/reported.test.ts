@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { reportedOf } from "./router.js";
+import { lookOf, reportedOf } from "./router.js";
 
 describe("which of a symptom's opposite complaints is made", () => {
   it.each([
@@ -34,5 +34,31 @@ describe("which of a symptom's opposite complaints is made", () => {
     ["S-VALIDATION", "the message is not next to the field", "away"],
   ] as const)("%s, '%s': %s", (symptom, message, reported) => {
     expect(reportedOf(message, [symptom])).toBe(reported);
+  });
+});
+
+describe("what a message about how Apty looks complains of", () => {
+  it.each([
+    ["our page looks broken since Apty was added", undefined, "page"],
+    ["the Apty css changes the buttons of our page", undefined, "page"],
+    ["the tooltip looks broken since we updated Apty", "tooltip", undefined],
+    ["the custom CSS is not applied to the workflow", "workflow", "css"],
+    ["the css of our site changes the tooltips", "tooltip", "page-css"],
+    ["the widget has the wrong font", "widget", "font"],
+    ["the launcher icon is blank", "launcher", "icon"],
+    ["the button colour is wrong", undefined, "button"],
+    ["the text colour is hard to read", undefined, "text"],
+    ["our brand colours are gone", undefined, "colour"],
+  ] as const)("%s", (message, kind, about) => {
+    expect(lookOf(message)).toEqual({
+      message,
+      ...(kind ? { kind } : {}),
+      ...(about ? { about } : {}),
+    });
+  });
+
+  it("tells a theme that was changed from one that is only wrong", () => {
+    expect(lookOf("I changed the theme but nothing moved").changed).toBe(true);
+    expect(lookOf("the theme is wrong").changed).toBeUndefined();
   });
 });

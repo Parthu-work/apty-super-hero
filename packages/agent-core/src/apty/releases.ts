@@ -149,6 +149,13 @@ export const VIDEO_LINKS_READ_FROM = "5.2.4";
 export const FLIPPED_BALLOON_STAYS_FROM = "5.2.5";
 
 /**
+ * The buttons of a step, a launcher and a layout take the theme's primary
+ * colour (rc-5.2.5:packages/libs/client/tool-items-theme/src/theme-with-overrides.ts:324-325).
+ * Before, the secondary one (rc-5.2.4:same file:256).
+ */
+export const BUTTONS_PRIMARY_FROM = "5.2.5";
+
+/**
  * The first 5.x player that takes the highlight away with the balloon when
  * the page covers the element
  * (rc-5.2.5:packages/libs/client/tool-items-components/src/workflow/AttachedWorkflowStep.tsx:264-265,

@@ -32,7 +32,11 @@ describe("theme, custom CSS and font rows", () => {
   it("run for S-PAGE and S-WIDGET only, each on its version", () => {
     expect(theme4x.files("4.x", "S-PAGE")).toContain("custom-css.css");
     expect(theme4x.files("5.x", "S-PAGE")).toEqual([]);
-    expect(theme5x.files("5.x", "S-WIDGET")).toEqual([]);
+    expect(theme5x.files("5.x", "S-WIDGET")).toEqual([
+      "app-data.json",
+      "theme.json",
+      "themes/default-themes.json",
+    ]);
     expect(run4x(".a { color: red }", {}, ["S-KC"])).toEqual({
       rows: [],
       causes: [],

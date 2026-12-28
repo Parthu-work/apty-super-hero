@@ -25,7 +25,7 @@ const evidence = (...files: LoadedFile[]): ClientEvidence => ({
   observedNames: [],
   files: Object.fromEntries(files.map((f) => [f.name, f])),
 });
-const APP = file("app-data.json", { properties: { defaultThemeId: "th-1" } });
+const APP = file("app-data.json", { defaultThemeId: "th-1" });
 
 describe("loadGroup5x", () => {
   it("names an unpublished app-data.json as the reason nothing shows", () => {
