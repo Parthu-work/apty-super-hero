@@ -87,6 +87,7 @@ describe("what is not checked here", () => {
     for (const text of [
       handoff?.whyNotChecked,
       ...(handoff?.whatToCollect ?? []),
+      handoff?.whoFixes,
       handoff?.kbPageIds[0],
     ]) {
       expect(card).toHaveTextContent(text ?? "missing");
@@ -105,6 +106,19 @@ describe("what is not checked here", () => {
       undefined,
       { runCheck: { packId: "check-anyway" } },
     );
+  });
+
+  it("offers the check of the part this page can show", () => {
+    const question = "yesterday's completions are missing in the report";
+    const sendMessage = show(
+      "not_checked_here",
+      { topic: "ANALYTICS_BACKEND", query: question },
+      { handoff: handoffOf("ANALYTICS_BACKEND") },
+    );
+    press("Check Apty on this page");
+    expect(sendMessage).toHaveBeenCalledWith(question, undefined, undefined, {
+      runCheck: { packId: "route", routeId: "WIDGET_MISSING" },
+    });
   });
 
   it("stays below a result as a closed note when a check answered the question", () => {

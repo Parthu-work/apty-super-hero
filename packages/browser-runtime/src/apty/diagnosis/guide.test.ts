@@ -58,11 +58,12 @@ describe("the guided picker's choices", () => {
 });
 
 describe("the hand-offs", () => {
-  it("each says why, what to collect and cites pages by id only", () => {
+  it("each says why, what to collect, who can fix it, and cites pages by id only", () => {
     expect(new Set(HANDOFFS.map((h) => h.id)).size).toBe(HANDOFFS.length);
     for (const handoff of HANDOFFS) {
       expect(handoff.whyNotChecked).not.toBe("");
       expect(handoff.whatToCollect.length).toBeGreaterThan(0);
+      expect(handoff.whoFixes).not.toBe("");
       for (const id of handoff.kbPageIds) expect(id).toMatch(/^\d{9,10}$/);
     }
   });

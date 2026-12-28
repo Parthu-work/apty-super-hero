@@ -6,6 +6,12 @@ full commit-level history.
 
 ## Unreleased
 
+- **More questions that no page can answer get their "Not checked here" card**: signing in to Studio or Admin, work that does not save there, roles and invitations, analytics that differ or are late, single sign-on, publishing, exports, change history, and an on-premises install's servers.
+  - The card comes from where the problem is and what goes wrong there. "The launcher we made in Studio does not show" is still a check.
+  - Each card says who can fix it. The analytics card can also check whether this page blocks what the player sends.
+  - "Studio can't pick this element" still runs the page check, now with the Studio advice closed below it.
+  - A message that names such a place but no failure gets the picker, opened on that topic.
+
 - **What a move from 4.x to 5.x leaves behind is named**, whether or not the question says "migration":
   - Stated: nothing published for the tenant on this content host; a workflow in the list whose steps file is not published; a step the player rejects, also when the question is that the workflow does not open; a visibility rule that is not published; a tooltip, launcher or validation with no selector.
   - A rule that was set to Hide on 4.x. 5.x shows an item only while its rule is true, so such an item is hidden everywhere else, or shows exactly where it should not.

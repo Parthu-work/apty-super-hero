@@ -1,0 +1,1490 @@
+[
+  {
+    "id": "R001",
+    "version": "4.x",
+    "text": "the launcher we made in Studio does not show",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R002",
+    "version": "5.x",
+    "text": "the tooltip looks fine in Studio but not on the page",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R003",
+    "version": "4.x",
+    "text": "the workflow Create a lead works in studio preview but not on the live site",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R004",
+    "version": "5.x",
+    "text": "Studio says it is published but the workflow is not in the widget",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R005",
+    "version": "4.x",
+    "text": "we edited the tooltip in studio yesterday and the old text still shows on the page",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R006",
+    "version": "5.x",
+    "text": "the widget is turned on in Admin but nobody sees it",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R007",
+    "version": "4.x",
+    "text": "i enabled the launcher in the admin console and it is still not visible",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R008",
+    "version": "5.x",
+    "text": "the segment is set in admin and the announcement still shows to everyone",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R009",
+    "version": "4.x",
+    "text": "the tooltip on the reports page does not show",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R010",
+    "version": "5.x",
+    "text": "the launcher on the dashboard is missing",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R011",
+    "version": "4.x",
+    "text": "the workflow does not open on the analytics dashboard page of our app",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R012",
+    "version": "5.x",
+    "text": "the tooltip next to the upload button is not showing",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R013",
+    "version": "4.x",
+    "text": "the validation on the password field does not fire",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R014",
+    "version": "5.x",
+    "text": "the tooltip on the login page never appears",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R015",
+    "version": "4.x",
+    "text": "the workflow stops at the step after i click export to excel",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R016",
+    "version": "5.x",
+    "text": "step 3 of our workflow is stuck on the file upload screen",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R017",
+    "version": "4.x",
+    "text": "the launcher covers the publish button in our app",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R018",
+    "version": "5.x",
+    "text": "the balloon for the user role field is in the wrong place",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R019",
+    "version": "4.x",
+    "text": "the tooltip on the admin page of our crm is not showing",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R020",
+    "version": "5.x",
+    "text": "the workflow is not visible for users with the admin role",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R021",
+    "version": "4.x",
+    "text": "the widget does not appear for people with the viewer role",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R022",
+    "version": "5.x",
+    "text": "the announcement is not showing for new users",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R023",
+    "version": "4.x",
+    "text": "the validation lets users save without a password",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R024",
+    "version": "5.x",
+    "text": "the tooltip in the invite user dialog is gone",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R025",
+    "version": "4.x",
+    "text": "the workflow for creating a report is not starting",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R026",
+    "version": "5.x",
+    "text": "the balloon on the active users chart is overlapping",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R027",
+    "version": "4.x",
+    "text": "we are self hosted and the widget does not appear",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R028",
+    "version": "5.x",
+    "text": "our on-prem environment: the tooltip Owner help is not showing",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R029",
+    "version": "4.x",
+    "text": "the widget is missing since the server was updated",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R030",
+    "version": "5.x",
+    "text": "the widget is not visible after sso login",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R031",
+    "version": "4.x",
+    "text": "after we moved to okta the widget is not showing for anyone",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R032",
+    "version": "5.x",
+    "text": "the workflow doesnt launch from the media library page",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R033",
+    "version": "4.x",
+    "text": "the guide for uploading an image skips step 2",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R034",
+    "version": "5.x",
+    "text": "the launcher for the pdf download button does not appear",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R035",
+    "version": "4.x",
+    "text": "the checklist shows 0 completed although i finished two workflows",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R036",
+    "version": "5.x",
+    "text": "the checklist does not remember what users completed",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R037",
+    "version": "4.x",
+    "text": "the workflow autostarts every time i log in",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R038",
+    "version": "5.x",
+    "text": "the widget is empty for all users",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R039",
+    "version": "4.x",
+    "text": "nothing from apty shows after i log in to our app",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R040",
+    "version": "5.x",
+    "text": "the tooltip text is wrong on the invoice page",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R041",
+    "version": "4.x",
+    "text": "the workflow draft invoice does not start",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R042",
+    "version": "5.x",
+    "text": "the step to save a draft in our crm highlights the wrong button",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R043",
+    "version": "4.x",
+    "text": "the announcement comes back every time a user logs in",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R044",
+    "version": "5.x",
+    "text": "the widget loads forever",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R045",
+    "version": "4.x",
+    "text": "the launcher icon is the wrong colour",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R046",
+    "version": "5.x",
+    "text": "the validation error does not go away on the save button",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R047",
+    "version": "4.x",
+    "text": "the workflow stops when the page reloads after saving",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R048",
+    "version": "5.x",
+    "text": "the tooltip is in english for our french users",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R049",
+    "version": "4.x",
+    "text": "the widget is stuck on loading",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R050",
+    "version": "5.x",
+    "text": "knowledge content does not open from the widget",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R051",
+    "version": "4.x",
+    "text": "the workflow step cannot find the save button",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R052",
+    "version": "5.x",
+    "text": "the tour ends early for some users",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R053",
+    "version": "4.x",
+    "text": "our custom script fails on the reports page",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R054",
+    "version": "5.x",
+    "text": "the balloon is hidden behind the upload dialog",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R055",
+    "version": "4.x",
+    "text": "the launcher does nothing when clicked",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R056",
+    "version": "5.x",
+    "text": "the widget shows the wrong workflows for our admins",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R057",
+    "version": "4.x",
+    "text": "the announcement is not displayed to managers",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R058",
+    "version": "5.x",
+    "text": "tooltips vanished from the user management screen of our hr app",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R059",
+    "version": "4.x",
+    "text": "the workflow is published but not in the list",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R060",
+    "version": "5.x",
+    "text": "the workflow doesnt show in the widget for one user",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R061",
+    "version": "4.x",
+    "text": "the admin portal keeps saying access denied for one of our authors",
+    "expect": { "start": "handoff", "topics": ["ADMIN_ACCESS"] }
+  },
+  {
+    "id": "R062",
+    "version": "5.x",
+    "text": "i added a colleague in admin but she never shows up in the user list",
+    "expect": { "start": "handoff", "topics": ["ADMIN_ACCESS"] }
+  },
+  {
+    "id": "R063",
+    "version": "4.x",
+    "text": "we invited three people yesterday and nobody got the mail",
+    "expect": { "start": "handoff", "topics": ["ADMIN_ACCESS"] }
+  },
+  {
+    "id": "R064",
+    "version": "5.x",
+    "text": "the settings we save in the admin console go back to the old value",
+    "expect": { "start": "handoff", "topics": ["ADMIN_ACCESS"] }
+  },
+  {
+    "id": "R065",
+    "version": "4.x",
+    "text": "cannot reset my password for the apty admin",
+    "expect": { "start": "handoff", "topics": ["ADMIN_ACCESS"] }
+  },
+  {
+    "id": "R066",
+    "version": "5.x",
+    "text": "the list of applications in admin is empty for one user",
+    "expect": { "start": "handoff", "topics": ["ADMIN_ACCESS"] }
+  },
+  {
+    "id": "R067",
+    "version": "4.x",
+    "text": "the delete user button is greyed out",
+    "expect": { "start": "handoff", "topics": ["ADMIN_ACCESS"] }
+  },
+  {
+    "id": "R068",
+    "version": "5.x",
+    "text": "my role was changed to viewer and i cannot edit any more",
+    "expect": { "start": "handoff", "topics": ["ADMIN_ACCESS"] }
+  },
+  {
+    "id": "R069",
+    "version": "4.x",
+    "text": "studio extension icon does nothing when i click it",
+    "expect": { "start": "handoff", "topics": ["STUDIO_SESSION"] }
+  },
+  {
+    "id": "R070",
+    "version": "5.x",
+    "text": "studio cant pick the element on our page",
+    "expect": { "start": "handoff", "topics": ["STUDIO_SESSION"] }
+  },
+  {
+    "id": "R071",
+    "version": "4.x",
+    "text": "studio keeps asking me to sign in again",
+    "expect": { "start": "handoff", "topics": ["STUDIO_SESSION"] }
+  },
+  {
+    "id": "R072",
+    "version": "5.x",
+    "text": "the workflow list in studio is empty",
+    "expect": { "start": "handoff", "topics": ["STUDIO_SESSION"] }
+  },
+  {
+    "id": "R073",
+    "version": "4.x",
+    "text": "nothing happens when i press save in studio",
+    "expect": { "start": "handoff", "topics": ["STUDIO_SESSION"] }
+  },
+  {
+    "id": "R074",
+    "version": "5.x",
+    "text": "studio is white after the last update",
+    "expect": { "start": "handoff", "topics": ["STUDIO_SESSION"] }
+  },
+  {
+    "id": "R075",
+    "version": "4.x",
+    "text": "i cannot open my workflow in studio, it says locked by another author",
+    "expect": { "start": "handoff", "topics": ["STUDIO_SESSION"] }
+  },
+  {
+    "id": "R076",
+    "version": "5.x",
+    "text": "the tooltip i saved in studio is gone from the list there",
+    "expect": { "start": "handoff", "topics": ["STUDIO_SESSION"] }
+  },
+  {
+    "id": "R077",
+    "version": "4.x",
+    "text": "completions in the dashboard are lower than last month and nothing changed",
+    "expect": { "start": "handoff", "topics": ["ANALYTICS_BACKEND"] }
+  },
+  {
+    "id": "R078",
+    "version": "5.x",
+    "text": "the usage report is empty for our second application",
+    "expect": { "start": "handoff", "topics": ["ANALYTICS_BACKEND"] }
+  },
+  {
+    "id": "R079",
+    "version": "4.x",
+    "text": "yesterdays data is not in the analytics yet",
+    "expect": { "start": "handoff", "topics": ["ANALYTICS_BACKEND"] }
+  },
+  {
+    "id": "R080",
+    "version": "5.x",
+    "text": "exporting the engagement report to excel fails",
+    "expect": { "start": "handoff", "topics": ["ANALYTICS_BACKEND"] }
+  },
+  {
+    "id": "R081",
+    "version": "4.x",
+    "text": "the number of users who finished the workflow is wrong in the report",
+    "expect": { "start": "handoff", "topics": ["ANALYTICS_BACKEND"] }
+  },
+  {
+    "id": "R082",
+    "version": "5.x",
+    "text": "insights shows the same user three times",
+    "expect": { "start": "handoff", "topics": ["ANALYTICS_BACKEND"] }
+  },
+  {
+    "id": "R083",
+    "version": "4.x",
+    "text": "our dashboard has not refreshed since monday",
+    "expect": { "start": "handoff", "topics": ["ANALYTICS_BACKEND"] }
+  },
+  {
+    "id": "R084",
+    "version": "5.x",
+    "text": "the ssl certificate of our self hosted apty expired",
+    "expect": { "start": "handoff", "topics": ["ONPREM_INFRA"] }
+  },
+  {
+    "id": "R085",
+    "version": "4.x",
+    "text": "after the upgrade of the on premise install the services do not start",
+    "expect": { "start": "handoff", "topics": ["ONPREM_INFRA"] }
+  },
+  {
+    "id": "R086",
+    "version": "5.x",
+    "text": "the keycloak pod is in crashloopbackoff",
+    "expect": { "start": "handoff", "topics": ["ONPREM_INFRA"] }
+  },
+  {
+    "id": "R087",
+    "version": "4.x",
+    "text": "clickhouse on the client's server runs out of disk",
+    "expect": { "start": "handoff", "topics": ["ONPREM_INFRA"] }
+  },
+  {
+    "id": "R088",
+    "version": "5.x",
+    "text": "which ports must be open for the on-prem servers",
+    "expect": { "start": "handoff", "topics": ["ONPREM_INFRA"] }
+  },
+  {
+    "id": "R089",
+    "version": "4.x",
+    "text": "users get an error from azure ad when they sign in to apty",
+    "expect": { "start": "handoff", "topics": ["SSO"] }
+  },
+  {
+    "id": "R090",
+    "version": "5.x",
+    "text": "the sso certificate was renewed and now login fails",
+    "expect": { "start": "handoff", "topics": ["SSO"] }
+  },
+  {
+    "id": "R091",
+    "version": "4.x",
+    "text": "publishing is stuck at pending since this morning",
+    "expect": { "start": "handoff", "topics": ["PUBLISH_ERRORS"] }
+  },
+  {
+    "id": "R092",
+    "version": "5.x",
+    "text": "i cannot publish the tooltip, it says something went wrong",
+    "expect": { "start": "handoff", "topics": ["PUBLISH_ERRORS"] }
+  },
+  {
+    "id": "R093",
+    "version": "4.x",
+    "text": "uploading a png to a balloon fails with an error",
+    "expect": { "start": "handoff", "topics": ["MEDIA_UPLOAD"] }
+  },
+  {
+    "id": "R094",
+    "version": "5.x",
+    "text": "our 12 mb video will not upload",
+    "expect": { "start": "handoff", "topics": ["MEDIA_UPLOAD"] }
+  },
+  {
+    "id": "R095",
+    "version": "4.x",
+    "text": "the powerpoint export of the workflow has no pictures",
+    "expect": { "start": "handoff", "topics": ["PDF_EXPORT"] }
+  },
+  {
+    "id": "R096",
+    "version": "5.x",
+    "text": "downloading a guide as word gives a broken file",
+    "expect": { "start": "handoff", "topics": ["PDF_EXPORT"] }
+  },
+  {
+    "id": "R097",
+    "version": "4.x",
+    "text": "somebody turned off our widget, who changed it?",
+    "expect": { "start": "handoff", "topics": ["AUDIT_TRAIL"] }
+  },
+  {
+    "id": "R098",
+    "version": "5.x",
+    "text": "did the migration tool move our segments?",
+    "expect": { "start": "handoff", "topics": ["MIGRATION_SKIPS"] }
+  },
+  {
+    "id": "R099",
+    "version": "5.x",
+    "text": "apty does not show on our desktop oracle client",
+    "expect": { "start": "handoff", "topics": ["DESKTOP_WIDGET"] }
+  },
+  {
+    "id": "R100",
+    "version": "5.x",
+    "text": "apty makes our crm slow",
+    "expect": { "start": "handoff", "topics": ["PERF"] }
+  },
+  {
+    "id": "R101",
+    "version": "4.x",
+    "text": "a new colleague needs access to the admin site, where do we do that",
+    "expect": { "start": "handoff", "topics": ["ADMIN_ACCESS"] }
+  },
+  {
+    "id": "R102",
+    "version": "5.x",
+    "text": "I get a 403 when I open the admin",
+    "expect": { "start": "handoff", "topics": ["ADMIN_ACCESS"] }
+  },
+  {
+    "id": "R103",
+    "version": "4.x",
+    "text": "admin wont let me add a second environment, the add button is dead",
+    "expect": { "start": "handoff", "topics": ["ADMIN_ACCESS"] }
+  },
+  {
+    "id": "R104",
+    "version": "5.x",
+    "text": "when I click save on the widget settings in admin the page just reloads and nothing is stored",
+    "expect": { "start": "handoff", "topics": ["ADMIN_ACCESS"] }
+  },
+  {
+    "id": "R105",
+    "version": "4.x",
+    "text": "user was removed in admin but can still log in",
+    "expect": { "start": "handoff", "topics": ["ADMIN_ACCESS"] }
+  },
+  {
+    "id": "R106",
+    "version": "5.x",
+    "text": "segments page in the admin tool takes minutes to open",
+    "expect": { "start": "handoff", "topics": ["ADMIN_ACCESS"] }
+  },
+  {
+    "id": "R107",
+    "version": "4.x",
+    "text": "email address of a user cannot be changed",
+    "expect": { "start": "handoff", "topics": ["ADMIN_ACCESS"] }
+  },
+  {
+    "id": "R108",
+    "version": "5.x",
+    "text": "the customer's admin left the company and nobody else has admin rights",
+    "expect": { "start": "handoff", "topics": ["ADMIN_ACCESS"] }
+  },
+  {
+    "id": "R109",
+    "version": "4.x",
+    "text": "two people with the same role see different menus in admin",
+    "expect": { "start": "handoff", "topics": ["ADMIN_ACCESS"] }
+  },
+  {
+    "id": "R110",
+    "version": "5.x",
+    "text": "activation link says token invalid",
+    "expect": { "start": "handoff", "topics": ["ADMIN_ACCESS"] }
+  },
+  {
+    "id": "R111",
+    "version": "4.x",
+    "text": "the verification code for the admin login never comes",
+    "expect": { "start": "handoff", "topics": ["ADMIN_ACCESS"] }
+  },
+  {
+    "id": "R112",
+    "version": "5.x",
+    "text": "theme changes in admin are not kept",
+    "expect": { "start": "handoff", "topics": ["ADMIN_ACCESS"] }
+  },
+  {
+    "id": "R113",
+    "version": "4.x",
+    "text": "I only have viewer rights, who can give me author rights",
+    "expect": { "start": "handoff", "topics": ["ADMIN_ACCESS"] }
+  },
+  {
+    "id": "R114",
+    "version": "5.x",
+    "text": "the segment I made in admin is not listed any more",
+    "expect": { "start": "handoff", "topics": ["ADMIN_ACCESS"] }
+  },
+  {
+    "id": "R115",
+    "version": "4.x",
+    "text": "Studio extension disappeared from my browser",
+    "expect": { "start": "handoff", "topics": ["STUDIO_SESSION"] }
+  },
+  {
+    "id": "R116",
+    "version": "5.x",
+    "text": "the editor closes by itself while I write a step",
+    "expect": { "start": "handoff", "topics": ["STUDIO_SESSION"] }
+  },
+  {
+    "id": "R117",
+    "version": "4.x",
+    "text": "studio does not come up when I click the icon in the toolbar",
+    "expect": { "start": "handoff", "topics": ["STUDIO_SESSION"] }
+  },
+  {
+    "id": "R118",
+    "version": "5.x",
+    "text": "cant see my workflows in the studio, only those of others",
+    "expect": { "start": "handoff", "topics": ["STUDIO_SESSION"] }
+  },
+  {
+    "id": "R119",
+    "version": "4.x",
+    "text": "studio recording stops after the second click",
+    "expect": { "start": "handoff", "topics": ["STUDIO_SESSION"] }
+  },
+  {
+    "id": "R120",
+    "version": "5.x",
+    "text": "all my unsaved steps were lost when the studio crashed",
+    "expect": { "start": "handoff", "topics": ["STUDIO_SESSION"] }
+  },
+  {
+    "id": "R121",
+    "version": "4.x",
+    "text": "studio asks to choose a tenant and then hangs",
+    "expect": { "start": "handoff", "topics": ["STUDIO_SESSION"] }
+  },
+  {
+    "id": "R122",
+    "version": "5.x",
+    "text": "undo in the studio removes the whole step",
+    "expect": { "start": "handoff", "topics": ["STUDIO_SESSION"] }
+  },
+  {
+    "id": "R123",
+    "version": "4.x",
+    "text": "the save button in the editor stays grey",
+    "expect": { "start": "handoff", "topics": ["STUDIO_SESSION"] }
+  },
+  {
+    "id": "R124",
+    "version": "5.x",
+    "text": "an author cannot see the application in her studio",
+    "expect": { "start": "handoff", "topics": ["STUDIO_SESSION"] }
+  },
+  {
+    "id": "R125",
+    "version": "4.x",
+    "text": "studio shows \"you do not have permission to edit this workflow\"",
+    "expect": { "start": "handoff", "topics": ["STUDIO_SESSION"] }
+  },
+  {
+    "id": "R126",
+    "version": "5.x",
+    "text": "content I made in studio is saved twice",
+    "expect": { "start": "handoff", "topics": ["STUDIO_SESSION"] }
+  },
+  {
+    "id": "R127",
+    "version": "4.x",
+    "text": "studio update broke our authoring, buttons are missing",
+    "expect": { "start": "handoff", "topics": ["STUDIO_SESSION"] }
+  },
+  {
+    "id": "R128",
+    "version": "5.x",
+    "text": "the workflow opens read only in studio",
+    "expect": { "start": "handoff", "topics": ["STUDIO_SESSION"] }
+  },
+  {
+    "id": "R129",
+    "version": "4.x",
+    "text": "we see 40 users but only 12 starts, that cant be right",
+    "expect": { "start": "handoff", "topics": ["ANALYTICS_BACKEND"] }
+  },
+  {
+    "id": "R130",
+    "version": "5.x",
+    "text": "user names are not in the export, only ids",
+    "expect": { "start": "handoff", "topics": ["ANALYTICS_BACKEND"] }
+  },
+  {
+    "id": "R131",
+    "version": "4.x",
+    "text": "tooltip views are not counted",
+    "expect": { "start": "handoff", "topics": ["ANALYTICS_BACKEND"] }
+  },
+  {
+    "id": "R132",
+    "version": "5.x",
+    "text": "completion of the workflow is not tracked for one team",
+    "expect": { "start": "handoff", "topics": ["ANALYTICS_BACKEND"] }
+  },
+  {
+    "id": "R133",
+    "version": "4.x",
+    "text": "numbers in the monthly overview do not add up",
+    "expect": { "start": "handoff", "topics": ["ANALYTICS_BACKEND"] }
+  },
+  {
+    "id": "R134",
+    "version": "5.x",
+    "text": "the filter on the engagement page has no effect",
+    "expect": { "start": "handoff", "topics": ["ANALYTICS_BACKEND"] }
+  },
+  {
+    "id": "R135",
+    "version": "4.x",
+    "text": "data in the reports is two days late",
+    "expect": { "start": "handoff", "topics": ["ANALYTICS_BACKEND"] }
+  },
+  {
+    "id": "R136",
+    "version": "5.x",
+    "text": "how many people used apty last month? the chart is blank",
+    "expect": { "start": "handoff", "topics": ["ANALYTICS_BACKEND"] }
+  },
+  {
+    "id": "R137",
+    "version": "4.x",
+    "text": "statistics for the new application do not appear",
+    "expect": { "start": "handoff", "topics": ["ANALYTICS_BACKEND"] }
+  },
+  {
+    "id": "R138",
+    "version": "5.x",
+    "text": "the heatmap does not load",
+    "expect": { "start": "handoff", "topics": ["ANALYTICS_BACKEND"] }
+  },
+  {
+    "id": "R139",
+    "version": "4.x",
+    "text": "survey answers are missing in the results",
+    "expect": { "start": "handoff", "topics": ["ANALYTICS_BACKEND"] }
+  },
+  {
+    "id": "R140",
+    "version": "5.x",
+    "text": "the customer runs apty in their data center and the api is down",
+    "expect": { "start": "handoff", "topics": ["ONPREM_INFRA"] }
+  },
+  {
+    "id": "R141",
+    "version": "4.x",
+    "text": "migration job in the database fails during the update of our installation",
+    "expect": { "start": "handoff", "topics": ["ONPREM_INFRA"] }
+  },
+  {
+    "id": "R142",
+    "version": "5.x",
+    "text": "we installed apty on our own servers and get a certificate warning",
+    "expect": { "start": "handoff", "topics": ["ONPREM_INFRA"] }
+  },
+  {
+    "id": "R143",
+    "version": "4.x",
+    "text": "elasticsearch and redis use too much memory on the vm",
+    "expect": { "start": "handoff", "topics": ["ONPREM_INFRA"] }
+  },
+  {
+    "id": "R144",
+    "version": "5.x",
+    "text": "the docker images cannot be pulled behind our proxy",
+    "expect": { "start": "handoff", "topics": ["ONPREM_INFRA"] }
+  },
+  {
+    "id": "R145",
+    "version": "4.x",
+    "text": "backup and restore of an on-premises database",
+    "expect": { "start": "handoff", "topics": ["ONPREM_INFRA"] }
+  },
+  {
+    "id": "R146",
+    "version": "5.x",
+    "text": "the core service pod does not start",
+    "expect": { "start": "handoff", "topics": ["ONPREM_INFRA"] }
+  },
+  {
+    "id": "R147",
+    "version": "4.x",
+    "text": "what are the hardware requirements for the on prem version",
+    "expect": { "start": "handoff", "topics": ["ONPREM_INFRA"] }
+  },
+  {
+    "id": "R148",
+    "version": "5.x",
+    "text": "users are asked for a password although single sign on is active",
+    "expect": { "start": "handoff", "topics": ["SSO"] }
+  },
+  {
+    "id": "R149",
+    "version": "4.x",
+    "text": "new users are not created after the first saml login",
+    "expect": { "start": "handoff", "topics": ["SSO"] }
+  },
+  {
+    "id": "R150",
+    "version": "5.x",
+    "text": "login with microsoft gives \"user not found\"",
+    "expect": { "start": "handoff", "topics": ["SSO"] }
+  },
+  {
+    "id": "R151",
+    "version": "4.x",
+    "text": "okta says the app is not assigned",
+    "expect": { "start": "handoff", "topics": ["SSO"] }
+  },
+  {
+    "id": "R152",
+    "version": "5.x",
+    "text": "publish button stays grey",
+    "expect": { "start": "handoff", "topics": ["PUBLISH_ERRORS"] }
+  },
+  {
+    "id": "R153",
+    "version": "4.x",
+    "text": "the publishing progress bar never finishes",
+    "expect": { "start": "handoff", "topics": ["PUBLISH_ERRORS"] }
+  },
+  {
+    "id": "R154",
+    "version": "5.x",
+    "text": "we published five items and got an error for two",
+    "expect": { "start": "handoff", "topics": ["PUBLISH_ERRORS"] }
+  },
+  {
+    "id": "R155",
+    "version": "4.x",
+    "text": "promoting content from test to production does not work",
+    "expect": { "start": "handoff", "topics": ["PUBLISH_ERRORS"] }
+  },
+  {
+    "id": "R156",
+    "version": "5.x",
+    "text": "the picture I add in the balloon editor is rejected as too big",
+    "expect": { "start": "handoff", "topics": ["MEDIA_UPLOAD"] }
+  },
+  {
+    "id": "R157",
+    "version": "4.x",
+    "text": "cannot add our own logo, wrong file format",
+    "expect": { "start": "handoff", "topics": ["MEDIA_UPLOAD"] }
+  },
+  {
+    "id": "R158",
+    "version": "5.x",
+    "text": "video embed in studio says file not supported",
+    "expect": { "start": "handoff", "topics": ["MEDIA_UPLOAD"] }
+  },
+  {
+    "id": "R159",
+    "version": "4.x",
+    "text": "the word document that apty creates has the steps in the wrong order",
+    "expect": { "start": "handoff", "topics": ["PDF_EXPORT"] }
+  },
+  {
+    "id": "R160",
+    "version": "5.x",
+    "text": "we want to print the workflow and the pages are empty",
+    "expect": { "start": "handoff", "topics": ["PDF_EXPORT"] }
+  },
+  {
+    "id": "R161",
+    "version": "4.x",
+    "text": "the scorm package does not report completion in our lms",
+    "expect": { "start": "handoff", "topics": ["PDF_EXPORT"] }
+  },
+  {
+    "id": "R162",
+    "version": "5.x",
+    "text": "can we see which author changed the text of the announcement last week",
+    "expect": { "start": "handoff", "topics": ["AUDIT_TRAIL"] }
+  },
+  {
+    "id": "R163",
+    "version": "4.x",
+    "text": "we need a log of all changes to the segment",
+    "expect": { "start": "handoff", "topics": ["AUDIT_TRAIL"] }
+  },
+  {
+    "id": "R164",
+    "version": "5.x",
+    "text": "someone deleted a workflow, can we find out who",
+    "expect": { "start": "handoff", "topics": ["AUDIT_TRAIL"] }
+  },
+  {
+    "id": "R165",
+    "version": "5.x",
+    "text": "not everything came over from 4.x, what happened to the rest",
+    "expect": { "start": "handoff", "topics": ["MIGRATION_SKIPS"] }
+  },
+  {
+    "id": "R166",
+    "version": "5.x",
+    "text": "the migration finished with warnings",
+    "expect": { "start": "handoff", "topics": ["MIGRATION_SKIPS"] }
+  },
+  {
+    "id": "R167",
+    "version": "4.x",
+    "text": "since we installed the extension every page takes longer to load",
+    "expect": { "start": "handoff", "topics": ["PERF"] }
+  },
+  {
+    "id": "R168",
+    "version": "5.x",
+    "text": "apty uses a lot of cpu",
+    "expect": { "start": "handoff", "topics": ["PERF"] }
+  },
+  {
+    "id": "R169",
+    "version": "4.x",
+    "text": "our site became sluggish after adding the snippet",
+    "expect": { "start": "handoff", "topics": ["PERF"] }
+  },
+  {
+    "id": "R170",
+    "version": "5.x",
+    "text": "we want the extension on 3000 laptops and the msi does nothing",
+    "expect": { "start": "handoff", "topics": ["POLICY_ROLLOUT"] }
+  },
+  {
+    "id": "R171",
+    "version": "4.x",
+    "text": "chrome removed the apty extension from our users computers",
+    "expect": { "start": "handoff", "topics": ["POLICY_ROLLOUT"] }
+  },
+  {
+    "id": "R172",
+    "version": "5.x",
+    "text": "users can not install the extension, blocked by administrator",
+    "expect": { "start": "handoff", "topics": ["POLICY_ROLLOUT"] }
+  },
+  {
+    "id": "R173",
+    "version": "5.x",
+    "text": "does the widget run on tablets",
+    "expect": { "start": "handoff", "topics": ["MOBILE"] }
+  },
+  {
+    "id": "R174",
+    "version": "5.x",
+    "text": "the windows version of the widget crashes at start",
+    "expect": { "start": "handoff", "topics": ["DESKTOP_WIDGET"] }
+  },
+  {
+    "id": "R175",
+    "version": "4.x",
+    "text": "when was this tooltip last edited and by whom",
+    "expect": { "start": "handoff", "topics": ["AUDIT_TRAIL"] }
+  },
+  {
+    "id": "R176",
+    "version": "4.x",
+    "text": "the balloon in the text editor of our app covers the toolbar",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R177",
+    "version": "5.x",
+    "text": "the tooltip next to the print button disappeared",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R178",
+    "version": "4.x",
+    "text": "the statistics widget on our page is covered by a launcher",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R179",
+    "version": "5.x",
+    "text": "our workflow stops after the user clicks export",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R180",
+    "version": "4.x",
+    "text": "the launcher on the invoice list does not open the workflow",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R181",
+    "version": "5.x",
+    "text": "users say the workflow closes when they click outside",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R182",
+    "version": "4.x",
+    "text": "the tooltip only shows for some users",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R183",
+    "version": "5.x",
+    "text": "the workflow takes minutes to start",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R184",
+    "version": "4.x",
+    "text": "the widget takes ages to open",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R185",
+    "version": "5.x",
+    "text": "the announcement stopped showing last week",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R186",
+    "version": "4.x",
+    "text": "the launcher is grey and does nothing",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R187",
+    "version": "5.x",
+    "text": "the balloon is too large for the screen",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R188",
+    "version": "4.x",
+    "text": "the image in the balloon is not showing",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R189",
+    "version": "5.x",
+    "text": "the video in the announcement does not play",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R190",
+    "version": "4.x",
+    "text": "the logo in the widget is missing",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R191",
+    "version": "5.x",
+    "text": "the picture in step 2 is broken",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R192",
+    "version": "4.x",
+    "text": "pdf in the knowledge content does not open",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R193",
+    "version": "5.x",
+    "text": "the link to the pdf in the widget gives a 404",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R194",
+    "version": "4.x",
+    "text": "users asked for a password when the widget link opens",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R195",
+    "version": "5.x",
+    "text": "the workflow has an error message on step 4",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R196",
+    "version": "4.x",
+    "text": "the validation error is shown on a valid email address",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R197",
+    "version": "5.x",
+    "text": "the email address validation does not fire",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R198",
+    "version": "4.x",
+    "text": "the workflow is only visible to admins",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R199",
+    "version": "5.x",
+    "text": "the announcement is blank",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R200",
+    "version": "4.x",
+    "text": "the widget is in the wrong language since monday",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R201",
+    "version": "5.x",
+    "text": "the tooltip shows the old text since the last publish",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R202",
+    "version": "4.x",
+    "text": "we published the workflow yesterday and it is still not in the widget",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R203",
+    "version": "5.x",
+    "text": "we published a new version but users still see the old one",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R204",
+    "version": "4.x",
+    "text": "the checklist items are not marked as completed",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R205",
+    "version": "5.x",
+    "text": "a completed workflow is not ticked in the checklist",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R206",
+    "version": "4.x",
+    "text": "the reminder never came back",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R207",
+    "version": "5.x",
+    "text": "save for later does not keep the workflow",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R208",
+    "version": "4.x",
+    "text": "the workflow resumes at the wrong step after a reload",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R209",
+    "version": "5.x",
+    "text": "the segment for managers does not work, everyone sees the tooltip",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R210",
+    "version": "4.x",
+    "text": "the rule on the tooltip is ignored",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R211",
+    "version": "5.x",
+    "text": "the tooltip shows for users who are not in the segment",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R212",
+    "version": "4.x",
+    "text": "the workflow does not continue after the login page",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R213",
+    "version": "5.x",
+    "text": "the tour restarts every time i log in",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R214",
+    "version": "4.x",
+    "text": "the launcher is not there when the page is in full screen",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R215",
+    "version": "5.x",
+    "text": "the workflow says step not found",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R216",
+    "version": "4.x",
+    "text": "our script does not run after login",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R217",
+    "version": "5.x",
+    "text": "the widget search finds nothing",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R218",
+    "version": "4.x",
+    "text": "the tooltip is slow to appear",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R219",
+    "version": "5.x",
+    "text": "the balloon jumps around when i scroll the report",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R220",
+    "version": "4.x",
+    "text": "apty is not loading on our test server",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R221",
+    "version": "5.x",
+    "text": "apty widget is not on the customer's portal",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R222",
+    "version": "4.x",
+    "text": "the widget does not load in our citrix environment",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R223",
+    "version": "5.x",
+    "text": "the widget disappeared after the extension update",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R224",
+    "version": "4.x",
+    "text": "content is not showing after we changed our domain",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R225",
+    "version": "5.x",
+    "text": "nothing shows in edge but it works in chrome",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R226",
+    "version": "4.x",
+    "text": "the widget is not showing for users outside the company network",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R227",
+    "version": "5.x",
+    "text": "the tooltip icon is not next to the field any more",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R228",
+    "version": "4.x",
+    "text": "steps point at the wrong field since our app was upgraded",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R229",
+    "version": "5.x",
+    "text": "the workflow skips the approval step for some users",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R230",
+    "version": "4.x",
+    "text": "the balloon says loading and never shows content",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R231",
+    "version": "5.x",
+    "text": "the theme of the widget is wrong",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R232",
+    "version": "4.x",
+    "text": "font in the balloons is different from our app",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R233",
+    "version": "5.x",
+    "text": "the announcement has no close button",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R234",
+    "version": "4.x",
+    "text": "the hot spot on the dashboard does not blink",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R235",
+    "version": "5.x",
+    "text": "the widget button is hidden behind the chat icon",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R236",
+    "version": "4.x",
+    "text": "the new version of our app has broken all workflows",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R237",
+    "version": "5.x",
+    "text": "the launcher opens the wrong workflow",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R238",
+    "version": "4.x",
+    "text": "i created a tooltip in studio but it does not appear for my colleagues",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R239",
+    "version": "5.x",
+    "text": "we changed the segment in admin and now the workflow is gone from the widget",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R240",
+    "version": "4.x",
+    "text": "studio shows the tooltip fine, the live page does not",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R241",
+    "version": "5.x",
+    "text": "the admin says the widget is enabled but it is not on the page",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R242",
+    "version": "4.x",
+    "text": "the workflow i recorded in studio gets stuck on step 2",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R243",
+    "version": "5.x",
+    "text": "users with the author role cannot see the widget",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R244",
+    "version": "4.x",
+    "text": "the tooltip on the user roles page is cut off",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R245",
+    "version": "5.x",
+    "text": "the launcher is missing on the page where users upload documents",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R246",
+    "version": "5.x",
+    "text": "check who can see the tooltip, the new hires do not",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R247",
+    "version": "5.x",
+    "text": "can you see who gets the announcement? half the team does not",
+    "expect": { "start": "check" }
+  },
+  {
+    "id": "R248",
+    "version": "5.x",
+    "text": "the workflow was published yesterday, can you check who can see it",
+    "expect": { "start": "check" }
+  }
+]

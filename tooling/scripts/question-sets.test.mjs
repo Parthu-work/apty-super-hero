@@ -43,3 +43,35 @@ describe("the questions already seen, with no AI key", () => {
     assert.ok(right / page.length >= 0.98, `${right} of ${page.length}`);
   });
 });
+
+/**
+ * What no page shows, and the sentences that only sound like it. Nothing
+ * here says which check the second kind starts, only that it is not handed off.
+ */
+describe("the questions about what no page shows", () => {
+  let rows;
+  before(async () => {
+    const set = new URL("../golden/sets/out-of-reach.json", import.meta.url);
+    rows = await scoreSet(JSON.parse(readFileSync(set, "utf8")));
+  });
+
+  it("never hand off a problem of the page", () => {
+    assert.deepEqual(
+      rows
+        .filter((r) => r.expect.start === "check" && r.got.start === "handoff")
+        .map((r) => `${r.got.topic} ${r.text}`),
+      [],
+    );
+  });
+
+  it("reach the right topic for 90% of the rest, and a wrong one for 2% at most", () => {
+    const out = rows.filter((r) => r.expect.start === "handoff");
+    const right = out.filter((r) => r.right).length;
+    const wrong = out.filter((r) => r.got.start === "handoff" && !r.right);
+    assert.ok(right / out.length >= 0.9, `${right} of ${out.length}`);
+    assert.ok(
+      wrong.length / out.length <= 0.02,
+      wrong.map((r) => `${r.got.topic} ${r.text}`).join("\n"),
+    );
+  });
+});

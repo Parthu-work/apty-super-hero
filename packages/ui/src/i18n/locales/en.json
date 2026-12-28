@@ -1593,9 +1593,11 @@
   "handoff": {
     "title": "Not checked here: {{topic}}",
     "collect": "Collect this before you hand it over",
+    "who": "Who can fix it: {{who}}.",
     "pages": "Apty KB pages: {{ids}}",
     "nothingRun": "No check ran and nothing was requested.",
     "checkAnyway": "Check it anyway",
+    "checkPart": "Check Apty on this page",
     "also": "Also, not checked here: {{topic}}"
   },
   "noAiKey": {
@@ -3793,12 +3795,12 @@
       "MOBILE": "Apty on a phone or tablet",
       "DESKTOP_WIDGET": "The widget in a desktop app",
       "DESKTOP_STUDIO": "Studio for a desktop app",
-      "ADMIN_ACCESS": "Signing in to Admin, and roles there",
-      "STUDIO_SESSION": "Signing in to Studio, and its session",
+      "ADMIN_ACCESS": "Working in Admin: signing in, users, roles and settings",
+      "STUDIO_SESSION": "Working in Studio: signing in, saving and its own window",
       "SSO": "Single sign-on",
       "POLICY_ROLLOUT": "Rolling the Apty extension out by policy",
       "PERF": "How much Apty slows a page down",
-      "PDF_EXPORT": "Exporting to PDF",
+      "PDF_EXPORT": "Exporting a workflow",
       "ONPREM_INFRA": "The servers of an on-premises install",
       "MEDIA_UPLOAD": "Uploading images and videos",
       "ANALYTICS_BACKEND": "Numbers in analytics reports",

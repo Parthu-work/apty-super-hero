@@ -246,6 +246,8 @@ import {
   saysKind,
   symptomOfKind,
   tidied,
+  topicHintedIn,
+  topicsBeside,
   widerRoute,
   withWorkflowSymptom,
   workflowFallbackSymptoms,
@@ -1888,6 +1890,7 @@ async function handoffAnswer(
       `Not checked here: ${handoff.title}. ${handoff.whyNotChecked}`,
       "To collect:",
       ...handoff.whatToCollect.map((line) => `- ${line}`),
+      `Who can fix it: ${handoff.whoFixes}.`,
       handoff.kbPageIds.length > 0
         ? `KB pages: ${handoff.kbPageIds.join(", ")}.`
         : "",
@@ -1902,20 +1905,27 @@ async function handoffAnswer(
   };
 }
 
-/** The answer with the migration advice below it, when the message says the problem came with one. */
+/** The answer with the advice for the part of the problem no page shows, below it. */
 function withAlsoHandoffs<
   T extends { result: DiagnosisResult; transcript?: string },
 >(settled: T, input: string): T {
-  if (!isAboutMigration(input) || settled.result.aptyVersion === "4.x") {
-    return settled;
-  }
-  const { title, whyNotChecked } = handoffOf("MIGRATION_SKIPS") as Handoff;
+  const beside = topicsBeside(input)
+    .map((id) => handoffOf(id) as Handoff)
+    .filter(
+      (h) => h.version === "both" || settled.result.aptyVersion !== "4.x",
+    );
+  if (beside.length === 0) return settled;
   return {
     ...settled,
-    result: { ...settled.result, alsoHandoffs: ["MIGRATION_SKIPS"] },
+    result: { ...settled.result, alsoHandoffs: beside.map((h) => h.id) },
     ...(settled.transcript
       ? {
-          transcript: `${settled.transcript}\nAlso, not checked here: ${title}. ${whyNotChecked}`,
+          transcript: [
+            settled.transcript,
+            ...beside.map(
+              (h) => `Also, not checked here: ${h.title}. ${h.whyNotChecked}`,
+            ),
+          ].join("\n"),
         }
       : {}),
   };
@@ -2892,7 +2902,12 @@ export function createGuideResponder(
         return undefined;
       }
     }
-    let suggestion: GuideSuggestion = words ? { routeId: words } : {};
+    const hinted = words ? undefined : topicHintedIn(input);
+    let suggestion: GuideSuggestion = words
+      ? { routeId: words }
+      : hinted
+        ? { handoffId: hinted }
+        : {};
     if (key && !asked) {
       await getRedactionMode();
       const policy = currentValuePolicy();
