@@ -154,7 +154,7 @@ export function followUpIn(
         ? said.replace(/^(?:the|my|our)\s+/i, "").replace(/\s+/g, " ")
         : undefined;
     const other = !quoted && OTHER.test(asked);
-    const open = /^(?:what|how) about|same/i.test(lower);
+    const open = /\b(?:(?:what|how) about|same)\b/.test(lower);
     if (kind === "widget") return { is: "about", kind };
     if (kind || quoted || other || (open && name)) {
       return {
