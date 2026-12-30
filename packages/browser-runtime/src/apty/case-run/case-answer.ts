@@ -106,6 +106,8 @@ type ReadOtherList = (
 ) => Promise<unknown>;
 
 export interface CaseRun4xSources {
+  /** The check's own answer, already shown above the case. */
+  checked?: DiagnosisResult;
   load(names: readonly string[]): Promise<ClientEvidence>;
   readOtherList?: ReadOtherList;
   /** The SE's message, without the item's name. */
@@ -157,6 +159,15 @@ export async function runCase4x(
     ...(sources.reported ? { reported: sources.reported } : {}),
     ...(sources.look ? { look: sources.look } : {}),
     groups: [
+      // The other 4.x checks are the groups below; only the logs have none.
+      ...(sources.checked?.packId === "logs-and-errors"
+        ? [
+            packAsGroup({
+              ...sources.checked,
+              aptyVersion: "4.x",
+            }) as CaseGroup<PageFacts4x>,
+          ]
+        : []),
       ...GROUPS_4X,
       tooMuch4x as CaseGroup<PageFacts4x>,
       otherApplications4x as CaseGroup<PageFacts4x>,

@@ -3,6 +3,7 @@ import {
   type AskDaptyOutcome,
   CASE_HEADLINES,
   CASE_SYMPTOMS,
+  type CaseCause,
   type CaseRunResult,
   type ChecklistRow,
   classifierSendsNames,
@@ -861,7 +862,11 @@ async function checkPack(
   }
   if (route.packId === "logs-and-errors") {
     const evidence = await loadLogEvidence(clientExtensionId, pageConsole);
-    return diagnoseLogsAndErrors(evidence, route.about404);
+    const { version } = tabVersionOf(await pageUrl());
+    return diagnoseLogsAndErrors(
+      { ...evidence, ...(version === "unknown" ? {} : { version }) },
+      route.about404,
+    );
   }
   if (route.packId === "widget-not-visible") {
     const evidence = await withFiles4x(load, await load(WIDGET_FILES), [
@@ -3676,6 +3681,7 @@ async function runCaseRoute(
   const ran =
     version === "4.x"
       ? await runCase4x(symptoms, query, {
+          checked: settled.result,
           load: loadCase,
           ...(readOtherList ? { readOtherList } : {}),
           said,
@@ -3775,17 +3781,7 @@ function withFoundBeside(
   const { verdict } = settled.result;
   if (verdict.causes.length > 0) return settled;
   const [first] = beside.issues;
-  if (!first) {
-    return beside.candidates.length > 0 && verdict.status === "no_cause_in_data"
-      ? {
-          ...settled,
-          result: {
-            ...settled.result,
-            verdict: { ...verdict, status: "candidates" },
-          },
-        }
-      : settled;
-  }
+  if (!first) return settled;
   const causes = beside.issues.map(
     ({ ruleId, cardPageId, summary, fix, evidence, variant }): Cause => ({
       ruleId: ruleId as RuleId,
@@ -3981,12 +3977,18 @@ function withCaseRun(
     question: shownCase.question ?? "",
     caseRun: shownCase,
   });
-  const added =
+  const added = (found: readonly CaseCause[]) =>
     settled === checked
-      ? shownCase.issues.filter(
+      ? found.filter(
           (c) =>
             !settled.result.verdict.causes.some((k) => k.ruleId === c.ruleId),
         )
+      : [];
+  const listed = (label: string, found: readonly CaseCause[]) =>
+    found.length > 0
+      ? [
+          `${label}: ${found.map((c) => `[${c.ruleId}] ${c.summary}`).join(" ")}`,
+        ]
       : [];
   const notes = versionNotes.map(versionNoteText);
   return {
@@ -3996,9 +3998,9 @@ function withCaseRun(
     },
     transcript: [
       ...notes,
-      added.length > 0
-        ? `${settled.transcript}\nAlso found: ${added.map((c) => `[${c.ruleId}] ${c.summary}`).join(" ")}`
-        : settled.transcript,
+      settled.transcript,
+      ...listed("Also found", added(shownCase.issues)),
+      ...listed("Possible causes", added(shownCase.candidates)),
       ...(ended ? endingText(shownCase) : []),
       ...(shownCase.hidesTheRest
         ? [

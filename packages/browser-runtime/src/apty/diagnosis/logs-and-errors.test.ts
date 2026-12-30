@@ -271,6 +271,7 @@ describe("logs-and-errors", () => {
   it("asks to fix the Agent's own read when no Client was asked (owner C14)", () => {
     const result = diagnoseLogsAndErrors(
       evidence({
+        page: undefined,
         connection: {
           ok: false,
           failure: "apty_files_unread",
@@ -282,9 +283,83 @@ describe("logs-and-errors", () => {
     expect(result.verdict.nextCheck).toBe("fixOwnRead");
   });
 
-  it("reports an unreachable Client as no data", () => {
+  describe("with no Apty Client connected", () => {
+    const pageOnly = (lines: LogLine[], more: Partial<LogEvidence> = {}) =>
+      evidence({
+        connection: { ok: false, failure: "client_off", message: "Off." },
+        clientLogs: { ok: false, failure: "client_off", message: "Off." },
+        calls: [],
+        page: { ok: true, lines, framesRead: 1, framesDisabled: 0 },
+        ...more,
+      });
+
+    it("states the cause the page's console names, and that the Client's logs were not read", () => {
+      const result = diagnoseLogsAndErrors(
+        pageOnly(
+          [
+            {
+              level: "error",
+              message:
+                "[Apty] No matching version found for the current URL: x",
+            },
+          ],
+          { version: "4.x" },
+        ),
+      );
+
+      expect(result.verdict).toMatchObject({
+        status: "cause_found",
+        causes: [{ ruleId: "LOG-03a" }],
+      });
+      expect(gateOf(result, "logsUnavailable")?.status).toBe("unknown");
+      expect(result.gates.map((g) => g.id)).not.toContain("client-calls");
+    });
+
+    it("does not call a quiet page fine", () => {
+      const result = diagnoseLogsAndErrors(pageOnly([]), true);
+
+      expect(result.verdict).toMatchObject({
+        status: "candidates",
+        causes: [],
+        nextCheck: "removalTest",
+      });
+    });
+
+    it("reads only the messages of the tab's version", () => {
+      const lines = [
+        { level: "error", message: "@Apty: Cannot Detect Active Segments" },
+      ];
+
+      expect(
+        diagnoseLogsAndErrors(pageOnly(lines, { version: "5.x" })).verdict
+          .causes,
+      ).toEqual([]);
+      expect(
+        diagnoseLogsAndErrors(pageOnly(lines, { version: "4.x" })).verdict
+          .causes,
+      ).toMatchObject([{ ruleId: "LOG-17" }]);
+    });
+
+    it("knows a blocked load from Apty's own content domain", () => {
+      const result = diagnoseLogsAndErrors(
+        pageOnly([
+          {
+            level: "error",
+            source: "csp-violation",
+            message:
+              "CSP violation: connect-src https://content.apty.ai/tenant-1/app-urls.json",
+          },
+        ]),
+      );
+
+      expect(result.verdict.causes).toMatchObject([{ ruleId: "LOG-04" }]);
+    });
+  });
+
+  it("reports an unreachable Client and an unread page as no data", () => {
     const result = diagnoseLogsAndErrors(
       evidence({
+        page: undefined,
         connection: {
           ok: false,
           failure: "no_receiver",

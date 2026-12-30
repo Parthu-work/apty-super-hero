@@ -741,6 +741,21 @@ export const CASES_4X = [
     expect: issue("LOG-03a", "logs-and-errors"),
   },
   {
+    id: "4x-log-page-console-without-the-client",
+    family: "Logs",
+    trap: "with the Apty Client not connected, as by default, the page's console still names the cause",
+    wordings: ["any errors in the console?", "check the Apty logs for errors"],
+    world: (w) => {
+      w.console = [
+        {
+          level: "error",
+          message: "[Apty] No matching version found for the current URL: x",
+        },
+      ];
+    },
+    expect: issue("LOG-03a", "logs-and-errors"),
+  },
+  {
     id: "4x-ask-dapty",
     family: "Ask Dapty",
     trap: "4.x has no Ask Dapty",

@@ -164,6 +164,7 @@ before(async () => {
   model = await startMockModel();
   site = await startPageServer({
     "/crm/app.html": `<title>CRM</title><h1>Accounts</h1>${session([])}`,
+    "/crm/logs.html": `<title>CRM</title><h1>Accounts</h1><script>console.debug("[Apty] No matching version found for the current URL: x")</script>${session([])}`,
     "/crm/two.html": `<title>CRM</title><h1>Hires</h1>${session([])}`,
     "/crm/dismissed.html": `<title>CRM</title><h1>Accounts</h1>${session([7001])}`,
     // The 4.x player's own user ID, JSON in the top page's localStorage
@@ -965,6 +966,34 @@ describe("Phase 3, 4.x: each symptom and its decided cause", () => {
       title: "Errors and logs",
     });
     assert.ok(run.rowIds.length > 0, "the case's rows showed");
+  });
+
+  it("S-LOGS: a message that names a cause is not followed by 'No issue found'", async () => {
+    const run = await phase3Case("/crm/logs.html", {
+      message: "any errors in the console?",
+      title: "Errors and logs",
+      keepOpen: true,
+    });
+    try {
+      const card = run.panel.getByRole("region", { name: "Errors and logs" });
+      console.log(
+        (await run.panel.locator("body").innerText()).slice(2300, 5000),
+      );
+      await card.getByText("Cause found").first().waitFor();
+      await card
+        .getByText("The injected loader found no environment for this URL", {
+          exact: false,
+        })
+        .first()
+        .waitFor();
+      assert.equal(
+        await card.getByText("No issue found in Apty's data").count(),
+        0,
+      );
+    } finally {
+      await run.panel.close();
+      await run.page.close();
+    }
   });
 
   it("S-PAGE: element selection runs as a case", async () => {
